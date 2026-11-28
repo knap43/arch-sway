@@ -5,7 +5,7 @@ import re
 
 from gi.repository import Adw, GLib, Gtk
 
-from .common import action_row, group, page, run, tool_row
+from .common import action_row, group, page, run, spin_row, tool_row
 
 
 def audio_nodes():
@@ -51,6 +51,10 @@ class SoundPage:
         self.win = win
         self.page = page("Sound", "audio-speakers-symbolic")
         self.groups = []
+        # Kept across rebuilds (devices coming and going), always last.
+        self.keys = Adw.PreferencesGroup(title="Volume keys")
+        self.keys.add(spin_row(conf, "VOLUME_STEP", "Step (%)",
+                               "How much each press of the volume keys changes the volume"))
         self.updating = False
         self.poll = 0
         self.build()
@@ -86,6 +90,9 @@ class SoundPage:
         adv = group(self.page, "Advanced")
         adv.add(tool_row("Volume control", "Per-application volume, device profiles, balance", ["pavucontrol"]))
         self.groups.append(adv)
+        if self.keys.get_parent():
+            self.page.remove(self.keys)
+        self.page.add(self.keys)
 
     def key(self, nodes):
         sinks, sources, dsink, dsource = nodes

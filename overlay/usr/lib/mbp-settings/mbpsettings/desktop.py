@@ -1,6 +1,6 @@
 """Pages backed by the desktop settings: keyboard, mouse, appearance, windows,
 notifications."""
-import glob
+import json
 import os
 
 from gi.repository import Adw, Gio, GLib, Gtk
@@ -83,6 +83,7 @@ def appearance(win, conf):
                     "The background of the terminal, menus (launcher, power menu...) and the bar; text stays solid"))
 
     g = group(p, "Wallpaper")
+    g.add(wallpaper_folders_row(win, conf))
     g.add(wallpaper_chooser(win, conf))
     g.add(switch_row(conf, "LOCK_BLUR", "Blur it on the lock screen",
                      "A blurred copy behind the clock; off: the wallpaper, dimmed"))
@@ -157,12 +158,95 @@ def accent_row(win, conf):
     return row
 
 
-def wallpapers():
+IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")
+MAX_WALLPAPERS = 120
+
+
+def wallpaper_dirs(conf):
+    try:
+        dirs = json.loads(conf.get("WALLPAPER_DIRS", "[]"))
+    except ValueError:
+        dirs = []
+    return [d for d in dirs if isinstance(d, str)]
+
+
+def wallpapers(dirs):
+    """The pictures directly inside the chosen folders (not their subfolders)."""
     found = []
-    for pattern in ("/usr/share/backgrounds/**/*", os.path.expanduser("~/Pictures/**/*")):
-        found += [f for f in glob.glob(pattern, recursive=True)
-                  if f.lower().endswith((".jpg", ".jpeg", ".png", ".webp"))]
-    return sorted(set(found))[:60]
+    for d in dirs:
+        try:
+            names = sorted(os.listdir(os.path.expanduser(d)), key=str.lower)
+        except OSError:
+            continue
+        found += [os.path.join(os.path.expanduser(d), n) for n in names
+                  if n.lower().endswith(IMAGE_EXT) and not n.startswith(".")]
+    return list(dict.fromkeys(found))[:MAX_WALLPAPERS]
+
+
+def tilde(path):
+    home = os.path.expanduser("~")
+    return "~" + path[len(home):] if path == home or path.startswith(home + "/") else path
+
+
+def wallpaper_folders_row(win, conf):
+    """The folders the picker shows pictures from: add (several at once), remove."""
+    row = Adw.ExpanderRow(title="Folders")
+    rows = []
+
+    def save(dirs):
+        conf.set("WALLPAPER_DIRS", json.dumps(dirs), apply=False)
+
+    def fill(*_):
+        for r in rows:
+            row.remove(r)
+        rows.clear()
+        dirs = wallpaper_dirs(conf)
+        row.set_subtitle(", ".join(os.path.basename(d.rstrip("/")) or d for d in dirs)
+                         or "None: only the current wallpaper is shown")
+        for d in dirs:
+            r = Adw.ActionRow(title=os.path.basename(d.rstrip("/")) or d, subtitle=tilde(d))
+            r.set_subtitle_lines(1)
+            if not os.path.isdir(os.path.expanduser(d)):
+                r.set_subtitle(tilde(d) + " — not found")
+            r.add_suffix(button(icon="user-trash-symbolic", tooltip="Stop showing this folder",
+                                on_click=lambda d=d: save([x for x in wallpaper_dirs(conf) if x != d])))
+            row.add_row(r)
+            rows.append(r)
+
+    def add():
+        dialog = Gtk.FileDialog(title="Choose wallpaper folders")
+        pics = os.path.expanduser("~/Pictures")
+        if os.path.isdir(pics):
+            dialog.set_initial_folder(Gio.File.new_for_path(pics))
+
+        def done(d, res):
+            try:
+                files = d.select_multiple_folders_finish(res)
+            except GLib.Error:
+                return
+            dirs = wallpaper_dirs(conf)
+            for k in range(files.get_n_items()):
+                path = files.get_item(k).get_path()
+                if path and path not in dirs:
+                    dirs.append(path)
+            save(dirs)
+            row.set_expanded(True)
+        dialog.select_multiple_folders(win, None, done)
+
+    row.add_suffix(button("Add…", css=("flat",), tooltip="Add one or more folders", on_click=add))
+    conf.on_change("WALLPAPER_DIRS", fill)
+    fill()
+    return row
+
+
+def thumbnail(path):
+    pic = Gtk.Picture.new_for_filename(path)
+    pic.set_content_fit(Gtk.ContentFit.COVER)
+    pic.set_size_request(150, 94)
+    pic.set_tooltip_text(tilde(path))
+    child = Gtk.FlowBoxChild(child=pic)
+    child.path = path
+    return child
 
 
 def wallpaper_chooser(win, conf):
@@ -170,29 +254,51 @@ def wallpaper_chooser(win, conf):
     flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=4,
                        min_children_per_line=2, column_spacing=8, row_spacing=8, homogeneous=True)
     flow.add_css_class("wallpapers")
-    current = conf.get("WALLPAPER")
-    paths = wallpapers()
-    if current and current not in paths and os.path.exists(current):
-        paths.insert(0, current)
-    for path in paths:
-        pic = Gtk.Picture.new_for_filename(path)
-        pic.set_content_fit(Gtk.ContentFit.COVER)
-        pic.set_size_request(150, 94)
-        pic.set_tooltip_text(os.path.basename(path))
-        child = Gtk.FlowBoxChild(child=pic)
-        child.path = path
-        flow.append(child)
-        if path == current:
-            flow.select_child(child)
+    empty = Gtk.Label(label="No pictures in these folders. Add a folder above, or choose an image.",
+                      wrap=True, xalign=0)
+    empty.add_css_class("dim-label")
+    more = Gtk.Label(xalign=0, wrap=True)
+    more.add_css_class("dim-label")
+    more.add_css_class("caption")
+
+    def fill(*_):
+        flow.remove_all()
+        current = conf.get("WALLPAPER")
+        dirs = wallpaper_dirs(conf)
+        paths = wallpapers(dirs)
+        if current and current not in paths and os.path.exists(current):
+            paths.insert(0, current)
+        for path in paths:
+            child = thumbnail(path)
+            flow.append(child)
+            if path == current:
+                flow.select_child(child)
+        empty.set_visible(not paths)
+        more.set_visible(len(paths) >= MAX_WALLPAPERS)
+        more.set_label(f"Showing the first {MAX_WALLPAPERS}; choose a smaller folder to see the rest.")
+
+    def select_current(path):
+        child = flow.get_first_child()
+        while child:
+            if getattr(child, "path", None) == path:
+                flow.select_child(child)
+                return
+            child = child.get_next_sibling()
+        fill()
+
     flow.connect("child-activated", lambda f, c: conf.set("WALLPAPER", c.path))
+    conf.on_change("WALLPAPER_DIRS", fill)
+    conf.on_change("WALLPAPER", select_current)
     box.append(flow)
+    box.append(empty)
+    box.append(more)
 
     def choose():
         dialog = Gtk.FileDialog(title="Choose a wallpaper")
         filt = Gtk.FileFilter()
         filt.set_name("Images")
-        for pat in ("*.jpg", "*.jpeg", "*.png", "*.webp", "*.JPG", "*.PNG"):
-            filt.add_pattern(pat)
+        for ext in IMAGE_EXT:
+            filt.add_suffix(ext[1:])
         filters = Gio.ListStore.new(Gtk.FileFilter)
         filters.append(filt)
         dialog.set_filters(filters)
@@ -202,18 +308,13 @@ def wallpaper_chooser(win, conf):
                 f = d.open_finish(res)
             except GLib.Error:
                 return
-            if f and f.get_path() and conf.set("WALLPAPER", f.get_path()):
-                pic = Gtk.Picture.new_for_filename(f.get_path())
-                pic.set_content_fit(Gtk.ContentFit.COVER)
-                pic.set_size_request(150, 94)
-                child = Gtk.FlowBoxChild(child=pic)
-                child.path = f.get_path()
-                flow.insert(child, 0)
-                flow.select_child(child)
+            if f and f.get_path():
+                conf.set("WALLPAPER", f.get_path())
         dialog.open(win, None, done)
     box.append(button("Choose an image…", css=(), on_click=choose))
     box.set_margin_top(6)
     box.set_margin_bottom(6)
+    fill()
     group_box = Adw.PreferencesRow(activatable=False)
     group_box.set_child(box)
     return group_box

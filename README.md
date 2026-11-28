@@ -141,7 +141,7 @@ These are the same in every flavour:
 | ⌘ H J K L | resize: narrower, taller, shorter, wider (hold to repeat) |
 | ⌘ ⇧ A / ⌘ ⇧ S | take the window to the previous / next workspace |
 | Win ⇧ (Mac: Option ⇧) | switch US ⇄ RU (the key just left of ⌘, plus Shift) |
-| F1/F2, F5/F6, F10–F12 | screen brightness, keyboard backlight, volume (with a popup bar) |
+| F1/F2, F5/F6, F10–F12 | screen brightness, keyboard backlight, volume (with a popup bar; the volume step is in Settings → Sound) |
 | F7 / F8 / F9 | previous / play-pause / next, for any player |
 
 ### sway
@@ -202,12 +202,12 @@ desktop's square, dark style. It works the same in all three flavours and change
 |---|---|
 | Network | Wi-Fi on/off, networks (connect with a password, disconnect, forget), wired status, VPNs on/off |
 | Bluetooth | on/off, search, pair, connect, disconnect, remove; battery level of connected devices |
-| Sound | output and input device, volume, mute |
+| Sound | output and input device, volume, mute, how much each press of the volume keys changes it |
 | Displays | per display: on/off, resolution, refresh rate, scale, rotation, position next to the built-in one (with *Keep these settings?* and a 15-second undo); brightness now and at login; night light and its temperature; scale for other displays |
 | Keyboard | layouts, Alt ⇄ Win swap, Caps Lock ⇄ Escape, key repeat; every shortcut for this flavour |
 | Keyboard shortcuts | change the keys of the main actions (apps, closing, fullscreen, floating, layouts, scratchpad, screenshots, power menu, lock, cheat sheet...): press the new keys, add a second one or turn one off; it warns when a key is taken and can take it over. Add your own shortcuts that run any command. Moving, resizing and workspace keys stay fixed |
 | Mouse & touchpad | pointer speed, left-handed, focus follows mouse, hiding the pointer when idle (3 s) and while typing, tap to click, natural scrolling, ignore while typing, three-finger swipe between workspaces |
-| Appearance | theme, dark or light apps, text size, accent colour, wallpaper (thumbnails, or any image), borders, gaps; in Hyprland and Mango also rounded corners, animations, shadows, blur; terminal (foot), menu (fuzzel) and bar opacity |
+| Appearance | theme, dark or light apps, text size, accent colour, wallpaper (thumbnails from the folders you pick, several at once, or any image), borders, gaps; in Hyprland and Mango also rounded corners, animations, shadows, blur; terminal (foot), menu (fuzzel) and bar opacity |
 | Windows | whether new workspaces open tabbed or tiled |
 | Notifications | do not disturb, how long they stay, where they appear, show the last one again |
 | Power | battery charge, health and power draw; lock / screen off / suspend times; what closing the lid does |

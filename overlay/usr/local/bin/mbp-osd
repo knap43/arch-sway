@@ -5,6 +5,10 @@
 # mbp-osd keyboard up|down
 sock="${XDG_RUNTIME_DIR:-/tmp}/wob.sock"
 
+# The volume step (%) comes from Settings → Sound (VOLUME_STEP); 5 if unset.
+step=$(sed -n 's/^VOLUME_STEP=\([0-9]\{1,2\}\)$/\1/p' "${XDG_CONFIG_HOME:-$HOME/.config}/mbp/settings.conf" 2>/dev/null | tail -1)
+step=${step:-5}
+
 show() { [[ -p $sock ]] && printf '%s\n' "$1" > "$sock"; }
 
 level_of_volume() {
@@ -15,8 +19,8 @@ level_of_volume() {
 }
 
 case "$1 $2" in
-    "volume up")       wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+; show "$(level_of_volume)" ;;
-    "volume down")     wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-;        show "$(level_of_volume)" ;;
+    "volume up")       wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "$step%+"; show "$(level_of_volume)" ;;
+    "volume down")     wpctl set-volume @DEFAULT_AUDIO_SINK@ "$step%-";    show "$(level_of_volume)" ;;
     "volume mute")     wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle;       show "$(level_of_volume)" ;;
     "brightness up")   show "$(brightnessctl -m set 5%+ | cut -d, -f4 | tr -d %)" ;;
     "brightness down") show "$(brightnessctl -m set 5%- | cut -d, -f4 | tr -d %)" ;;
