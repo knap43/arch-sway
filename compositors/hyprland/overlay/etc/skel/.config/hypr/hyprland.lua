@@ -202,6 +202,9 @@ if setting("swipe", true) then
 end
 
 -- ---- Tabbed by default -------------------------------------------------------
+-- Gaps are for tiled windows: a workspace whose only tiled window is one tab
+-- group (tabbed mode) fills the screen edge to edge.
+hl.workspace_rule({ workspace = "w[t1] w[tg1]", gaps_in = 0, gaps_out = 0 })
 -- Like the sway flavour, new workspaces start tabbed. Hyprland's tabs are
 -- window groups: the first tiled window on a workspace becomes a group, later
 -- ones join the focused group (auto_group), and windows sent to a workspace

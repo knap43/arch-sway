@@ -60,6 +60,8 @@ include ~/.config/mbp/generated/sway.conf
 # lock/suspend, Tether and (on the live USB) the walkthrough: shared by every
 # compositor flavour, see /usr/local/bin/mbp-session-start.
 exec mbp-session-start
+# Gaps only in tiled mode: tabbed workspaces fill the screen
+exec sway-tabbed-gaps
 
 # ---- Shortcuts you can change in Settings -------------------------------------
 # Apps (terminal, launcher, files, browser, clipboard), closing, fullscreen,

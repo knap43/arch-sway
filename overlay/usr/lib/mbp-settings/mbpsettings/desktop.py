@@ -92,8 +92,8 @@ def appearance(win, conf):
     g.add(spin_row(conf, "BORDER_WIDTH", "Border width (px)"))
     g.add(switch_row(conf, "SMART_BORDERS", "No borders when one window fills the screen",
                      "Tabbed layout, or a lone tiled window; floating windows keep theirs"))
-    g.add(spin_row(conf, "GAPS_INNER", "Gaps between windows (px)"))
-    g.add(spin_row(conf, "GAPS_OUTER", "Gaps at the screen edges (px)"))
+    g.add(spin_row(conf, "GAPS_INNER", "Gaps between windows (px)", "Tiled mode only; tabbed windows fill the screen"))
+    g.add(spin_row(conf, "GAPS_OUTER", "Gaps at the screen edges (px)", "Tiled mode only, too"))
 
     g = group(p, "Effects", FX_NOTE + " They cost GPU time on older laptops.")
     g.add(spin_row(conf, "ROUNDING", "Rounded corners (px)"))

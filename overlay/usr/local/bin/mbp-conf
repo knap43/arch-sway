@@ -450,6 +450,7 @@ def mango_conf(v):
               f"monocle_no_border={1 if on(v, 'SMART_BORDERS') else 0}",
               f"gap_inner_horizontal={v['GAPS_INNER']}", f"gap_inner_vertical={v['GAPS_INNER']}",
               f"gap_outer_horizontal={v['GAPS_OUTER']}", f"gap_outer_vertical={v['GAPS_OUTER']}",
+              "monocle_no_gap=1",            # gaps are for tiled windows; tabbed fills the screen
               f"border_radius={v['ROUNDING']}",
               f"animations={1 if on(v, 'ANIMATIONS') else 0}",
               "layer_animations=0",          # menus, bar, notifications: always instant
@@ -701,6 +702,7 @@ def apply():
     wm = compositor()
     if wm == "sway":
         quiet("swaymsg", "reload")                     # also sets the wallpaper
+        quiet("swaymsg", "-t", "send_tick", "mbp-gaps")  # sway-tabbed-gaps: new gap sizes
     elif wm == "hyprland":
         quiet("hyprctl", "reload")
         wallpaper(v)
