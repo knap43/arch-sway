@@ -285,9 +285,18 @@ local function save_floating_mode()
     f:close()
 end
 local function ws_key(ws) return ws and ws.id and tostring(ws.id) or nil end
+-- With new workspaces floating (Settings), those taken out of it are listed, as !id.
 local function in_floating_mode(ws)
     local k = ws_key(ws)
-    return k ~= nil and floating_mode[k] == true
+    if k == nil or ws.special then return false end
+    return floating_mode[k] == true or (setting("floating", false) and not floating_mode["!" .. k])
+end
+local function set_mark(k, on)
+    floating_mode[k], floating_mode["!" .. k] = nil, nil
+    local default = setting("floating", false)
+    if on and not default then floating_mode[k] = true
+    elseif not on and default then floating_mode["!" .. k] = true end
+    save_floating_mode()
 end
 local function windows_on(ws)
     local out = {}
@@ -301,8 +310,7 @@ local function set_floating_mode(on)
     local ws = hl.get_active_workspace()
     local k = ws_key(ws)
     if not k or ws.special then return end
-    floating_mode[k] = on or nil
-    save_floating_mode()
+    set_mark(k, on)
     local wins = windows_on(ws)
     if on then
         for _, w in ipairs(wins) do
@@ -415,8 +423,7 @@ function mbp_layout(cmd)
         -- nothing to arrange: only floating mode can be switched on or off
         if cmd == "cycle" or cmd == "float" then cmd = mode == "floating" and "tiled" or "floating" end
         if (cmd == "floating") ~= (mode == "floating") then
-            floating_mode[ws_key(ws)] = (cmd == "floating") or nil
-            save_floating_mode()
+            set_mark(ws_key(ws), cmd == "floating")
         end
         return
     end

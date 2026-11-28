@@ -97,7 +97,8 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 the workspaces: **TILE**, **TABS** or **FLOAT**; click it for the next one. None of the three
 compositors has a floating layout as such, so `mbp-layout` makes one: in floating mode every window
 on the workspace floats, and windows opened on it or moved to it float too. In every flavour
-**gaps** (Settings → Appearance) are for tiled workspaces only; tabbed ones fill the screen.
+**gaps** (Settings → Appearance) are for tiled workspaces only; tabbed ones fill the screen. New workspaces open tabbed, tiled or floating
+(Settings → Appearance → *New workspaces open*).
 
 ## Keys (⌘ = Mod)
 

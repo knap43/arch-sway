@@ -52,22 +52,39 @@ def setting(key, default):
 
 
 def default_mode():
-    """What an empty workspace's new windows get."""
-    return "tiled" if setting("DEFAULT_LAYOUT", "tabbed") == "tiled" else "tabbed"
+    """How an empty workspace's new windows are arranged when not floating
+    (with new workspaces floating, it's tiled once switched out of it)."""
+    return "tabbed" if setting("DEFAULT_LAYOUT", "tabbed") == "tabbed" else "tiled"
+
+
+def floating_by_default():
+    return setting("DEFAULT_LAYOUT", "tabbed") == "floating"
 
 
 def floating_set():
+    """Workspaces in floating mode; with new workspaces floating, those taken
+    out of it are listed instead, as !name."""
     try:
         return {l.strip() for l in open(STATE) if l.strip()}
     except OSError:
         return set()
 
 
+def is_floating(key, marks=None, default=None):
+    marks = floating_set() if marks is None else marks
+    default = floating_by_default() if default is None else default
+    return key in marks or (default and "!" + key not in marks)
+
+
 def mark(key, on):
     keys = floating_set()
-    if (key in keys) == on:
+    if is_floating(key, keys) == on:
         return
-    keys = keys | {key} if on else keys - {key}
+    keys = keys - {key, "!" + key}
+    if on and not floating_by_default():
+        keys.add(key)
+    elif not on and floating_by_default():
+        keys.add("!" + key)
     os.makedirs(RUNTIME, exist_ok=True)
     tmp = STATE + ".tmp"
     with open(tmp, "w") as f:
@@ -134,7 +151,7 @@ def sway_tabbed(ws):
 
 
 def sway_mode(ws):
-    if ws["name"] in floating_set():
+    if is_floating(ws["name"]):
         return "floating"
     if not sway_tiled(ws):
         return default_mode()
@@ -173,7 +190,7 @@ def hypr_mode():
     wid = ws.get("id")
     if wid is None:
         return None
-    if str(wid) in floating_set():
+    if is_floating(str(wid)):
         return "floating"
     tiled = [c for c in hyprctl_json("clients")
              if c.get("mapped", True) and (c.get("workspace") or {}).get("id") == wid and not c.get("floating")]
@@ -219,7 +236,7 @@ def mango_mode(mon=None):
     if not mon:
         return None
     key = mango_key(mon)
-    if key and key in floating_set():
+    if key and is_floating(key):
         return "floating"
     return "tabbed" if mon.get("layout_symbol") == "M" else "tiled"
 
@@ -437,7 +454,7 @@ def watch():
 # ---- sway: the daemon --------------------------------------------------------------------
 def gaps_wanted(ws):
     """Gaps only in tiled mode: a tabbed (or stacked) workspace fills the screen."""
-    if ws["name"] not in floating_set():
+    if not is_floating(ws["name"]):
         tiled = sway_tiled(ws)
         if (tiled and sway_tabbed(ws)) or (not tiled and default_mode() == "tabbed"):
             return (0, 0)
@@ -494,7 +511,7 @@ def sway_daemon():
                 name = ws and ws.get("name")
                 came = change == "new" or (con["id"] in where and where[con["id"]] != name)
                 where[con["id"]] = name
-                if came and name in floating_set():
+                if came and name and is_floating(name):
                     swaymsg(f"[con_id={con['id']}] floating enable")
         elif "container" in event and change == "close":
             where.pop((event["container"] or {}).get("id"), None)
@@ -503,7 +520,7 @@ def sway_daemon():
             command = (event["binding"] or {}).get("command", "")
             if command.startswith("layout"):
                 ws = sway_workspace()
-                if ws and ws["name"] in floating_set():
+                if ws and is_floating(ws["name"]):
                     mark(ws["name"], False)
                     swaymsg(*(f"[con_id={w['id']}] floating disable" for w in ws.get("floating_nodes", [])))
                     if "toggle" not in command:
@@ -536,7 +553,7 @@ def mango_daemon():
             data = load(got[-1], None) if got else None
             if data is None:
                 continue
-            keys = floating_set()
+            keys, default = floating_set(), floating_by_default()
             if name == "clients":
                 now = {}
                 for c in find(data, "appid"):
@@ -546,7 +563,7 @@ def mango_daemon():
                         continue
                     # new here: float it if its tag is in floating mode
                     if not c.get("is_floating") and not c.get("is_scratchpad") \
-                            and any(f"{place[0]}:{t}" in keys for t in place[1]):
+                            and any(is_floating(f"{place[0]}:{t}", keys, default) for t in place[1]):
                         mmsg_dispatch("togglefloating", f"client,{c['id']}")
                 seen.clear()
                 seen.update(now)
@@ -559,7 +576,7 @@ def mango_daemon():
                     before = layouts.get(key)
                     layouts[key] = sym
                     # A layout key pressed there (Mod+, Mod+. Mod+Tab) leaves floating mode.
-                    if before is not None and before != sym and key in keys:
+                    if before is not None and before != sym and is_floating(key, keys, default):
                         mark(key, False)
                         for c in mango_clients(mon):
                             if c.get("is_floating"):

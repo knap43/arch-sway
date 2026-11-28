@@ -79,7 +79,7 @@ SCHEMA = [
      "An image file."),
     ("WALLPAPER_DIRS", "Look & behaviour", "Wallpaper folders", "json", '["/usr/share/backgrounds/mbp"]', None,
      "Folders whose pictures Settings offers as wallpapers (a JSON list of paths)."),
-    ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled"],
+    ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled", "floating"],
      "Mod+Tab still switches each workspace."),
     ("FOCUS_FOLLOWS_MOUSE", "Look & behaviour", "Focus follows the mouse", "bool", "on", None, ""),
     ("POINTER_SPEED", "Mouse & touchpad", "Pointer speed", "int", "0", (-100, 100), "-100 slowest, 100 fastest."),
@@ -405,6 +405,7 @@ def hyprland_lua(v):
         f"    natural_scroll = {str(on(v, 'NATURAL_SCROLL')).lower()},",
         f"    tap_to_click = {str(on(v, 'TAP_TO_CLICK')).lower()},",
         f"    tabbed = {str(v['DEFAULT_LAYOUT'] == 'tabbed').lower()},",
+        f"    floating = {str(v['DEFAULT_LAYOUT'] == 'floating').lower()},",
         f"    monitors = {{ {mons} }},",
         f"    accent = {lua_str(accent(v)[0])},",
         f"    accent_text = {lua_str(accent(v)[1])},",
@@ -711,6 +712,8 @@ def apply():
         wallpaper(v)
     if wm:
         restart_waybar()                               # new accent colour
+    if wm in ("sway", "mango"):
+        detach("mbp-layout", "daemon")                 # floating new workspaces; runs once a session
     if wm:
         gsettings(v)
         quiet("makoctl", "reload")
