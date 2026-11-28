@@ -62,8 +62,9 @@ row separator, list.boxed-list > row { border-color: @mbp_border; }
 button { box-shadow: none; }
 button:not(.flat) { background-color: @mbp_button; }
 button.suggested-action { background-color: @accent_bg_color; color: @accent_fg_color; }
-switch { border-radius: 0; }
-switch slider { border-radius: 0; }
+/* The one round thing: switches are pills, like GNOME's */
+switch { border-radius: 9999px; }
+switch slider { border-radius: 9999px; }
 scale trough, scale highlight, scale slider { border-radius: 0; }
 toast { border-radius: 0; background-color: @mbp_raised; border: 1px solid @accent_bg_color; }
 dialog-host > dialog, dialog .dialog-contents, window.dialog, alertdialog sheet, sheet { border-radius: 0; }
