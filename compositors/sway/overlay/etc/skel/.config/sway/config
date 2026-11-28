@@ -62,8 +62,6 @@ include ~/.config/mbp/generated/sway.conf
 exec mbp-session-start
 # The bar (Waybar, ~/.config/waybar)
 exec waybar
-# Floating mode (Mod+G) for new windows too, gaps only in tiled mode (mbp-layout)
-exec mbp-layout daemon
 
 # ---- Shortcuts you can change in Settings -------------------------------------
 # Apps (terminal, launcher, files, browser, clipboard), closing, fullscreen,
