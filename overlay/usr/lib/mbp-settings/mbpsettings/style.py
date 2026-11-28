@@ -62,10 +62,11 @@ row separator, list.boxed-list > row { border-color: @mbp_border; }
 button { box-shadow: none; }
 button:not(.flat) { background-color: @mbp_button; }
 button.suggested-action { background-color: @accent_bg_color; color: @accent_fg_color; }
-/* The one round thing: switches are pills, like GNOME's */
+/* The round things: switches are pills and slider handles circles, like GNOME's */
 switch { border-radius: 9999px; }
 switch slider { border-radius: 9999px; }
-scale trough, scale highlight, scale slider { border-radius: 0; }
+scale trough, scale highlight { border-radius: 0; }
+scale slider { border-radius: 9999px; }
 toast { border-radius: 0; background-color: @mbp_raised; border: 1px solid @accent_bg_color; }
 dialog-host > dialog, dialog .dialog-contents, window.dialog, alertdialog sheet, sheet { border-radius: 0; }
 popover contents, popover > arrow { border-radius: 0; }
