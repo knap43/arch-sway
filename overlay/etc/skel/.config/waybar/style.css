@@ -2,7 +2,7 @@
    Appearance): mbp-conf writes them to this file as named colours. */
 @import url("../mbp/generated/waybar.css");
 
-/* Waybar (Hyprland and Mango flavours), styled like the sway flavour's bar. */
+/* Waybar, in all three flavours. */
 * {
     font-family: "JetBrains Mono", "Symbols Nerd Font", monospace;
     font-size: 12px;
@@ -34,7 +34,8 @@ window#waybar {
     background: @bar_urgent;
 }
 
-#network, #bluetooth, #wireplumber, #battery, #cpu, #memory, #clock, #tray, #keymode {
+#network, #bluetooth, #wireplumber, #battery, #cpu, #memory, #clock, #tray, #keymode, #mode,
+#custom-layout {
     padding: 0 8px;
 }
 
@@ -44,4 +45,7 @@ window#waybar {
 #network, #bluetooth { font-size: 15px; }
 #battery.warning:not(.charging) { color: @bar_warn; }
 #battery.critical:not(.charging) { color: @bar_urgent; }
-#keymode { background: @accent; color: @accent_text; }
+#keymode, #mode { background: @accent; color: @accent_text; }
+/* The layout, right of the workspaces: dimmed, like a label */
+#custom-layout { color: @bar_dim; }
+#custom-layout.floating { color: @bar_fg; }

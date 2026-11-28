@@ -702,14 +702,14 @@ def apply():
     wm = compositor()
     if wm == "sway":
         quiet("swaymsg", "reload")                     # also sets the wallpaper
-        quiet("swaymsg", "-t", "send_tick", "mbp-gaps")  # sway-tabbed-gaps: new gap sizes
+        quiet("swaymsg", "-t", "send_tick", "mbp-gaps")  # mbp-layout daemon: new gap sizes
     elif wm == "hyprland":
         quiet("hyprctl", "reload")
         wallpaper(v)
     elif wm == "mango":
         quiet("mmsg", "dispatch", "reload_config")
         wallpaper(v)
-    if wm in ("hyprland", "mango"):
+    if wm:
         restart_waybar()                               # new accent colour
     if wm:
         gsettings(v)

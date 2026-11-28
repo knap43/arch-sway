@@ -6,6 +6,7 @@
     "spacing": 0,
     "modules-left": [
         "mango/workspaces",
+        "custom/layout",
         "mango/keymode"
     ],
     "modules-center": [],
@@ -19,6 +20,13 @@
         "network",
         "bluetooth"
     ],
+    "custom/layout": {
+        // the workspace's layout: TILE, TABS or FLOAT; click: the next one (mbp-layout)
+        "exec": "mbp-layout watch",
+        "return-type": "json",
+        "restart-interval": 2,
+        "on-click": "mbp-layout cycle"
+    },
     "mango/workspaces": {
         "format": "{index}",
         "hide-empty": true,

@@ -5,7 +5,8 @@
     "height": 22,
     "spacing": 0,
     "modules-left": [
-        "hyprland/workspaces"
+        "hyprland/workspaces",
+        "custom/layout"
     ],
     "modules-center": [],
     "modules-right": [
@@ -18,6 +19,13 @@
         "network",
         "bluetooth"
     ],
+    "custom/layout": {
+        // the workspace's layout: TILE, TABS or FLOAT; click: the next one (mbp-layout)
+        "exec": "mbp-layout watch",
+        "return-type": "json",
+        "restart-interval": 2,
+        "on-click": "mbp-layout cycle"
+    },
     "hyprland/workspaces": {
         "format": "{name}",
         "on-click": "activate"

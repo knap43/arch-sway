@@ -1,0 +1,525 @@
+#!/usr/bin/env python3
+"""The workspace's layout, the same way in sway, Hyprland and Mango: tiled,
+tabbed, or floating, the floating mode none of them has as such: every
+window on the workspace floats, and so do windows opened on it or moved to
+it, until it's switched back to tabbed or tiled.
+
+  mbp-layout get        print the focused workspace's: tiled, tabbed or floating
+  mbp-layout cycle      tiled → tabbed → floating → tiled (clicking it in the bar)
+  mbp-layout float      floating mode on, or off again (back to tiled) (Mod+G)
+  mbp-layout tiled | tabbed | floating
+  mbp-layout watch      for the bar (Waybar's custom/layout): a JSON line per change
+  mbp-layout daemon     sway and Mango: floats new windows on workspaces in
+                        floating mode, leaves it when a layout key is pressed
+                        there; sway: gaps only in tiled mode. Started by the
+                        compositor's config. (Hyprland's config does all this.)
+
+Which workspaces are in floating mode is kept in $XDG_RUNTIME_DIR/mbp-floating
+(sway: workspace names, Hyprland: workspace ids, Mango: monitor:tag).
+"""
+import json, os, select, socket, subprocess, sys, time
+
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/mbp-{os.getuid()}"
+STATE = os.path.join(RUNTIME, "mbp-floating")
+SETTINGS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp", "settings.conf")
+TEXT = {"tiled": "TILE", "tabbed": "TABS", "floating": "FLOAT"}
+TOOLTIP = {"tiled": "Tiled: windows side by side", "tabbed": "Tabbed: one window at a time, with tabs",
+           "floating": "Floating: every window floats, new ones too"}
+NEXT = {"tiled": "tabbed", "tabbed": "floating", "floating": "tiled"}
+
+
+def compositor():
+    if os.environ.get("SWAYSOCK"):
+        return "sway"
+    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return "hyprland"
+    if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
+        return "mango"
+    return None
+
+
+def setting(key, default):
+    value = default
+    try:
+        for line in open(SETTINGS):
+            k, _, v = line.strip().partition("=")
+            if k == key:
+                value = v
+    except OSError:
+        pass
+    return value
+
+
+def default_mode():
+    """What an empty workspace's new windows get."""
+    return "tiled" if setting("DEFAULT_LAYOUT", "tabbed") == "tiled" else "tabbed"
+
+
+def floating_set():
+    try:
+        return {l.strip() for l in open(STATE) if l.strip()}
+    except OSError:
+        return set()
+
+
+def mark(key, on):
+    keys = floating_set()
+    if (key in keys) == on:
+        return
+    keys = keys | {key} if on else keys - {key}
+    os.makedirs(RUNTIME, exist_ok=True)
+    tmp = STATE + ".tmp"
+    with open(tmp, "w") as f:
+        f.write("".join(k + "\n" for k in sorted(keys)))
+    os.replace(tmp, STATE)
+
+
+def out(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True).stdout
+
+
+def load(text, default):
+    try:
+        return json.loads(text)
+    except ValueError:
+        return default
+
+
+# ---- sway ------------------------------------------------------------------------
+STACKS = ("tabbed", "stacked")
+
+
+def swaymsg(*cmds):
+    if cmds:
+        subprocess.run(["swaymsg", "; ".join(cmds)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def sway_tree():
+    return load(out("swaymsg", "-t", "get_tree"), {})
+
+
+def has_focus(node):
+    return node.get("focused") or any(has_focus(n) for n in node.get("nodes", []) + node.get("floating_nodes", []))
+
+
+def sway_workspace(tree=None, name=None):
+    """The focused workspace (or the one called name)."""
+    def walk(node):
+        for child in node.get("nodes", []):
+            if child.get("type") == "workspace":
+                if (child.get("name") == name) if name else has_focus(child):
+                    return child
+            else:
+                found = walk(child)
+                if found:
+                    return found
+        return None
+    ws = walk(tree if tree is not None else sway_tree())
+    return None if ws is None or ws.get("name", "").startswith("__") else ws
+
+
+def leaves(node):
+    kids = node.get("nodes", [])
+    return [node] if not kids else [leaf for kid in kids for leaf in leaves(kid)]
+
+
+def sway_tiled(ws):
+    return [w for kid in ws.get("nodes", []) for w in leaves(kid)]
+
+
+def sway_tabbed(ws):
+    tiled = ws.get("nodes", [])
+    return ws.get("layout") in STACKS or (len(tiled) == 1 and tiled[0].get("layout") in STACKS)
+
+
+def sway_mode(ws):
+    if ws["name"] in floating_set():
+        return "floating"
+    if not sway_tiled(ws):
+        return default_mode()
+    return "tabbed" if sway_tabbed(ws) else "tiled"
+
+
+def sway_set(target):
+    ws = sway_workspace()
+    if not ws:
+        return
+    mode = sway_mode(ws)
+    if target == mode:
+        return
+    if target == "floating":
+        mark(ws["name"], True)
+        swaymsg(*(f"[con_id={w['id']}] floating enable" for w in sway_tiled(ws)))
+        return
+    if mode == "floating":
+        mark(ws["name"], False)
+        swaymsg(*(f"[con_id={w['id']}] floating disable" for w in ws.get("floating_nodes", [])))
+        ws = sway_workspace(name=ws["name"]) or ws
+    tiled = sway_tiled(ws)
+    if tiled:
+        layout = "tabbed" if target == "tabbed" else "splith"
+        if (target == "tabbed") != sway_tabbed(ws):
+            swaymsg(f"[con_id={tiled[0]['id']}] layout {layout}")
+
+
+# ---- Hyprland ----------------------------------------------------------------------
+def hyprctl_json(what):
+    return load(out("hyprctl", "-j", what), {} if what.startswith("active") else [])
+
+
+def hypr_mode():
+    ws = hyprctl_json("activeworkspace")
+    wid = ws.get("id")
+    if wid is None:
+        return None
+    if str(wid) in floating_set():
+        return "floating"
+    tiled = [c for c in hyprctl_json("clients")
+             if c.get("mapped", True) and (c.get("workspace") or {}).get("id") == wid and not c.get("floating")]
+    if not tiled:
+        return default_mode()
+    grouped = [c.get("grouped") or [] for c in tiled]
+    return "tabbed" if all(g and len(g) == len(tiled) for g in grouped) else "tiled"
+
+
+def hypr_run(cmd):
+    subprocess.run(["hyprctl", "eval", f'mbp_layout("{cmd}")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ---- Mango --------------------------------------------------------------------------
+def find(node, key):
+    """Every object in a reply that has key (monitors: layout_symbol, clients: appid)."""
+    if isinstance(node, dict):
+        if key in node:
+            yield node
+        for value in node.values():
+            yield from find(value, key)
+    elif isinstance(node, list):
+        for value in node:
+            yield from find(value, key)
+
+
+def mango_monitor(monitors=None):
+    mons = list(find(monitors if monitors is not None else load(out("mmsg", "get", "all-monitors"), []),
+                     "layout_symbol"))
+    for mon in mons:
+        if mon.get("active") is True or mon.get("is_focused") is True:
+            return mon
+    return mons[0] if len(mons) == 1 else None
+
+
+def mango_key(mon):
+    tags = mon.get("active_tags") or []
+    return f"{mon.get('name')}:{tags[0]}" if tags and tags[0] else None
+
+
+def mango_mode(mon=None):
+    mon = mon or mango_monitor()
+    if not mon:
+        return None
+    key = mango_key(mon)
+    if key and key in floating_set():
+        return "floating"
+    return "tabbed" if mon.get("layout_symbol") == "M" else "tiled"
+
+
+def mango_clients(mon, clients=None):
+    """The windows on the monitor's current tag (not stashed ones)."""
+    tag = (mon.get("active_tags") or [None])[0]
+    clients = clients if clients is not None else list(find(load(out("mmsg", "get", "all-clients"), []), "appid"))
+    return [c for c in clients if c.get("monitor") == mon.get("name") and tag in (c.get("tags") or [])
+            and not c.get("is_scratchpad") and not c.get("is_namedscratchpad") and not c.get("is_minimized")]
+
+
+def mmsg_dispatch(*args):
+    subprocess.run(["mmsg", "dispatch", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def mango_set(target):
+    mon = mango_monitor()
+    key = mon and mango_key(mon)
+    if not key:
+        return
+    mode = mango_mode(mon)
+    if target == mode:
+        return
+    if target == "floating":
+        mark(key, True)
+        for c in mango_clients(mon):
+            if not c.get("is_floating"):
+                mmsg_dispatch("togglefloating", f"client,{c['id']}")
+        return
+    if mode == "floating":
+        mark(key, False)
+        for c in mango_clients(mon):
+            if c.get("is_floating"):
+                mmsg_dispatch("togglefloating", f"client,{c['id']}")
+    mmsg_dispatch("setlayout,monocle" if target == "tabbed" else "setlayout,tile")
+
+
+# ---- the same commands everywhere ------------------------------------------------------
+def current():
+    wm = compositor()
+    if wm == "sway":
+        ws = sway_workspace()
+        return ws and sway_mode(ws)
+    if wm == "hyprland":
+        return hypr_mode()
+    if wm == "mango":
+        return mango_mode()
+    return None
+
+
+def windows_here():
+    wm = compositor()
+    if wm == "sway":
+        ws = sway_workspace()
+        return bool(ws and (sway_tiled(ws) or ws.get("floating_nodes")))
+    if wm == "mango":
+        mon = mango_monitor()
+        return bool(mon and mango_clients(mon))
+    return True
+
+
+def workspace_key():
+    wm = compositor()
+    if wm == "sway":
+        ws = sway_workspace()
+        return ws and ws["name"]
+    if wm == "mango":
+        mon = mango_monitor()
+        return mon and mango_key(mon)
+    return None
+
+
+def set_mode(target):
+    wm = compositor()
+    mode = current()
+    if mode is None:
+        return
+    if target in ("cycle", "float"):
+        if wm != "hyprland" and not windows_here():
+            # An empty workspace: nothing to arrange, only floating mode to switch.
+            key = workspace_key()
+            if key:
+                mark(key, mode != "floating")
+            return
+        target = NEXT[mode] if target == "cycle" else ("tiled" if mode == "floating" else "floating")
+    if wm == "sway":
+        sway_set(target)
+    elif wm == "hyprland":
+        hypr_run(target)
+    elif wm == "mango":
+        mango_set(target)
+
+
+# ---- the bar -------------------------------------------------------------------------
+def events():
+    """A file to wait on for 'something may have changed', per compositor."""
+    wm = compositor()
+    if wm == "sway":
+        return subprocess.Popen(["swaymsg", "-t", "subscribe", "-m", '["window","workspace","binding","tick"]'],
+                                stdout=subprocess.PIPE, text=True).stdout
+    if wm == "mango":
+        return subprocess.Popen(["mmsg", "watch", "all-monitors"], stdout=subprocess.PIPE, text=True).stdout
+    if wm == "hyprland":
+        sig = os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
+        for base in (os.path.join(RUNTIME, "hypr"), "/tmp/hypr"):
+            path = os.path.join(base, sig, ".socket2.sock")
+            if os.path.exists(path):
+                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                s.connect(path)
+                return s.makefile("r")
+    return None
+
+
+def stamp():
+    try:
+        return os.stat(STATE).st_mtime_ns
+    except OSError:
+        return None
+
+
+def watch():
+    stream = events()
+    shown = None
+    while True:
+        mode = current() or "tiled"
+        if mode != shown:
+            shown = mode
+            print(json.dumps({"text": TEXT[mode], "class": mode, "alt": mode,
+                              "tooltip": TOOLTIP[mode] + "\nClick: tiled → tabbed → floating"}), flush=True)
+        # Wait for an event from the compositor, or for floating mode to be
+        # switched (on an empty workspace that makes no event), checked each second.
+        before = stamp()
+        while True:
+            if stream is None:
+                time.sleep(1)
+                break
+            if select.select([stream], [], [], 1.0)[0]:
+                if not stream.readline():
+                    return
+                while select.select([stream], [], [], 0.03)[0]:      # the rest of a burst
+                    if not stream.readline():
+                        return
+                break
+            if stamp() != before:
+                break
+
+
+# ---- sway: the daemon --------------------------------------------------------------------
+def gaps_wanted(ws):
+    """Gaps only in tiled mode: a tabbed (or stacked) workspace fills the screen."""
+    if ws["name"] not in floating_set():
+        tiled = sway_tiled(ws)
+        if (tiled and sway_tabbed(ws)) or (not tiled and default_mode() == "tabbed"):
+            return (0, 0)
+    try:
+        return int(setting("GAPS_INNER", "0")), int(setting("GAPS_OUTER", "0"))
+    except ValueError:
+        return (0, 0)
+
+
+def find_con(node, con_id, ws=None):
+    if node.get("type") == "workspace":
+        ws = node
+    if node.get("id") == con_id:
+        return node, ws
+    for child in node.get("nodes", []) + node.get("floating_nodes", []):
+        found = find_con(child, con_id, ws)
+        if found[0]:
+            return found
+    return None, None
+
+
+def sway_daemon():
+    applied = {}                      # workspace name -> gaps last set
+    where = {}                        # window id -> its workspace's name
+
+    def gaps(reset=False):
+        if reset:
+            applied.clear()
+        ws = sway_workspace()
+        if not ws:
+            return
+        want = gaps_wanted(ws)
+        if applied.get(ws["name"]) != want:
+            applied[ws["name"]] = want
+            swaymsg(f"gaps inner current set {want[0]}", f"gaps outer current set {want[1]}")
+
+    gaps(reset=True)
+    proc = subprocess.Popen(["swaymsg", "-t", "subscribe", "-m", '["window","workspace","binding","tick"]'],
+                            stdout=subprocess.PIPE, text=True)
+    for line in proc.stdout:
+        event = load(line, None)
+        if not isinstance(event, dict):
+            continue
+        change = event.get("change")
+        if "payload" in event:                               # a tick, from mbp-conf apply
+            gaps(reset=True)
+            continue
+        if "container" in event and change in ("new", "move"):
+            # A window opened on, or moved to, a workspace in floating mode floats
+            # (one tiled again by hand there, and moved about, stays tiled).
+            con = event["container"]
+            if con.get("type") == "con":
+                node, ws = find_con(sway_tree(), con.get("id"))
+                name = ws and ws.get("name")
+                came = change == "new" or (con["id"] in where and where[con["id"]] != name)
+                where[con["id"]] = name
+                if came and name in floating_set():
+                    swaymsg(f"[con_id={con['id']}] floating enable")
+        elif "container" in event and change == "close":
+            where.pop((event["container"] or {}).get("id"), None)
+        elif "binding" in event:
+            # A layout key (Mod+, Mod+. Mod+Tab) on a workspace in floating mode leaves it.
+            command = (event["binding"] or {}).get("command", "")
+            if command.startswith("layout"):
+                ws = sway_workspace()
+                if ws and ws["name"] in floating_set():
+                    mark(ws["name"], False)
+                    swaymsg(*(f"[con_id={w['id']}] floating disable" for w in ws.get("floating_nodes", [])))
+                    if "toggle" not in command:
+                        swaymsg(command)
+        elif change in ("focus", "init") and "current" in event:
+            # A workspace that was emptied and made again has sway's default gaps.
+            applied.pop((event.get("current") or {}).get("name"), None)
+        gaps()
+
+
+# ---- Mango: the daemon ---------------------------------------------------------------------
+def mango_daemon():
+    watchers = {
+        "clients": subprocess.Popen(["mmsg", "watch", "all-clients"], stdout=subprocess.PIPE, text=True).stdout,
+        "monitors": subprocess.Popen(["mmsg", "watch", "all-monitors"], stdout=subprocess.PIPE, text=True).stdout,
+    }
+    seen = {c["id"]: (c.get("monitor"), tuple(c.get("tags") or []))      # client id -> where it was
+            for c in find(load(out("mmsg", "get", "all-clients"), []), "appid")}
+    layouts = {}         # monitor:tag -> layout symbol last seen
+    for mon in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol"):
+        if mango_key(mon):
+            layouts[mango_key(mon)] = mon.get("layout_symbol")
+    while True:
+        ready, _, _ = select.select(list(watchers.values()), [], [])
+        for name, stream in watchers.items():
+            if stream not in ready:
+                continue
+            line = stream.readline()
+            if not line:
+                return
+            data = load(line, None)
+            if data is None:
+                continue
+            keys = floating_set()
+            if name == "clients":
+                now = {}
+                for c in find(data, "appid"):
+                    place = (c.get("monitor"), tuple(c.get("tags") or []))
+                    now[c["id"]] = place
+                    if seen.get(c["id"]) == place:
+                        continue
+                    # new here: float it if its tag is in floating mode
+                    if not c.get("is_floating") and not c.get("is_scratchpad") \
+                            and any(f"{place[0]}:{t}" in keys for t in place[1]):
+                        mmsg_dispatch("togglefloating", f"client,{c['id']}")
+                seen.clear()
+                seen.update(now)
+            else:
+                for mon in find(data, "layout_symbol"):
+                    key = mango_key(mon)
+                    if not key:
+                        continue
+                    sym = mon.get("layout_symbol")
+                    before = layouts.get(key)
+                    layouts[key] = sym
+                    # A layout key pressed there (Mod+, Mod+. Mod+Tab) leaves floating mode.
+                    if before is not None and before != sym and key in keys:
+                        mark(key, False)
+                        for c in mango_clients(mon):
+                            if c.get("is_floating"):
+                                mmsg_dispatch("togglefloating", f"client,{c['id']}")
+
+
+def main(argv):
+    cmd = argv[0] if argv else ""
+    wm = compositor()
+    if cmd == "get":
+        print(current() or "")
+    elif cmd in ("cycle", "float", "tiled", "tabbed", "floating"):
+        set_mode(cmd)
+    elif cmd == "watch":
+        watch()
+    elif cmd == "daemon":
+        if wm == "sway":
+            sway_daemon()
+        elif wm == "mango":
+            mango_daemon()
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass

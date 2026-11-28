@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
 """Layout helpers sway lacks, matching the Hyprland and Mango flavours.
 
-  sway-layout float-all   float every window on this workspace, or, if they
-                          all float already, tile them again (Mod+G)
   sway-layout left-half   in a tiled workspace, the focused window takes the
                           left half and the rest share the right (Mod+Return)
 """
@@ -46,17 +44,6 @@ def leaves(node):
     return [leaf for kid in kids for leaf in leaves(kid)]
 
 
-def float_all():
-    _, ws, _ = focused()
-    if ws is None:
-        return
-    tiled = [w for kid in ws.get("nodes", []) for w in leaves(kid)]
-    if tiled:
-        msg(*(f"[con_id={w['id']}] floating enable" for w in tiled))
-    else:
-        msg(*(f"[con_id={w['id']}] floating disable" for w in ws.get("floating_nodes", [])))
-
-
 def left_half():
     win, ws, parent = focused()
     if win is None or win["type"] != "con" or ws["layout"] in ("tabbed", "stacked"):
@@ -90,5 +77,5 @@ def left_half():
 
 
 if __name__ == "__main__":
-    {"float-all": float_all, "left-half": left_half}.get(
+    {"left-half": left_half}.get(
         sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit(__doc__))()

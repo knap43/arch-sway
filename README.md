@@ -8,7 +8,7 @@ There are three flavours. Each has the same apps, keys and look; only the compos
 
 | Flavour | Compositor | New workspaces open | Bar |
 |---|---|---|---|
-| `sway` (default) | sway | tabbed | swaybar + i3status (+ a Bluetooth icon) |
+| `sway` (default) | sway | tabbed | Waybar |
 | `hyprland` | Hyprland 0.57 (Lua config) | tabbed | Waybar |
 | `mango` | Mango (mangowm) 0.18 | tabbed | Waybar |
 
@@ -83,7 +83,7 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 | Area | Choice |
 |---|---|
 | Graphics | Intel HD 3000 (MacBook, Mesa crocus) and HD 520 (ThinkPad, Mesa iris), early KMS, VA-API video decoding, Xwayland |
-| Wi-Fi | NetworkManager, managed in Settings; its icon in the bar shows the signal (Hyprland, Mango: click for Settings, hover for the network). MacBook: `broadcom-wl-dkms` (BCM4331, built for the kernel at install); ThinkPad: iwlwifi from `linux-firmware`. `wheel` users manage networks without a password prompt, and Wi-Fi passwords are stored system-wide |
+| Wi-Fi | NetworkManager, managed in Settings; its icon in the bar shows the signal (click for Settings, hover for the network). MacBook: `broadcom-wl-dkms` (BCM4331, built for the kernel at install); ThinkPad: iwlwifi from `linux-firmware`. `wheel` users manage networks without a password prompt, and Wi-Fi passwords are stored system-wide |
 | Session | sway, Hyprland or Mango; swayidle/gtklock (the time at the top, the password box at the bottom, over the blurred wallpaper, or the dimmed one: Settings → Appearance), mako, fuzzel, foot, wob popups |
 | Shell | fish (starts the compositor on tty1) |
 | Audio | PipeWire + WirePlumber, pavucontrol |
@@ -92,6 +92,12 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 | Apps | btop, fastfetch, nnn (terminal file manager), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin and Vimium; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it), Thunar, Ristretto, Zathura, Mousepad, Xarchiver |
 | Dev | git, base-devel, vim, Python + PyGObject, GTK 4, libadwaita |
 | Boot | systemd-boot on UEFI (GRUB if booted in legacy/BIOS mode) |
+
+**Layouts.** Each workspace is *tiled*, *tabbed* or *floating*, and the bar shows which right of
+the workspaces: **TILE**, **TABS** or **FLOAT**; click it for the next one. None of the three
+compositors has a floating layout as such, so `mbp-layout` makes one: in floating mode every window
+on the workspace floats, and windows opened on it or moved to it float too. In every flavour
+**gaps** (Settings → Appearance) are for tiled workspaces only; tabbed ones fill the screen.
 
 ## Keys (⌘ = Mod)
 
@@ -117,7 +123,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ W | close window |
 | ⌘ Tab | switch between tabbed and tiled |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
-| ⌘ G | float every window on this workspace, or tile them all again (none of the three has a true floating layout) |
+| ⌘ G | floating mode for this workspace: every window floats, and so do new ones, until ⌘ G again, ⌘ , ⌘ . or ⌘ Tab |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
 | ⌘ ⇧ Q | Mango: overview of every window (pick one, or Esc or ⌘ ⇧ Q to leave) |
@@ -189,8 +195,7 @@ terminals opened afterwards get the new colours; the accent and wallpaper can st
 does it from a shell. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in
 `~/.config/fish/functions/fish_prompt.fish`.
 
-Configs live in `~/.config/`: `sway` + `i3status`, `hypr/hyprland.lua` + `waybar`, or
-`mango/config.conf` + `waybar`; plus `foot`, `fuzzel`, `mako` and `fish` in every flavour.
+Configs live in `~/.config/`: `sway`, `hypr/hyprland.lua` or `mango/config.conf`, and `waybar`; plus `foot`, `fuzzel`, `mako` and `fish` in every flavour.
 Autostart, idle and night light are shared by all three, in `/usr/local/bin/mbp-session-start`.
 
 ## Settings

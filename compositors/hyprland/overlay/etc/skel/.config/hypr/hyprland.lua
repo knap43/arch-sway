@@ -260,27 +260,105 @@ local function tile_or_flip()
     end
 end
 
--- Mod+G: float every window on this workspace, or, if they all float already,
--- tile them again (Mango's toggle_all_floating; none of the three has a
--- floating layout as such). Tab groups are broken up first.
-local function toggle_all_floating()
-    local ws = hl.get_active_workspace()
-    if not ws or not ws.id then return end
-    local wins, any_tiled = {}, false
-    for _, w in ipairs(hl.get_windows()) do
-        if w.mapped and w.workspace and w.workspace.id == ws.id then
-            wins[#wins + 1] = w
-            any_tiled = any_tiled or not w.floating
+-- ---- Floating mode -----------------------------------------------------------
+-- None of the three compositors has a floating layout, so this is one: Mod+G
+-- (or clicking the layout in the bar) floats every window on the workspace,
+-- and windows opened on it, or moved to it, float too, until Mod+G again,
+-- Mod+, (tabbed), Mod+. or Mod+Tab (tiled). Kept in $XDG_RUNTIME_DIR/mbp-floating
+-- (workspace ids), so it lasts across reloads and mbp-layout can show it in
+-- the bar. Tab groups are broken up first.
+local FLOAT_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/mbp-floating"
+local floating_mode = {}
+do
+    local f = io.open(FLOAT_FILE, "r")
+    if f then
+        for line in f:lines() do
+            if line ~= "" then floating_mode[line] = true end
         end
+        f:close()
     end
-    if any_tiled then
+end
+local function save_floating_mode()
+    local f = io.open(FLOAT_FILE, "w")
+    if not f then return end
+    for k in pairs(floating_mode) do f:write(k, "\n") end
+    f:close()
+end
+local function ws_key(ws) return ws and ws.id and tostring(ws.id) or nil end
+local function in_floating_mode(ws)
+    local k = ws_key(ws)
+    return k ~= nil and floating_mode[k] == true
+end
+local function windows_on(ws)
+    local out = {}
+    for _, w in ipairs(hl.get_windows()) do
+        if w.mapped and w.workspace and w.workspace.id == ws.id then out[#out + 1] = w end
+    end
+    return out
+end
+
+local function set_floating_mode(on)
+    local ws = hl.get_active_workspace()
+    local k = ws_key(ws)
+    if not k or ws.special then return end
+    floating_mode[k] = on or nil
+    save_floating_mode()
+    local wins = windows_on(ws)
+    if on then
         for _, w in ipairs(wins) do
             local cur = hl.get_window(w)
             if cur and cur.group then hl.dispatch(hl.dsp.group.toggle({ window = cur })) end
         end
     end
     for _, w in ipairs(wins) do
-        hl.dispatch(hl.dsp.window.float({ action = any_tiled and "set" or "unset", window = w }))
+        local cur = hl.get_window(w)
+        if cur and (cur.floating and true or false) ~= on then
+            hl.dispatch(hl.dsp.window.float({ action = on and "set" or "unset", window = cur }))
+        end
+    end
+end
+
+local function float_if_floating_mode(w)
+    local cur = hl.get_window(w)
+    if cur and not cur.floating and in_floating_mode(cur.workspace) then
+        hl.dispatch(hl.dsp.window.float({ action = "set", window = cur }))
+    end
+end
+hl.on("window.open", float_if_floating_mode)
+hl.on("window.move_to_workspace", float_if_floating_mode)
+
+-- The workspace's layout as the bar shows it: floating, tabbed (every tiled
+-- window in one tab group) or tiled; an empty one: what new windows get.
+local leaving_floating_or
+local function workspace_mode(ws)
+    if in_floating_mode(ws) then return "floating" end
+    local tiled, all_grouped, size = 0, true, 0
+    for _, w in ipairs(windows_on(ws)) do
+        if not w.floating then
+            tiled = tiled + 1
+            if w.group then size = math.max(size, w.group.size or 0) else all_grouped = false end
+        end
+    end
+    if tiled == 0 then return setting("tabbed", true) and "tabbed" or "tiled" end
+    return (all_grouped and size == tiled) and "tabbed" or "tiled"
+end
+
+-- Leaving floating mode for the tabbed or tiled layout (Mod+, Mod+. Mod+Tab).
+-- leaving_floating(fn): leave it, then fn; leaving_floating_or(fn): in floating
+-- mode only leave it (back to tiled), otherwise fn.
+local function leaving_floating(fn)
+    return function()
+        if in_floating_mode(hl.get_active_workspace()) then
+            set_floating_mode(false)
+            if fn then hl.timer(fn, { timeout = 30, type = "oneshot" }) end
+        else
+            (fn or function() end)()
+        end
+    end
+end
+leaving_floating_or = function(fn)
+    return function()
+        if in_floating_mode(hl.get_active_workspace()) then set_floating_mode(false) else fn() end
     end
 end
 
@@ -324,6 +402,38 @@ local function tabs_or_tiles()
         hl.dispatch(hl.dsp.group.toggle({ window = w }))
     else
         tab_workspace()
+    end
+end
+
+-- mbp-layout (the bar's layout button: tiled → tabbed → floating) runs
+-- `hyprctl eval 'mbp_layout("cycle")'`; also "tiled", "tabbed", "floating", "float".
+function mbp_layout(cmd)
+    local ws = hl.get_active_workspace()
+    if not ws or not ws.id or ws.special then return end
+    local mode = workspace_mode(ws)
+    if #windows_on(ws) == 0 then
+        -- nothing to arrange: only floating mode can be switched on or off
+        if cmd == "cycle" or cmd == "float" then cmd = mode == "floating" and "tiled" or "floating" end
+        if (cmd == "floating") ~= (mode == "floating") then
+            floating_mode[ws_key(ws)] = (cmd == "floating") or nil
+            save_floating_mode()
+        end
+        return
+    end
+    if cmd == "cycle" then cmd = ({ tiled = "tabbed", tabbed = "floating", floating = "tiled" })[mode] end
+    if cmd == "float" then cmd = mode == "floating" and "tiled" or "floating" end
+    if cmd == mode then return end
+    if cmd == "floating" then
+        set_floating_mode(true)
+    elseif cmd == "tabbed" then
+        leaving_floating(tab_workspace)()
+    elseif cmd == "tiled" then
+        if mode == "floating" then
+            set_floating_mode(false)
+        else
+            local w = hl.get_active_window()
+            if w and w.group then hl.dispatch(hl.dsp.group.toggle({ window = w })) end
+        end
     end
 end
 
@@ -376,8 +486,8 @@ end
 
 bind("backslash", hl.dsp.layout("preselect r"))   -- next window opens to the right
 bind("minus",     hl.dsp.layout("preselect d"))   -- next window opens below
-bind("period",    tile_or_flip)                   -- tiled (again: flip the split)
-bind("comma",     tab_workspace)                  -- tabbed
+bind("period",    leaving_floating_or(tile_or_flip)) -- tiled (again: flip the split)
+bind("comma",     leaving_floating(tab_workspace)) -- tabbed
 
 hl.define_submap("resize", function()
     local step = 20
@@ -403,10 +513,10 @@ local ACTIONS = {
     clipboard       = run('cliphist list | fuzzel --dmenu --prompt "Clipboard: " | cliphist decode | wl-copy'),
     settings        = run("mbp-settings"),
     close           = hl.dsp.window.close(),
-    layout_toggle   = tabs_or_tiles,                     -- tabbed <-> tiled
+    layout_toggle   = leaving_floating_or(tabs_or_tiles), -- tabbed <-> tiled (floating: tiled)
     fullscreen      = hl.dsp.window.fullscreen(),
     float           = hl.dsp.window.float({ action = "toggle" }),
-    float_all       = toggle_all_floating,               -- float / tile every window here
+    float_all       = function() mbp_layout("float") end, -- floating mode for this workspace
     left_half       = to_left_half,                      -- tiled: this window takes the left half
     cycle_windows   = function() cycle_all(1) end,       -- every window, everywhere
     scratchpad_move = hl.dsp.window.move({ workspace = "special:scratch", follow = false }),

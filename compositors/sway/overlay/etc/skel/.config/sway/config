@@ -60,8 +60,10 @@ include ~/.config/mbp/generated/sway.conf
 # lock/suspend, Tether and (on the live USB) the walkthrough: shared by every
 # compositor flavour, see /usr/local/bin/mbp-session-start.
 exec mbp-session-start
-# Gaps only in tiled mode: tabbed workspaces fill the screen
-exec sway-tabbed-gaps
+# The bar (Waybar, ~/.config/waybar)
+exec waybar
+# Floating mode (Mod+G) for new windows too, gaps only in tiled mode (mbp-layout)
+exec mbp-layout daemon
 
 # ---- Shortcuts you can change in Settings -------------------------------------
 # Apps (terminal, launcher, files, browser, clipboard), closing, fullscreen,
@@ -173,26 +175,6 @@ for_window [app_id="pavucontrol"] floating enable
 for_window [app_id="nm-connection-editor"] floating enable
 for_window [app_id="live-welcome"] floating enable, resize set 780 560, move position center
 for_window [app_id="mbp-shortcuts"] floating enable, resize set 820 640, move position center
-
-# ---- Bar ---------------------------------------------------------------------
-bar {
-    position top
-    # i3status, plus a Bluetooth icon (mbp-bar-status)
-    status_command mbp-bar-status
-    font pango:JetBrains Mono, Symbols Nerd Font Bold 9
-    tray_output *
-    # From the theme and accent colour (Mod+T, Settings → Appearance; sway-vars.conf)
-    colors {
-        background $bar_bg
-        statusline $bar_text
-        separator  $bar_line
-        focused_workspace  $accent $accent $accent_text
-        active_workspace   $bar_raised $bar_raised $bar_text
-        inactive_workspace $bar_bg $bar_bg $bar_dim
-        urgent_workspace   $bar_urgent $bar_urgent $bar_base
-        binding_mode       $accent $accent $accent_text
-    }
-}
 
 include /etc/sway/config.d/*
 
