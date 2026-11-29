@@ -90,6 +90,10 @@ def mark(key, on):
     with open(tmp, "w") as f:
         f.write("".join(k + "\n" for k in sorted(keys)))
     os.replace(tmp, STATE)
+    if compositor() == "mango":
+        # Mango can float a tag's new windows itself (its open_as_floating tag
+        # rule): from the start, with no tiled moment, and no race with the daemon.
+        subprocess.run(["mbp-conf", "floating"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def out(*cmd):

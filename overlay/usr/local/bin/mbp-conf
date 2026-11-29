@@ -16,6 +16,7 @@ mbp-settings is the friendly way to change them.
   mbp-conf wallpaper            (re)start the wallpaper (Hyprland, Mango)
   mbp-conf theme [NAME]         switch theme (terminal colours, accent, wallpaper)
                                 and apply; without NAME, list them
+  mbp-conf floating             Mango: write which tags float (from mbp-layout), reload
   mbp-conf shortcuts            write the keyboard shortcuts (shortcuts.conf, from
                                 Settings) and reload the running compositor only
 """
@@ -434,6 +435,32 @@ def regex_literal(s):
     return re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", s)
 
 
+def mango_floating_marks():
+    """Workspaces (monitor:tag) mbp-layout has put in floating mode, or, with
+    new workspaces floating, taken out of it (!monitor:tag)."""
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/mbp-{os.getuid()}", "mbp-floating")
+    try:
+        return [l.strip() for l in open(path) if l.strip()]
+    except OSError:
+        return []
+
+
+def mango_tag_rules(v, layout):
+    """The tags' layouts, and floating mode (Mod+G, mbp-layout) done the way
+    Mango itself can: open_as_floating, so a new window there floats from the
+    start. Rules for one monitor's tag come after the ones for every monitor,
+    and repeat the layout, so the tag keeps the layout it has now."""
+    default = 1 if v["DEFAULT_LAYOUT"] == "floating" else 0
+    rules = [f"tag_rule=id:{i},layout_name:{layout},open_as_floating:{default}" for i in range(1, 10)]
+    for mark in mango_floating_marks():
+        on = 0 if mark.startswith("!") else 1
+        mon, _, tag = mark.lstrip("!").rpartition(":")
+        if mon and tag.isdigit() and 1 <= int(tag) <= 9 and on != default:
+            rules.append(f"tag_rule=id:{tag},monitor_name:^{regex_literal(mon)}$,"
+                         f"layout_name:{layout},open_as_floating:{on}")
+    return rules
+
+
 def mango_conf(v):
     layout = "monocle" if v["DEFAULT_LAYOUT"] == "tabbed" else "tile"
     lines = [f"# {HEADER}",
@@ -474,7 +501,7 @@ def mango_conf(v):
     if on(v, "SWIPE_WORKSPACES"):
         lines += ["gesturebind=none,left,3,viewtoright_have_client",
                   "gesturebind=none,right,3,viewtoleft_have_client"]
-    lines += [f"tag_rule=id:{i},layout_name:{layout}" for i in range(1, 10)]
+    lines += mango_tag_rules(v, layout)
     lines += [f"monitor_rule=name:^{regex_literal(n)}$,scale:{fmt(s)}" for n, s in scales(v)]
     for name, c in displays(v).items():      # rotation isn't available in Mango's monitor rules
         f = [f"name:^{regex_literal(name)}$"]
@@ -765,6 +792,16 @@ def main(argv):
         save(v)
         wm = apply()
         print(f"{t['label']} theme applied to {wm}." if wm else f"{t['label']} theme saved; applies from the next login.")
+    elif cmd == "floating":
+        # mbp-layout: floating mode switched on or off for a Mango tag
+        v = load()
+        path = os.path.join(GENERATED, "mango.conf")
+        os.makedirs(GENERATED, exist_ok=True)
+        with open(path + ".tmp", "w") as f:
+            f.write(mango_conf(v))
+        os.replace(path + ".tmp", path)
+        if compositor() == "mango":
+            quiet("mmsg", "dispatch", "reload_config")
     elif cmd == "shortcuts":
         generate()
         wm = compositor()

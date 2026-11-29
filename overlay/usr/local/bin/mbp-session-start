@@ -48,6 +48,9 @@ bg mbp-idle
 # Floating mode (Mod+G) for new windows too; in sway also gaps only in tiled
 # mode (Hyprland's config does both itself; there it exits at once)
 bg mbp-layout daemon
+# Mango floats new windows on tags in floating mode itself: its config must
+# match this session's (after a reboot: none but the default)
+[[ -n ${MANGO_INSTANCE_SIGNATURE-} ]] && mbp-conf floating >/dev/null 2>&1
 
 # Live USB only: the installation walkthrough.
 if [[ -e /etc/mbp-live ]]; then
