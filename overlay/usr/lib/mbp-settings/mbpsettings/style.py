@@ -86,8 +86,21 @@ def colours(theme):
     return LIGHT_COLOURS if theme == "light" else DARK_COLOURS
 
 
+def accent_pair(name):
+    """(colour, text on it) for an accent name, or a colour as rrggbb (picked in Settings)."""
+    if name in ACCENTS:
+        return ACCENTS[name]
+    h = (name or "").lstrip("#")
+    if len(h) == 6 and all(c in "0123456789abcdefABCDEF" for c in h):
+        r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+        lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+        light = 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.18
+        return f"#{h.lower()}", "#1e1e1e" if light else "#ffffff"
+    return ACCENTS["blue"]
+
+
 def accent_css(name):
-    bg, fg = ACCENTS.get(name, ACCENTS["blue"])
+    bg, fg = accent_pair(name)
     return f"@define-color accent_bg_color {bg}; @define-color accent_fg_color {fg}; @define-color accent_color {bg};\n"
 
 

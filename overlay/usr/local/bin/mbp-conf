@@ -16,6 +16,7 @@ mbp-settings is the friendly way to change them.
   mbp-conf wallpaper            (re)start the wallpaper (Hyprland, Mango)
   mbp-conf theme [NAME]         switch theme (terminal colours, accent, wallpaper)
                                 and apply; without NAME, list them
+  mbp-conf colours              the background, text and accent colours in use, as JSON
   mbp-conf floating             Mango: write which tags float (from mbp-layout), reload
   mbp-conf shortcuts            write the keyboard shortcuts (shortcuts.conf, from
                                 Settings) and reload the running compositor only
@@ -96,8 +97,14 @@ SCHEMA = [
     ("TEXT_SCALE", "Appearance", "Text size", "choice", "1", ["0.9", "1", "1.1", "1.25", "1.5"], "GTK applications."),
     ("COLOUR_THEME", "Appearance", "Theme", "choice", "default", list(THEMES),
      "Terminal colours, accent colour and wallpaper together (Mod+T switches)."),
-    ("ACCENT", "Appearance", "Accent colour", "choice", "blue", list(ACCENTS),
-     "Focused window borders, the active tab and the bar's current workspace."),
+    ("ACCENT", "Appearance", "Accent colour", "text", "blue",
+     "^(" + "|".join(ACCENTS) + "|[0-9a-fA-F]{6})$",
+     "Focused window borders, the active tab, the bar's current workspace and menus' selection: "
+     "one of " + ", ".join(ACCENTS) + ", or a colour as rrggbb."),
+    ("BG_COLOUR", "Appearance", "Background colour", "text", "", "^([0-9a-fA-F]{6})?$",
+     "The terminal's, the bar's and menus' background, as rrggbb; empty: the theme's."),
+    ("FG_COLOUR", "Appearance", "Text colour", "text", "", "^([0-9a-fA-F]{6})?$",
+     "The terminal's, the bar's and menus' text, as rrggbb; empty: the theme's."),
     ("BORDER_WIDTH", "Appearance", "Border width (px)", "int", "2", (0, 10), ""),
     ("SMART_BORDERS", "Appearance", "No borders in tabbed layout or on a lone window", "bool", "off", None,
      "Tiled windows only; floating windows always keep their border."),
@@ -265,13 +272,55 @@ def fmt(x):
     return f"{x:g}"
 
 
+def rgb(hexv):
+    return tuple(int(hexv[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def mix(a, b, f):
+    """a, f of the way to b."""
+    return "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(rgb(a), rgb(b)))
+
+
+def text_on(hexv):
+    """Dark or white text, whichever reads on this colour."""
+    r, g, b = (c / 255 for c in rgb(hexv))
+    lin = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in (r, g, b)]
+    return "1e1e1e" if 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2] > 0.18 else "ffffff"
+
+
 def accent(v):
-    return ACCENTS[v["ACCENT"]]
+    """(colour, text on it): one of ACCENTS, or a colour picked in Settings."""
+    a = v["ACCENT"]
+    if a in ACCENTS:
+        return ACCENTS[a]
+    if len(a) == 6:
+        return a.lower(), text_on(a)
+    return ACCENTS["blue"]
+
+
+def theme(v):
+    """The theme's colours, with the background and text colours picked in
+    Settings (BG_COLOUR, FG_COLOUR) in place of its own; the bar's dimmed
+    text and separators follow them."""
+    t = dict(THEMES[v["COLOUR_THEME"]])
+    bg, fg = v.get("BG_COLOUR", "").lower(), v.get("FG_COLOUR", "").lower()
+    if bg:
+        t["background"] = bg
+    if fg:
+        t["foreground"] = t["bar_text"] = fg
+    if bg or fg:
+        t["dim"] = mix(t["foreground"], t["background"], 0.45)
+        t["raised"] = mix(t["background"], t["foreground"], 0.16)
+        t["line"] = mix(t["background"], t["foreground"], 0.2)
+        t["colours"] = list(t["colours"])
+        t["colours"][7] = t["foreground"]      # "white", what most programs write in
+        t["colours"][0] = mix(t["background"], t["foreground"], 0.1)
+    return t
 
 
 def foot_colours(v):
     """The terminal's colours for the theme (foot.ini includes this file)."""
-    t = THEMES[v["COLOUR_THEME"]]
+    t = theme(v)
     lines = [f"# {HEADER}", "[colors-dark]", f"background={t['background']}", f"foreground={t['foreground']}",
              f"alpha={v['TERMINAL_OPACITY']}"]
     lines += [f"regular{i}={c}" for i, c in enumerate(t["colours"][:8])]
@@ -285,7 +334,7 @@ def fuzzel_colours(v):
     """The launcher and menus (fuzzel.ini includes this file): the theme's
     background (as see-through as the terminal) and text, the selection and
     border in the accent colour."""
-    t = THEMES[v["COLOUR_THEME"]]
+    t = theme(v)
     bg, fg = accent(v)
     colours = {"background": t["background"], "text": t["foreground"], "prompt": t["foreground"],
                "input": t["foreground"], "placeholder": t["dim"], "counter": t["dim"], "match": t["match"],
@@ -304,9 +353,9 @@ def sway_vars(v):
         f"set $accent_text #{fg}",
         # the bar's colours, from the theme
         # (the background as see-through as the terminal and menus; base: solid)
-        f"set $bar_bg #{THEMES[v['COLOUR_THEME']]['background']}"
+        f"set $bar_bg #{theme(v)['background']}"
         f"{round(float(v['TERMINAL_OPACITY']) * 255):02x}",
-        *(f"set $bar_{k} #{THEMES[v['COLOUR_THEME']][key]}" for k, key in
+        *(f"set $bar_{k} #{theme(v)[key]}" for k, key in
           (("base", "background"), ("text", "bar_text"), ("dim", "dim"), ("raised", "raised"),
            ("line", "line"), ("urgent", "urgent"))),
         f"set $border {v['BORDER_WIDTH']}",
@@ -520,7 +569,7 @@ def mango_conf(v):
 
 def waybar_css(v):
     """The bar's colours, from the theme and accent; waybar/style.css uses them."""
-    t = THEMES[v["COLOUR_THEME"]]
+    t = theme(v)
     bg, fg = accent(v)
     colours = {"bar_fg": t["bar_text"], "bar_dim": t["dim"], "bar_warn": t["warn"],
                "bar_urgent": t["urgent"], "accent": bg, "accent_text": fg}
@@ -788,10 +837,17 @@ def main(argv):
         if name not in THEMES:
             sys.exit(f"mbp-conf: no theme {args[0]!r} (themes: {', '.join(THEMES)})")
         t = THEMES[name]
-        v.update(COLOUR_THEME=name, ACCENT=t["accent"], WALLPAPER=t["wallpaper"])
+        # A theme sets every colour: the ones picked in Settings go
+        v.update(COLOUR_THEME=name, ACCENT=t["accent"], WALLPAPER=t["wallpaper"], BG_COLOUR="", FG_COLOUR="")
         save(v)
         wm = apply()
         print(f"{t['label']} theme applied to {wm}." if wm else f"{t['label']} theme saved; applies from the next login.")
+    elif cmd == "colours":
+        # Settings: the colours in use, as rrggbb
+        v = load()
+        t, (a, a_text) = theme(v), accent(v)
+        print(json.dumps({"background": t["background"], "foreground": t["foreground"],
+                          "accent": a, "accent_text": a_text}))
     elif cmd == "floating":
         # mbp-layout: floating mode switched on or off for a Mango tag
         v = load()

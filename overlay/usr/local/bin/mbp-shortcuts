@@ -88,7 +88,15 @@ def accent():
         name = subprocess.run(["mbp-conf", "get", "ACCENT"], capture_output=True, text=True).stdout.strip()
     except OSError:
         name = ""
-    return ACCENT_256.get(name, ACCENT_256["blue"])
+    if name in ACCENT_256:
+        return ACCENT_256[name]
+    if len(name) == 6:                    # a colour picked in Settings: the nearest of the 216
+        try:
+            r, g, b = (round(int(name[i:i + 2], 16) / 255 * 5) for i in (0, 2, 4))
+            return 16 + 36 * r + 6 * g + b
+        except ValueError:
+            pass
+    return ACCENT_256["blue"]
 
 
 def main(scr, data, fl):

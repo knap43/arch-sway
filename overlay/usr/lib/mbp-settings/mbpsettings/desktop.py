@@ -3,7 +3,7 @@ notifications."""
 import json
 import os
 
-from gi.repository import Adw, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .common import (action_row, button, combo_row, entry_row, group, page, run, run_async,
                      scale_row, spawn, spin_row, switch_row)
@@ -77,6 +77,10 @@ def appearance(win, conf):
                     "GTK applications"))
     g.add(theme_row(win, conf))
     g.add(accent_row(win, conf))
+    g.add(colour_row(conf, "BG_COLOUR", "background", "Background colour",
+                     "The terminal, the bar and menus"))
+    g.add(colour_row(conf, "FG_COLOUR", "foreground", "Text colour",
+                     "The terminal, the bar and menus"))
     g.add(combo_row(conf, "TERMINAL_OPACITY", {"1": "Opaque", "0.95": "95%", "0.9": "90%", "0.85": "85%",
                                                "0.8": "80%", "0.7": "70%"},
                     "Terminal, menu and bar opacity",
@@ -119,7 +123,7 @@ def theme_row(win, conf):
         if result.returncode != 0:
             win.toast(result.stderr.strip().removeprefix("mbp-conf: ") or "Couldn't switch the theme")
             return
-        conf.refresh("COLOUR_THEME", "ACCENT", "WALLPAPER")
+        conf.refresh("COLOUR_THEME", "ACCENT", "WALLPAPER", "BG_COLOUR", "FG_COLOUR")
         win.set_accent(conf.get("ACCENT"))
         win.toast("Theme switched; new terminals use its colours")
 
@@ -133,9 +137,60 @@ def theme_row(win, conf):
     return row
 
 
+def colours_in_use():
+    """The background, text and accent colours in use (the theme's, or picked), as rrggbb."""
+    try:
+        return json.loads(run("mbp-conf", "colours").stdout)
+    except ValueError:
+        return {}
+
+
+def rgba(hexv):
+    c = Gdk.RGBA()
+    c.parse("#" + (hexv or "000000"))
+    return c
+
+
+def hex_of(c):
+    return "".join(f"{round(x * 255):02x}" for x in (c.red, c.green, c.blue))
+
+
+def colour_button(title):
+    return Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(title=title, with_alpha=False),
+                                 valign=Gtk.Align.CENTER)
+
+
+def colour_row(conf, key, which, title, subtitle):
+    """A colour of your own in place of the theme's (Mod+T or a new theme puts its own back)."""
+    row = Adw.ActionRow(title=title, subtitle=subtitle)
+    pick = colour_button(title)
+    reset = button(icon="edit-undo-symbolic", tooltip="Back to the theme's colour",
+                   on_click=lambda: conf.set(key, ""))
+    busy = []
+
+    def show(*_):
+        busy.append(1)
+        own = conf.get(key)
+        pick.set_rgba(rgba(own or colours_in_use().get(which)))
+        pick.set_tooltip_text(f"#{own} (yours)" if own else "The theme's; click to pick your own")
+        reset.set_visible(bool(own))
+        busy.pop()
+
+    def picked(b, _):
+        if not busy:
+            conf.set(key, hex_of(b.get_rgba()))
+    pick.connect("notify::rgba", picked)
+    row.add_suffix(reset)
+    row.add_suffix(pick)
+    conf.on_change(key, show)
+    conf.on_change("COLOUR_THEME", show)
+    show()
+    return row
+
+
 def accent_row(win, conf):
     row = Adw.ActionRow(title="Accent colour")
-    row.set_subtitle("Focused borders, the active tab, the bar's current workspace")
+    row.set_subtitle("Window borders, the active tab, the bar's current workspace, menus' selection")
     box = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
     buttons = {}
     for name, hexv in ACCENT_HEX.items():
@@ -153,8 +208,32 @@ def accent_row(win, conf):
         first = first or b
         b.set_active(conf.get("ACCENT") == name)
         b.connect("toggled", lambda btn, n=name: btn.get_active() and (conf.set("ACCENT", n), win.set_accent(n)))
+    # Any other colour
+    pick = colour_button("Accent colour")
+    pick.set_tooltip_text("Pick any colour")
+    pick.set_margin_start(6)
+    busy = []
+
+    def show(value):
+        busy.append(1)
+        if value in buttons:
+            buttons[value].set_active(True)
+        else:
+            for b in buttons.values():
+                b.set_active(False)
+        pick.set_rgba(rgba(ACCENT_HEX.get(value, value if len(value) == 6 else "5e81ac")))
+        busy.pop()
+
+    def picked(b, _):
+        if not busy:
+            h = hex_of(b.get_rgba())
+            if conf.set("ACCENT", h):
+                win.set_accent(h)
+    pick.connect("notify::rgba", picked)
+    box.append(pick)
     row.add_suffix(box)
-    conf.on_change("ACCENT", lambda n: n in buttons and buttons[n].set_active(True))
+    conf.on_change("ACCENT", show)
+    show(conf.get("ACCENT"))
     return row
 
 

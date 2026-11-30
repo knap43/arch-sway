@@ -49,7 +49,7 @@ ACTIONS = [
 
     Action("close", "Windows", "Close window", ["Mod+w"], "kill", "killclient"),
     Action("layout_toggle", "Windows", "Switch tabbed ⇄ tiled", ["Mod+Tab"],
-           "layout toggle tabbed split", "spawn,mango-tabs-toggle"),
+           "layout toggle tabbed split", "spawn,mbp-layout toggle"),
     Action("fullscreen", "Windows", "Fullscreen", ["Mod+f"], "fullscreen", "togglefullscreen"),
     Action("float", "Windows", "Float or tile the window", ["Mod+Shift+f"], "floating toggle", "togglefloating"),
     Action("float_all", "Windows", "Floating mode for this workspace (new windows float too)", ["Mod+g"],

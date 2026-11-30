@@ -7,6 +7,8 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout get        print the focused workspace's: tiled, tabbed or floating
   mbp-layout cycle      tiled → tabbed → floating → tiled (clicking it in the bar)
   mbp-layout float      floating mode on, or off again (back to tiled) (Mod+G)
+  mbp-layout toggle     tabbed ⇄ tiled; floating → tiled (Mod+Tab in Mango)
+  mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
   mbp-layout tiled | tabbed | floating
   mbp-layout watch      for the bar (Waybar's custom/layout): a JSON line per change
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
@@ -352,6 +354,8 @@ def set_mode(target):
     mode = current()
     if mode is None:
         return
+    if target == "toggle":
+        target = "tabbed" if mode == "tiled" else "tiled"
     if target in ("cycle", "float"):
         if wm != "hyprland" and not windows_here():
             # An empty workspace: nothing to arrange, only floating mode to switch.
@@ -592,7 +596,12 @@ def main(argv):
     wm = compositor()
     if cmd == "get":
         print(current() or "")
-    elif cmd in ("cycle", "float", "tiled", "tabbed", "floating"):
+    elif cmd == "next":
+        if current() == "floating":
+            set_mode("tiled")
+        elif wm == "mango":
+            mmsg_dispatch("switch_layout")
+    elif cmd in ("cycle", "float", "toggle", "tiled", "tabbed", "floating"):
         set_mode(cmd)
     elif cmd == "watch":
         watch()
