@@ -21,7 +21,7 @@ APP_ID = "mbp-shortcuts"
 NAMES = {"sway": "sway", "hyprland": "Hyprland", "mango": "Mango"}
 # The accent colours as the nearest of the terminal's 256.
 ACCENT_256 = {"blue": 67, "teal": 110, "green": 144, "yellow": 222, "orange": 173,
-              "red": 131, "purple": 139, "grey": 242}
+              "red": 131, "purple": 139, "grey": 242, "everforest": 144, "gruvbox": 172}
 
 
 def flavour():

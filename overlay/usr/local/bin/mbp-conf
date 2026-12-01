@@ -36,7 +36,7 @@ ACCENTS = {
     "blue": ("5e81ac", "ffffff"), "teal": ("88c0d0", "1e1e1e"), "green": ("a3be8c", "1e1e1e"),
     "yellow": ("ebcb8b", "1e1e1e"), "orange": ("d08770", "1e1e1e"), "red": ("bf616a", "ffffff"),
     "purple": ("b48ead", "1e1e1e"), "grey": ("6b6b6b", "ffffff"),
-    "everforest": ("a7c080", "2d353b"),
+    "everforest": ("a7c080", "2d353b"), "gruvbox": ("d79921", "282828"),
 }
 WALLPAPERS = "/usr/share/backgrounds/mbp"
 
@@ -58,6 +58,13 @@ THEMES = {
         "bar_text": "d3c6aa", "raised": "475258", "line": "475258", "warn": "dbbc7f", "urgent": "e67e80",
         "colours": ["475258", "e67e80", "a7c080", "dbbc7f", "7fbbb3", "d699b6", "83c092", "d3c6aa",
                     "859289", "e67e80", "a7c080", "dbbc7f", "7fbbb3", "d699b6", "83c092", "f2efdf"],
+    },
+    "gruvbox": {             # Gruvbox dark, medium (github.com/morhetz/gruvbox)
+        "label": "Gruvbox", "accent": "gruvbox", "wallpaper": f"{WALLPAPERS}/gruvbox.jpg",
+        "background": "282828", "foreground": "ebdbb2", "dim": "928374", "match": "fabd2f",
+        "bar_text": "ebdbb2", "raised": "3c3836", "line": "504945", "warn": "fabd2f", "urgent": "fb4934",
+        "colours": ["3c3836", "cc241d", "98971a", "d79921", "458588", "b16286", "689d6a", "a89984",
+                    "928374", "fb4934", "b8bb26", "fabd2f", "83a598", "d3869b", "8ec07c", "ebdbb2"],
     },
 }
 FX = "Hyprland and Mango only (sway has no such effects). Costs GPU time on older laptops."
