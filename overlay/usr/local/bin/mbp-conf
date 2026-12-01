@@ -36,7 +36,7 @@ ACCENTS = {
     "blue": ("5e81ac", "ffffff"), "teal": ("88c0d0", "1e1e1e"), "green": ("a3be8c", "1e1e1e"),
     "yellow": ("ebcb8b", "1e1e1e"), "orange": ("d08770", "1e1e1e"), "red": ("bf616a", "ffffff"),
     "purple": ("b48ead", "1e1e1e"), "grey": ("6b6b6b", "ffffff"),
-    "everforest": ("a7c080", "2d353b"), "gruvbox": ("d79921", "282828"),
+    "everforest": ("a7c080", "2d353b"), "gruvbox": ("cdbf9c", "282828"),
 }
 WALLPAPERS = "/usr/share/backgrounds/mbp"
 

@@ -63,7 +63,7 @@ def mouse(win, conf):
 # ---- Appearance --------------------------------------------------------------
 ACCENT_HEX = {"blue": "5e81ac", "teal": "88c0d0", "green": "a3be8c", "yellow": "ebcb8b",
               "orange": "d08770", "red": "bf616a", "purple": "b48ead", "grey": "6b6b6b",
-              "everforest": "a7c080", "gruvbox": "d79921"}
+              "everforest": "a7c080", "gruvbox": "cdbf9c"}
 
 
 def appearance(win, conf):
