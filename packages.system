@@ -47,7 +47,8 @@ cliphist
 libnotify
 brightnessctl
 playerctl
-wob
+# the volume/brightness popup (mbp-osd-popup)
+gtk4-layer-shell
 wlsunset
 xdg-desktop-portal-wlr
 xdg-desktop-portal-gtk

@@ -38,9 +38,9 @@ bg blueman-applet
 bg mbp-battery-watch
 bg mbp-nightlight start
 
-# Volume/brightness popup: mbp-osd writes levels into this pipe.
+# Volume/brightness popup (bar and per cent): mbp-osd writes levels into this pipe.
 sock="${XDG_RUNTIME_DIR:-/tmp}/wob.sock"
-rm -f "$sock" && mkfifo "$sock" && { tail -f "$sock" | wob >/dev/null 2>&1 & }
+rm -f "$sock" && mkfifo "$sock" && bg mbp-osd-popup
 
 # Lock, screen off and suspend when idle (times from the desktop settings)
 bg mbp-idle

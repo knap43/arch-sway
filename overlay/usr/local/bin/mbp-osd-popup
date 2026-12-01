@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""The volume and brightness popup: a bar and the level in per cent, at the
+bottom of the screen for a second, in the desktop's colours.
+
+mbp-osd writes "LEVEL KIND" lines (KIND: volume, muted, brightness,
+keyboard) into $XDG_RUNTIME_DIR/wob.sock, which mbp-session-start makes;
+this reads them. Colours: ~/.config/mbp/generated/osd.css (mbp-conf).
+Should GTK's layer shell be missing, it hands the pipe to wob instead."""
+import os
+import shutil
+import sys
+import threading
+
+RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+PIPE = os.path.join(RUNTIME, "wob.sock")
+CSS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp", "generated", "osd.css")
+LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
+SHOWN_MS = 1100
+# Nerd Font symbols (ttf-nerd-fonts-symbols), as in the bar
+ICONS = {"volume": "\U000f057e", "muted": "\U000f0581", "brightness": "\U000f00e0", "keyboard": "\U000f030c"}
+BASE_CSS = """
+window.osd { background: none; }
+.osd-box { padding: 12px 18px; border-radius: 0; }
+.osd-icon { font-family: "Symbols Nerd Font"; font-size: 20px; min-width: 26px; }
+.osd-level { font-weight: bold; font-feature-settings: "tnum"; min-width: 48px; }
+levelbar.osd-bar trough { min-height: 8px; min-width: 260px; border-radius: 0; border: none; padding: 0; }
+levelbar.osd-bar block { border-radius: 0; border: none; min-height: 8px; }
+levelbar.osd-bar block.empty { background: none; }
+"""
+
+
+def fallback():
+    """No layer shell: the old popup, wob, without the number."""
+    if shutil.which("wob"):
+        os.execvp("sh", ["sh", "-c", f'tail -f "{PIPE}" | cut -d" " -f1 | wob'])
+    sys.exit("mbp-osd-popup: neither gtk4-layer-shell nor wob is installed")
+
+
+# gtk4-layer-shell has to be loaded before libwayland-client: start again with it.
+if os.path.exists(LAYER_SHELL) and LAYER_SHELL not in os.environ.get("LD_PRELOAD", ""):
+    os.environ["LD_PRELOAD"] = (LAYER_SHELL + " " + os.environ.get("LD_PRELOAD", "")).strip()
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+try:
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gtk4LayerShell", "1.0")
+    from gi.repository import GLib, Gtk, Gtk4LayerShell as Layer
+except (ImportError, ValueError):
+    fallback()
+
+
+class Popup:
+    def __init__(self, app):
+        self.win = Gtk.Window(application=app, decorated=False, resizable=False)
+        self.win.add_css_class("osd")
+        Layer.init_for_window(self.win)
+        Layer.set_namespace(self.win, "osd")
+        Layer.set_layer(self.win, Layer.Layer.OVERLAY)
+        Layer.set_anchor(self.win, Layer.Edge.BOTTOM, True)
+        Layer.set_margin(self.win, Layer.Edge.BOTTOM, 90)
+        Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
+        Layer.set_exclusive_zone(self.win, -1)
+
+        box = Gtk.Box(spacing=14)
+        box.add_css_class("osd-box")
+        self.icon = Gtk.Label()
+        self.icon.add_css_class("osd-icon")
+        self.bar = Gtk.LevelBar(min_value=0, max_value=100, mode=Gtk.LevelBarMode.CONTINUOUS,
+                                valign=Gtk.Align.CENTER)
+        for name in ("low", "high", "full"):          # one colour, whatever the level
+            self.bar.remove_offset_value(name)
+        self.bar.add_css_class("osd-bar")
+        self.level = Gtk.Label(xalign=1)
+        self.level.add_css_class("osd-level")
+        for w in (self.icon, self.bar, self.level):
+            box.append(w)
+        self.win.set_child(box)
+
+        self.base = Gtk.CssProvider()
+        self.base.load_from_string(BASE_CSS)
+        self.colours = Gtk.CssProvider()
+        self.css_stamp = None
+        display = self.win.get_display()
+        Gtk.StyleContext.add_provider_for_display(display, self.base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_display(display, self.colours, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        self.hide_source = 0
+
+    def load_colours(self):
+        try:
+            stamp = os.stat(CSS).st_mtime_ns
+        except OSError:
+            return
+        if stamp != self.css_stamp:
+            self.css_stamp = stamp
+            self.colours.load_from_path(CSS)
+
+    def show(self, line):
+        parts = line.split()
+        try:
+            value = max(0, min(100, int(float(parts[0]))))
+        except (IndexError, ValueError):
+            return False
+        kind = parts[1] if len(parts) > 1 else "volume"
+        self.load_colours()
+        self.icon.set_label(ICONS.get(kind, ICONS["volume"]))
+        self.bar.set_value(value)
+        self.level.set_label("Muted" if kind == "muted" else f"{value}%")
+        self.win.set_visible(True)
+        if self.hide_source:
+            GLib.source_remove(self.hide_source)
+        self.hide_source = GLib.timeout_add(SHOWN_MS, self.hide)
+        return False
+
+    def hide(self):
+        self.hide_source = 0
+        self.win.set_visible(False)
+        return False
+
+
+def read_pipe(popup):
+    if not os.path.exists(PIPE):
+        os.mkfifo(PIPE)
+    # Read and write, so the pipe never reaches its end when mbp-osd closes it.
+    with open(os.open(PIPE, os.O_RDWR), "r") as pipe:
+        for line in pipe:
+            GLib.idle_add(popup.show, line.strip())
+
+
+def main():
+    app = Gtk.Application(application_id="org.mbp.Osd")
+
+    def activate(app):
+        if getattr(app, "popup", None):
+            return
+        app.popup = Popup(app)
+        app.hold()
+        threading.Thread(target=read_pipe, args=(app.popup,), daemon=True).start()
+    app.connect("activate", activate)
+    app.run([])
+
+
+if __name__ == "__main__":
+    main()

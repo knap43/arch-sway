@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Changes volume or brightness and shows the new level in the wob popup.
+# Changes volume or brightness and shows the new level in the popup (mbp-osd-popup).
 # mbp-osd volume up|down|mute
 # mbp-osd brightness up|down
 # mbp-osd keyboard up|down
@@ -9,22 +9,22 @@ sock="${XDG_RUNTIME_DIR:-/tmp}/wob.sock"
 step=$(sed -n 's/^VOLUME_STEP=\([0-9]\{1,2\}\)$/\1/p' "${XDG_CONFIG_HOME:-$HOME/.config}/mbp/settings.conf" 2>/dev/null | tail -1)
 step=${step:-5}
 
-show() { [[ -p $sock ]] && printf '%s\n' "$1" > "$sock"; }
+# "LEVEL KIND" for the popup: KIND is volume, muted, brightness or keyboard
+show() { [[ -p $sock && -n $1 ]] && printf '%s %s\n' "$1" "$2" > "$sock"; }
 
-level_of_volume() {
-    # "Volume: 0.45" or "Volume: 0.45 [MUTED]" -> 45, or 0 when muted
+volume() {
+    # "Volume: 0.45" or "Volume: 0.45 [MUTED]" -> "45 volume" or "45 muted"
     local out; out=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
-    [[ $out == *MUTED* ]] && { echo 0; return; }
-    awk '{printf "%d\n", $2 * 100 + 0.5}' <<< "$out"
+    show "$(awk '{printf "%d", $2 * 100 + 0.5}' <<< "$out")" "$([[ $out == *MUTED* ]] && echo muted || echo volume)"
 }
 
 case "$1 $2" in
-    "volume up")       wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "$step%+"; show "$(level_of_volume)" ;;
-    "volume down")     wpctl set-volume @DEFAULT_AUDIO_SINK@ "$step%-";    show "$(level_of_volume)" ;;
-    "volume mute")     wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle;       show "$(level_of_volume)" ;;
-    "brightness up")   show "$(brightnessctl -m set 5%+ | cut -d, -f4 | tr -d %)" ;;
-    "brightness down") show "$(brightnessctl -m set 5%- | cut -d, -f4 | tr -d %)" ;;
-    "keyboard up")     show "$(brightnessctl -m -d '*kbd_backlight' set 10%+ | cut -d, -f4 | tr -d %)" ;;
-    "keyboard down")   show "$(brightnessctl -m -d '*kbd_backlight' set 10%- | cut -d, -f4 | tr -d %)" ;;
+    "volume up")       wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ "$step%+"; volume ;;
+    "volume down")     wpctl set-volume @DEFAULT_AUDIO_SINK@ "$step%-";    volume ;;
+    "volume mute")     wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle;       volume ;;
+    "brightness up")   show "$(brightnessctl -m set 5%+ | cut -d, -f4 | tr -d %)" brightness ;;
+    "brightness down") show "$(brightnessctl -m set 5%- | cut -d, -f4 | tr -d %)" brightness ;;
+    "keyboard up")     show "$(brightnessctl -m -d '*kbd_backlight' set 10%+ | cut -d, -f4 | tr -d %)" keyboard ;;
+    "keyboard down")   show "$(brightnessctl -m -d '*kbd_backlight' set 10%- | cut -d, -f4 | tr -d %)" keyboard ;;
     *) echo "usage: mbp-osd volume up|down|mute | brightness up|down | keyboard up|down" >&2; exit 1 ;;
 esac
