@@ -619,6 +619,64 @@ def gtk_settings(v):
         f.write("\n".join(lines) + "\n")
 
 
+def thunar_css(v):
+    """Thunar (GTK 3) in the desktop's colours: the theme's (or picked)
+    background, see-through like the terminal, its text, and the selection in
+    the accent colour. Only Thunar's windows (.thunar); other GTK 3 programs
+    keep Adwaita. ~/.config/gtk-3.0/gtk.css imports it (gtk_css_import)."""
+    t, (acc, acc_text) = theme(v), accent(v)
+    bg, fg, op = t["background"], t["foreground"], v["TERMINAL_OPACITY"]
+    raised, line, dim = t["raised"], t["line"], t["dim"]
+    return f"""/* {HEADER} */
+window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op}); color: #{fg}; }}
+.thunar scrolledwindow, .thunar viewport, .thunar .view, .thunar iconview, .thunar treeview,
+.thunar .sidebar, .thunar .sidebar .view, .thunar .sidebar viewport, .thunar notebook, .thunar notebook > stack,
+.thunar placessidebar, .thunar placessidebar list, .thunar placessidebar row, .thunar .standard-view,
+.thunar statusbar, .thunar menubar, .thunar toolbar, .thunar .toolbar, .thunar .preview-pane {{
+    background-color: transparent; background-image: none; color: #{fg};
+}}
+.thunar menubar > menuitem {{ color: #{fg}; }}
+.thunar menubar > menuitem:hover {{ background-color: alpha(#{raised}, {op}); }}
+.thunar toolbar button, .thunar .toolbar button, .thunar .path-bar button {{
+    background: none; border-color: transparent; box-shadow: none; color: #{fg};
+}}
+.thunar toolbar button:hover, .thunar .path-bar button:hover {{ background-color: alpha(#{raised}, {op}); }}
+.thunar .path-bar button:checked {{ background-color: alpha(#{raised}, {op}); box-shadow: inset 0 -2px #{acc}; }}
+.thunar entry {{ background-color: alpha(#{raised}, {op}); color: #{fg}; border-color: #{line}; box-shadow: none; }}
+.thunar entry:focus {{ border-color: #{acc}; }}
+.thunar .view:selected, .thunar .view:selected:focus, .thunar iconview:selected, .thunar iconview:selected:focus,
+.thunar treeview.view:selected, .thunar treeview.view:selected:focus, .thunar row:selected,
+.thunar .sidebar .view:selected, .thunar entry selection {{
+    background-color: #{acc}; color: #{acc_text};
+}}
+.thunar .view:hover, .thunar row:hover {{ background-color: alpha(#{raised}, {op}); }}
+.thunar .rubberband, .thunar rubberband {{ background-color: alpha(#{acc}, 0.25); border: 1px solid #{acc}; }}
+.thunar treeview.view header button {{ background: none; color: #{dim}; border-color: #{line}; }}
+.thunar notebook > header {{ background: none; border-color: #{line}; }}
+.thunar notebook > header tab {{ color: #{dim}; }}
+.thunar notebook > header tab:checked {{ color: #{fg}; box-shadow: inset 0 -2px #{acc}; }}
+.thunar paned > separator, .thunar separator {{ background-color: #{line}; }}
+.thunar statusbar {{ color: #{dim}; }}
+.thunar scrollbar, .thunar scrollbar trough {{ background: none; border: none; }}
+.thunar scrollbar slider {{ background-color: #{dim}; }}
+"""
+
+
+def gtk_css_import():
+    """~/.config/gtk-3.0/gtk.css imports Thunar's style (kept: whatever else is there)."""
+    path = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "gtk-3.0", "gtk.css")
+    line = '@import url("../mbp/generated/thunar.css");  /* Thunar in the desktop\'s colours (mbp-conf) */'
+    try:
+        text = open(path).read()
+    except OSError:
+        text = ""
+    if "mbp/generated/thunar.css" in text:
+        return
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(line + "\n" + text)
+
+
 def gsettings(v):
     iface = "org.gnome.desktop.interface"
     quiet("gsettings", "set", iface, "color-scheme", "prefer-dark" if v["THEME"] == "dark" else "default")
@@ -741,6 +799,7 @@ def generate(v=None):
                        ("waybar.css", waybar_css(v)), ("mako.conf", mako_conf(v)),
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)),
+                       ("thunar.css", thunar_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))
                          if (sc := shortcuts_module()) else ())):
         path = os.path.join(GENERATED, name)
@@ -748,6 +807,7 @@ def generate(v=None):
             f.write(text)
         os.replace(path + ".tmp", path)
     gtk_settings(v)
+    gtk_css_import()
     tether_style(v)
 
 
