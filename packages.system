@@ -107,6 +107,8 @@ vim
 python
 python-gobject
 adwaita-icon-theme
+# folder and file icons, made monochrome in the desktop's colours by mbp-icons
+papirus-icon-theme
 gtk4
 libadwaita
 python-cryptography

@@ -122,6 +122,8 @@ SCHEMA = [
      FX + " Windows only: the launcher, menus, bar and notifications always appear at once."),
     ("BLUR", "Appearance", "Blur behind transparent windows", "bool", "off", None, FX),
     ("SHADOWS", "Appearance", "Window shadows", "bool", "off", None, FX),
+    ("MONO_ICONS", "Appearance", "Monochrome folder and file icons", "bool", "on", None,
+     "Papirus's, in the background and text colours (mbp-icons); off: Adwaita's."),
     ("LOCK_BLUR", "Appearance", "Lock screen: blurred wallpaper (off: dimmed)", "bool", "on", None,
      "A blurred copy of the wallpaper behind the clock, made when the wallpaper changes."),
     ("TERMINAL_OPACITY", "Appearance", "Terminal (foot), menu (fuzzel) and bar opacity", "choice", "1",
@@ -612,8 +614,9 @@ def gtk_settings(v):
         lines = open(path).read().splitlines()
     except OSError:
         lines = ["[Settings]"]
-    lines = [l for l in lines if not l.startswith("gtk-application-prefer-dark-theme")]
-    lines.insert(1 if lines and lines[0].startswith("[") else 0, f"gtk-application-prefer-dark-theme={dark}")
+    lines = [l for l in lines if not l.startswith(("gtk-application-prefer-dark-theme", "gtk-icon-theme-name"))]
+    at = 1 if lines and lines[0].startswith("[") else 0
+    lines[at:at] = [f"gtk-application-prefer-dark-theme={dark}", f"gtk-icon-theme-name={icon_theme(v)}"]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -677,8 +680,24 @@ def gtk_css_import():
         f.write(line + "\n" + text)
 
 
+def icon_theme(v):
+    """mbp-mono (Papirus's folder and file icons in the desktop's colours, made
+    by mbp-icons, which does nothing when they are made already), or Adwaita."""
+    if on(v, "MONO_ICONS"):
+        t = theme(v)
+        try:
+            made = subprocess.run(["mbp-icons", t["background"], t["foreground"]],
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+        except OSError:
+            made = False
+        if made:
+            return "mbp-mono"
+    return "Adwaita"
+
+
 def gsettings(v):
     iface = "org.gnome.desktop.interface"
+    quiet("gsettings", "set", iface, "icon-theme", icon_theme(v))
     quiet("gsettings", "set", iface, "color-scheme", "prefer-dark" if v["THEME"] == "dark" else "default")
     quiet("gsettings", "set", iface, "gtk-theme", "Adwaita")
     quiet("gsettings", "set", iface, "text-scaling-factor", v["TEXT_SCALE"])

@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Monochrome folder and file icons in the desktop's colours.
+
+  mbp-icons BACKGROUND TEXT [--force]     (colours as rrggbb)
+
+Makes the icon theme "mbp-mono" in ~/.local/share/icons from Papirus's
+folder (places) and file (mimetypes) icons, every colour in them turned
+into a shade between a dim one and TEXT by its lightness, so the shapes
+and symbols stay readable in one hue. Everything else comes from Adwaita.
+mbp-conf runs it, in the background, when the colours change; it does
+nothing if the theme is already made in these colours."""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SOURCE = "/usr/share/icons/Papirus"
+NAME = "mbp-mono"
+SIZES = ["16x16", "22x22", "24x24", "32x32", "48x48", "64x64"]
+CONTEXTS = {"places": "Places", "mimetypes": "MimeTypes"}
+VERSION = "1"                      # bump to remake every theme after changing how
+# Papirus's other folder colours (folder-blue-..., folder-red-...): only the default ones are needed
+VARIANT = re.compile(r"^folder-(adwaita|black|blue|bluegrey|breeze|brown|carmine|cyan|darkcyan|deeporange|green|"
+                     r"grey|indigo|magenta|nordic|orange|palebrown|paleorange|pink|red|teal|violet|white|"
+                     r"yaru|yellow)(-|\.)")
+HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+
+
+def rgb(h):
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def mix(a, b, f):
+    return "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(rgb(a), rgb(b)))
+
+
+def lightness(h):
+    r, g, b = (c / 255 for c in rgb(h))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def main(argv):
+    args = [a for a in argv if not a.startswith("--")]
+    if len(args) != 2 or not all(re.fullmatch(r"[0-9a-fA-F]{6}", a) for a in args):
+        sys.exit(__doc__)
+    bg, fg = (a.lower() for a in args)
+    data = os.environ.get("XDG_DATA_HOME", os.path.expanduser("~/.local/share"))
+    target = os.path.join(data, "icons", NAME)
+    stamp = f"{VERSION} {bg} {fg}"
+    try:
+        if "--force" not in argv and open(os.path.join(target, ".colours")).read().strip() == stamp:
+            return
+    except OSError:
+        pass
+    if not os.path.isdir(SOURCE):
+        sys.exit("mbp-icons: Papirus isn't installed (sudo pacman -S papirus-icon-theme)")
+
+    dim = mix(bg, fg, 0.3)
+    cache = {}
+
+    def recolour(m):
+        h = m.group(1)
+        if len(h) == 3:
+            h = "".join(c * 2 for c in h)
+        h = h.lower()
+        if h not in cache:
+            cache[h] = "#" + mix(dim, fg, lightness(h))
+        return cache[h]
+
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    work = tempfile.mkdtemp(prefix=f".{NAME}-", dir=os.path.dirname(target))
+    dirs = []
+    for size in SIZES:
+        for ctx in CONTEXTS:
+            src = os.path.join(SOURCE, size, ctx)
+            if not os.path.isdir(src):
+                continue
+            out = os.path.join(work, size, ctx)
+            os.makedirs(out)
+            dirs.append((f"{size}/{ctx}", size.split("x")[0], CONTEXTS[ctx]))
+            written = {}                       # the real file -> the name it was written as
+            for name in sorted(os.listdir(src)):
+                if not name.endswith(".svg") or VARIANT.match(name):
+                    continue
+                real = os.path.realpath(os.path.join(src, name))
+                if not os.path.isfile(real):
+                    continue
+                if real in written:            # the same picture under another name: a link
+                    os.symlink(written[real], os.path.join(out, name))
+                    continue
+                try:
+                    svg = open(real, encoding="utf-8").read()
+                except (OSError, UnicodeDecodeError):
+                    continue
+                with open(os.path.join(out, name), "w", encoding="utf-8") as f:
+                    f.write(HEX.sub(recolour, svg))
+                written[real] = name
+
+    with open(os.path.join(work, "index.theme"), "w") as f:
+        f.write("[Icon Theme]\nName=mbp-mono\n"
+                "Comment=Papirus's folder and file icons in the desktop's colours (made by mbp-icons)\n"
+                "Inherits=Adwaita,hicolor\n\nDirectories=" + ",".join(d for d, _, _ in dirs) + "\n")
+        for d, size, ctx in dirs:
+            f.write(f"\n[{d}]\nSize={size}\nContext={ctx}\nType=Fixed\n")
+    with open(os.path.join(work, ".colours"), "w") as f:
+        f.write(stamp + "\n")
+    if shutil.which("gtk-update-icon-cache"):
+        subprocess.run(["gtk-update-icon-cache", "-q", "-f", "-t", work],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    # Swap it in whole, so programs never see half a theme
+    old = target + ".old"
+    shutil.rmtree(old, ignore_errors=True)
+    if os.path.exists(target):
+        os.rename(target, old)
+    os.rename(work, target)
+    shutil.rmtree(old, ignore_errors=True)
+    os.utime(os.path.dirname(target))          # GTK notices a changed icon directory
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

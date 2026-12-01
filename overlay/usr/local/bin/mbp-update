@@ -158,8 +158,8 @@ skip() {
 same() {
     case $3 in
         .config/gtk-3.0/settings.ini)
-            cmp -s <(grep -v '^gtk-application-prefer-dark-theme=' "$1") \
-                   <(grep -v '^gtk-application-prefer-dark-theme=' "$2") ;;
+            cmp -s <(grep -Ev '^gtk-(application-prefer-dark-theme|icon-theme-name)=' "$1") \
+                   <(grep -Ev '^gtk-(application-prefer-dark-theme|icon-theme-name)=' "$2") ;;
         *) cmp -s "$1" "$2" ;;
     esac
 }
