@@ -630,6 +630,7 @@ def thunar_css(v):
     t, (acc, acc_text) = theme(v), accent(v)
     bg, fg, op = t["background"], t["foreground"], v["TERMINAL_OPACITY"]
     raised, line, dim = t["raised"], t["line"], t["dim"]
+    select, select_dim = mix(bg, fg, 0.3), mix(bg, fg, 0.22)
     return f"""/* {HEADER} */
 window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op}); color: #{fg}; }}
 .thunar scrolledwindow, .thunar viewport, .thunar .view, .thunar iconview, .thunar treeview,
@@ -647,11 +648,17 @@ window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op});
 .thunar .path-bar button:checked {{ background-color: alpha(#{raised}, {op}); box-shadow: inset 0 -2px #{acc}; }}
 .thunar entry {{ background-color: alpha(#{raised}, {op}); color: #{fg}; border-color: #{line}; box-shadow: none; }}
 .thunar entry:focus {{ border-color: #{acc}; }}
-.thunar .view:selected, .thunar .view:selected:focus, .thunar iconview:selected, .thunar iconview:selected:focus,
-.thunar treeview.view:selected, .thunar treeview.view:selected:focus, .thunar row:selected,
-.thunar .sidebar .view:selected, .thunar entry selection {{
-    background-color: #{acc}; color: #{acc_text};
+/* Selection: a dimmer shade of the text over the background, not the accent.
+   Rows and icons' cells are drawn as .view.cell; Thunar also tints selected
+   icons with the view's own :selected (focused) or :active colour: white, no tint. */
+.thunar .view:selected, .thunar .view:selected:focus, .thunar .view:active {{
+    background-color: #ffffff; color: #{fg};
 }}
+.thunar .view.cell:selected, .thunar .view.cell:selected:focus, .thunar row:selected,
+.thunar entry selection, .thunar .view text selection {{
+    background-color: #{select}; color: #{fg};
+}}
+.thunar .view.cell:selected:backdrop {{ background-color: #{select_dim}; }}
 .thunar .view:hover, .thunar row:hover {{ background-color: alpha(#{raised}, {op}); }}
 .thunar .rubberband, .thunar rubberband {{ background-color: alpha(#{acc}, 0.25); border: 1px solid #{acc}; }}
 .thunar treeview.view header button {{ background: none; color: #{dim}; border-color: #{line}; }}
