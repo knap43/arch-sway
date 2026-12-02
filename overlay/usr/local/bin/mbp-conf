@@ -648,6 +648,13 @@ window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op});
 .thunar .path-bar button:checked {{ background-color: alpha(#{raised}, {op}); box-shadow: inset 0 -2px #{acc}; }}
 .thunar entry {{ background-color: alpha(#{raised}, {op}); color: #{fg}; border-color: #{line}; box-shadow: none; }}
 .thunar entry:focus {{ border-color: #{acc}; }}
+/* Thunar paints the selection itself, with these theme colours (rounded, as the
+   file highlighting is on), so they are set here; GTK 3 programs that ask for
+   them get the same. */
+@define-color theme_selected_bg_color #{select};
+@define-color theme_selected_fg_color #{fg};
+@define-color theme_unfocused_selected_bg_color #{select_dim};
+@define-color theme_unfocused_selected_fg_color #{fg};
 /* Selection: a dimmer shade of the text over the background, not the accent.
    Rows and icons' cells are drawn as .view.cell; Thunar also tints selected
    icons with the view's own :selected (focused) or :active colour: white, no tint. */
