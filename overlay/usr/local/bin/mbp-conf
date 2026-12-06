@@ -32,6 +32,13 @@ SYSFS = os.environ.get("MBP_SYSFS", "/sys")          # tests point this elsewher
 SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 # Accent colours (focused borders, tabs, the bar's current workspace) and the
 # text colour that reads on each.
+# Blur strength: Hyprland's size and passes, Mango's radius and passes
+# (light is both compositors' own default)
+BLUR_LEVELS = {"light": {"hyprland": (8, 1), "mango": (5, 1)},
+               "medium": {"hyprland": (8, 2), "mango": (6, 2)},
+               "strong": {"hyprland": (10, 3), "mango": (8, 3)}}
+
+
 ACCENTS = {
     "blue": ("5e81ac", "ffffff"), "teal": ("88c0d0", "1e1e1e"), "green": ("a3be8c", "1e1e1e"),
     "yellow": ("ebcb8b", "1e1e1e"), "orange": ("d08770", "1e1e1e"), "red": ("bf616a", "ffffff"),
@@ -121,6 +128,8 @@ SCHEMA = [
     ("ANIMATIONS", "Appearance", "Animations", "bool", "off", None,
      FX + " Windows only: the launcher, menus, bar and notifications always appear at once."),
     ("BLUR", "Appearance", "Blur behind transparent windows", "bool", "off", None, FX),
+    ("BLUR_STRENGTH", "Appearance", "Blur strength", "choice", "strong", list(BLUR_LEVELS),
+     "How blurred what's behind is: more blur takes more passes, costing more GPU time."),
     ("SHADOWS", "Appearance", "Window shadows", "bool", "off", None, FX),
     ("MONO_ICONS", "Appearance", "Monochrome folder and file icons", "bool", "on", None,
      "Papirus's, in the background and text colours (mbp-icons); off: Adwaita's."),
@@ -475,6 +484,8 @@ def hyprland_lua(v):
         f"    rounding = {v['ROUNDING']},",
         f"    animations = {str(on(v, 'ANIMATIONS')).lower()},",
         f"    blur = {str(on(v, 'BLUR')).lower()},",
+        f"    blur_size = {BLUR_LEVELS[v['BLUR_STRENGTH']]['hyprland'][0]},",
+        f"    blur_passes = {BLUR_LEVELS[v['BLUR_STRENGTH']]['hyprland'][1]},",
         f"    shadows = {str(on(v, 'SHADOWS')).lower()},",
         f"    sensitivity = {accel(v)},",
         f"    left_handed = {str(on(v, 'LEFT_HANDED')).lower()},",
@@ -546,6 +557,8 @@ def mango_conf(v):
               # Blur what's really behind a window (other windows too), not just
               # the wallpaper, which is all Mango's optimised blur shows
               "blur_optimized=0",
+              f"blur_params_radius={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][0]}",
+              f"blur_params_num_passes={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][1]}",
               f"shadows={1 if on(v, 'SHADOWS') else 0}",
               f"focus_color=0x{bg}ff", f"scratchpad_color=0x{bg}ff",
               f"tab_bar_decorate_focus_bg_color=0x{bg}ff",

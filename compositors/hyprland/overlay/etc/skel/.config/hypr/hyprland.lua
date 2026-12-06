@@ -49,7 +49,9 @@ hl.config({
         shadow = { enabled = setting("shadows", false), range = 6, render_power = 3,
                    color = "rgba(00000040)" },
         -- xray off: blur what's really behind a window, not only the wallpaper
-        blur = { enabled = setting("blur", false), xray = false },
+        -- size and passes: Settings → Appearance → Blur strength
+        blur = { enabled = setting("blur", false), xray = false,
+                 size = setting("blur_size", 10), passes = setting("blur_passes", 3) },
     },
     animations = { enabled = setting("animations", false) },
     -- New windows always open to the right (or below), not on the cursor's side

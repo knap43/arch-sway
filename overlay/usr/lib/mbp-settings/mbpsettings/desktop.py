@@ -106,6 +106,11 @@ def appearance(win, conf):
     g.add(switch_row(conf, "ANIMATIONS", "Animations", "Windows only; menus and the launcher appear at once"))
     g.add(switch_row(conf, "SHADOWS", "Shadows", " "))
     g.add(switch_row(conf, "BLUR", "Blur", "Behind see-through windows, such as a translucent terminal"))
+    strength = combo_row(conf, "BLUR_STRENGTH", {"light": "Light", "medium": "Medium", "strong": "Strong"},
+                         "Blur strength", "Stronger takes more GPU time")
+    strength.set_sensitive(conf.get("BLUR") == "on")
+    conf.on_change("BLUR", lambda value: strength.set_sensitive(value == "on"))
+    g.add(strength)
     return p
 
 
