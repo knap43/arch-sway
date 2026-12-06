@@ -543,8 +543,8 @@ def watch():
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
 # window), then signals that bar to read them again (cat, no Python).
 TAB_SLOTS = 8
-# On a display showing a floating workspace the bar turns into two islands (its
-# left and right modules, each boxed with the windows' border, a little room
+# On a display showing a floating workspace the bar turns into three islands (its
+# left, centre (the clock) and right modules, each boxed with the windows' border, a little room
 # above and below, set off from the screen's edges by the bar gap setting): the
 # feed writes this stylesheet, which style.css imports and Waybar reloads by
 # itself (reload_style_on_change). Displays are named by Waybar's class for them.
@@ -721,7 +721,7 @@ def write_islands(output, mode):
         except ValueError:
             border, radius = 2, 0
         gap = island_gap()
-        css = "/* Written by mbp-layout tabs-feed: the bar as two islands on displays with a floating workspace. */\n"
+        css = "/* Written by mbp-layout tabs-feed: the bar as islands (left, the clock, right) on displays with a floating workspace. */\n"
         merged = [n for n, m in modes.items() if m == "merged"]
         if merged:
             css += ", ".join(f"window#waybar.{n}" for n in merged) + " { border-bottom: none; }\n"
@@ -729,7 +729,7 @@ def write_islands(output, mode):
         if modes:
             names = list(modes)
             bars = ", ".join(f"window#waybar.{n}" for n in names)
-            boxes = ", ".join(f"window#waybar.{n} .modules-{side}" for n in names for side in ("left", "right"))
+            boxes = ", ".join(f"window#waybar.{n} .modules-{side}" for n in names for side in ("left", "center", "right"))
             # every module's own content (text, and the tray's icons), so the
             # tallest one grows too and the island with it
             labels = ", ".join(f"window#waybar.{n} {w}" for n in names for w in ("label", "#tray"))
@@ -844,7 +844,7 @@ def ws_view(n, output=""):
 
 def tabs_feed():
     """Run by each bar (custom/tabs-feed): keeps its display's tab files, and
-    whether its bar is two islands (islands_wanted), up to date."""
+    whether its bar is islands (islands_wanted), up to date."""
     output = os.environ.get("WAYBAR_OUTPUT_NAME", "")
     wm, bar = compositor(), waybar_pid()
     if not output or not wm:

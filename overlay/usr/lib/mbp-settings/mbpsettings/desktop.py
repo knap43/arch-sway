@@ -98,7 +98,7 @@ def appearance(win, conf):
                      "Tiled and tabbed: as wide as window borders, in inactive windows' border colour; "
                      "a window's own top border right under the bar takes its place"))
     g.add(spin_row(conf, "BAR_GAP", "Bar gap (px)",
-                   "Floating mode: the bar becomes two islands, this far from the screen's edges"))
+                   "Floating mode: the bar becomes three islands, this far from the screen's edges"))
 
     g = group(p, "Effects", FX_NOTE + " They cost GPU time on older laptops.")
     g.add(spin_row(conf, "ROUNDING", "Rounded corners (px)"))

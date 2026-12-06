@@ -127,7 +127,7 @@ SCHEMA = [
     ("BAR_BORDER", "Appearance", "Line under the bar", "bool", "on", None,
      "Tiled and tabbed workspaces: as wide as window borders, in inactive windows' border colour."),
     ("BAR_GAP", "Appearance", "Bar gap (px)", "int", "10", (0, 40),
-     "On floating workspaces the bar is two islands, this far from the screen's edges."),
+     "On floating workspaces the bar is three islands, this far from the screen's edges."),
     ("ROUNDING", "Appearance", "Rounded corners (px)", "int", "0", (0, 20), FX.split(" Costs")[0]),
     ("ANIMATIONS", "Appearance", "Animations", "bool", "off", None,
      FX + " Windows only: the launcher, menus, bar and notifications always appear at once."),

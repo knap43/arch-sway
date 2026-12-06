@@ -24,13 +24,14 @@
         "custom/tab#6",
         "custom/tab#7"
     ],
-    "modules-center": [],
+    "modules-center": [
+        "clock"
+    ],
     "modules-right": [
         "wireplumber",
         "battery",
         "cpu",
         "memory",
-        "clock",
         "tray",
         "network",
         "bluetooth"
@@ -93,7 +94,7 @@
         "interval": 5
     },
     "clock": {
-        "format": "{:%H:%M}",                 // the date is in the tooltip
+        "format": "{:%a %d %b  %H:%M}",       // the year is in the tooltip
         "tooltip-format": "{:%A %d %B %Y}"
     },
     "tray": {
