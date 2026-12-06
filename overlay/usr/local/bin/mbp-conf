@@ -610,7 +610,8 @@ def waybar_css(v):
     # (TERMINAL_OPACITY); bar_base is the same colour, solid, for text on colour.
     return (f"/* {HEADER} */\n" + "".join(f"@define-color {k} #{c};\n" for k, c in colours.items())
             + f"@define-color bar_base #{t['background']};\n"
-            + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n")
+            + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n"
+            + f"@define-color bar_line #{t['line']};\n")
 
 
 def osd_css(v):
@@ -789,16 +790,17 @@ def menus_css(v):
     """Every GTK 3 program's right-click (and menu bar) menus, the bar's tray
     menus included, in the desktop's colours, as the launcher (fuzzel_colours):
     the theme's background, as see-through as the terminal, its text, and the
-    item under the pointer in the accent colour."""
+    item under the pointer in the accent colour. Square corners. Hyprland
+    blurs what's behind them (blur on); Mango blurs no pop-ups."""
     t, (acc, acc_text) = theme(v), accent(v)
     bg, fg, op = t["background"], t["foreground"], v["TERMINAL_OPACITY"]
     line, dim = t["line"], t["dim"]
     return f"""/* {HEADER} */
-.csd.popup decoration {{ background-color: transparent; border-radius: 6px; }}
+.csd.popup decoration {{ background-color: transparent; border-radius: 0; box-shadow: none; }}
 window.popup, window.popup.background {{ background-color: transparent; }}
 menu, .menu, .context-menu {{
     background-color: alpha(#{bg}, {op}); color: #{fg};
-    border: 1px solid #{line}; border-radius: 6px; padding: 4px 0;
+    border: 1px solid #{line}; border-radius: 0; padding: 4px 0;
 }}
 menu menuitem, .menu menuitem, .context-menu menuitem {{ color: #{fg}; background: none; }}
 menu menuitem:hover, .menu menuitem:hover, .context-menu menuitem:hover {{

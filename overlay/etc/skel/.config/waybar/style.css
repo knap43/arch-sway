@@ -49,3 +49,14 @@ window#waybar {
 /* The layout, right of the workspaces: dimmed, like a label */
 #custom-layout { color: @bar_dim; }
 #custom-layout.floating { color: @bar_fg; }
+
+/* Tooltips as the right-click menus (mbp-conf's menus.css): the bar's
+   background and text, a thin border, square corners. Hyprland blurs what's
+   behind them (blur on); Mango blurs no pop-ups. */
+.csd.tooltip decoration, .csd.popup decoration { border-radius: 0; box-shadow: none; }
+tooltip, tooltip.background {
+    background: @bar_bg;
+    border: 1px solid @bar_line;
+    border-radius: 0;
+}
+tooltip label { color: @bar_fg; }

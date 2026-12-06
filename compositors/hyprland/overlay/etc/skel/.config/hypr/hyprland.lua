@@ -53,7 +53,8 @@ hl.config({
                    offset = { 0, 2 }, color = "rgba(00000050)", color_inactive = "rgba(00000028)" },
         -- xray off: blur what's really behind a window, not only the wallpaper
         -- size and passes: Settings → Appearance → Blur strength
-        blur = { enabled = setting("blur", false), xray = false,
+        -- popups: right-click menus and other pop-ups are blurred too
+        blur = { enabled = setting("blur", false), xray = false, popups = true,
                  size = setting("blur_size", 10), passes = setting("blur_passes", 3) },
     },
     animations = { enabled = setting("animations", false) },
@@ -617,8 +618,10 @@ hl.window_rule({ name = "mbp-shortcuts", match = { class = "^mbp-shortcuts$" },
 hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
 -- With blur on (Settings → Appearance), menus (fuzzel: "launcher") and the bar
 -- blur what's behind them too: layers aren't blurred unless a rule says so.
+-- blur_popups: the bar's tooltips and tray menus as well.
 if setting("blur", false) then
-    hl.layer_rule({ name = "blur-menus", match = { namespace = "^(launcher|waybar)$" }, blur = true })
+    hl.layer_rule({ name = "blur-menus", match = { namespace = "^(launcher|waybar)$" }, blur = true,
+                    blur_popups = true })
 end
 
 -- No border when one tiled window fills the screen (Settings → Appearance): w[tv1]
