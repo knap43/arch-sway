@@ -124,6 +124,8 @@ SCHEMA = [
      "Tiled windows only; floating windows always keep their border."),
     ("GAPS_INNER", "Appearance", "Gaps between windows (px)", "int", "0", (0, 40), ""),
     ("GAPS_OUTER", "Appearance", "Gaps at the screen edges (px)", "int", "0", (0, 40), ""),
+    ("BAR_GAP", "Appearance", "Bar gap (px)", "int", "10", (0, 40),
+     "On floating workspaces the bar is two islands, this far from the screen's edges."),
     ("ROUNDING", "Appearance", "Rounded corners (px)", "int", "0", (0, 20), FX.split(" Costs")[0]),
     ("ANIMATIONS", "Appearance", "Animations", "bool", "off", None,
      FX + " Windows only: the launcher, menus, bar and notifications always appear at once."),

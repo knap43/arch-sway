@@ -94,6 +94,8 @@ def appearance(win, conf):
                      "Tabbed layout, or a lone tiled window; floating windows keep theirs"))
     g.add(spin_row(conf, "GAPS_INNER", "Gaps between windows (px)", "Tiled mode only; tabbed windows fill the screen"))
     g.add(spin_row(conf, "GAPS_OUTER", "Gaps at the screen edges (px)", "Tiled mode only, too"))
+    g.add(spin_row(conf, "BAR_GAP", "Bar gap (px)",
+                   "Floating mode: the bar becomes two islands, this far from the screen's edges"))
 
     g = group(p, "Effects", FX_NOTE + " They cost GPU time on older laptops.")
     g.add(spin_row(conf, "ROUNDING", "Rounded corners (px)"))

@@ -523,10 +523,9 @@ def watch():
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
 # window), then signals that bar to read them again (cat, no Python).
 TAB_SLOTS = 8
-# On a display showing a floating workspace, or a tiled one when windows have
-# gaps (islands_wanted), the bar turns into two islands (its left and right
-# modules, each boxed with the windows' border, a little room above and below,
-# set off from the screen's edges by island_gap): the
+# On a display showing a floating workspace the bar turns into two islands (its
+# left and right modules, each boxed with the windows' border, a little room
+# above and below, set off from the screen's edges by the bar gap setting): the
 # feed writes this stylesheet, which style.css imports and Waybar reloads by
 # itself (reload_style_on_change). Displays are named by Waybar's class for them.
 ISLAND_PAD = 3                      # px above and below the modules in an island
@@ -621,23 +620,17 @@ def output_mode(output):
 
 
 def islands_wanted(mode):
-    """The bar as islands: on floating workspaces, and on tiled ones when the
-    windows have gaps (inner or outer) to match; tabbed fills the screen."""
-    if mode == "floating":
-        return True
-    if mode == "tiled":
-        try:
-            return int(setting("GAPS_INNER", "0")) > 0 or int(setting("GAPS_OUTER", "0")) > 0
-        except ValueError:
-            return False
-    return False
+    """The bar as islands: on floating workspaces only."""
+    return mode == "floating"
 
 
-def island_gap(mode, outer):
-    """Between the islands and the screen's edges: on a tiled workspace the
-    windows' outer gap, so the bar lines up with them; on a floating one a
-    little under it (20 -> 9), and some even with none set."""
-    return outer if mode == "tiled" else max(4, round(outer * 0.45))
+def island_gap():
+    """Between the islands and the screen's edges: Settings → Appearance →
+    Bar gap (BAR_GAP), 10 px unless changed."""
+    try:
+        return max(0, int(setting("BAR_GAP", "10")))
+    except ValueError:
+        return 10
 
 
 def write_islands(output, mode):
@@ -663,12 +656,11 @@ def write_islands(output, mode):
             except OSError:
                 pass
         try:
-            border, outer, radius = (max(0, int(setting(k, d))) for k, d in
-                                     (("BORDER_WIDTH", "2"), ("GAPS_OUTER", "0"), ("ROUNDING", "0")))
+            border, radius = (max(0, int(setting(k, d))) for k, d in (("BORDER_WIDTH", "2"), ("ROUNDING", "0")))
         except ValueError:
-            border, outer, radius = 2, 0, 0
-        css = ("/* Written by mbp-layout tabs-feed: the bar as two islands on displays with a "
-               "floating workspace, or a tiled one with gaps. */\n")
+            border, radius = 2, 0
+        gap = island_gap()
+        css = "/* Written by mbp-layout tabs-feed: the bar as two islands on displays with a floating workspace. */\n"
         if modes:
             names = list(modes)
             bars = ", ".join(f"window#waybar.{n}" for n in names)
@@ -678,14 +670,10 @@ def write_islands(output, mode):
             labels = ", ".join(f"window#waybar.{n} {w}" for n in names for w in ("label", "#tray"))
             css += (f"{bars} {{ background: transparent; }}\n"
                     f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
-                    f"    border-radius: {radius}px;\n}}\n"
+                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n}}\n"
                     # the room above and below goes inside the modules, so the current
                     # workspace's (and tab's) colour fills the island's whole height
                     f"{labels} {{ padding-top: {ISLAND_PAD}px; padding-bottom: {ISLAND_PAD}px; }}\n")
-            for n, mode in modes.items():
-                gap = island_gap(mode, outer)
-                css += (f"window#waybar.{n} .modules-left, window#waybar.{n} .modules-right "
-                        f"{{ margin: {gap}px {gap}px 0 {gap}px; }}\n")
         try:
             if open(ISLANDS_CSS).read() == css:
                 return
