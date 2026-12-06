@@ -560,11 +560,12 @@ def mango_conf(v):
               f"blur_params_radius={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][0]}",
               f"blur_params_num_passes={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][1]}",
               f"shadows={1 if on(v, 'SHADOWS') else 0}",
-              # Mango puts the shadow at the window's corner and grows it right and
-              # down only (a drop shadow); moved back by its size and the border
-              # (shadows_size=4 in config.conf), it surrounds the window on every side
-              f"shadows_position_x=-{4 + int(v['BORDER_WIDTH'])}",
-              f"shadows_position_y=-{4 + int(v['BORDER_WIDTH'])}",
+              # Mango puts the shadow at the window's corner, twice its size larger
+              # than the window, so it shows right and below only (a drop shadow);
+              # moved back by its size it surrounds the window evenly. The visible
+              # part is the size less the blur: 12 and 8, a soft 4-12 px all round.
+              "shadows_size=12", "shadows_blur=8",
+              "shadows_position_x=-12", "shadows_position_y=-12",
               f"focus_color=0x{bg}ff", f"scratchpad_color=0x{bg}ff",
               f"tab_bar_decorate_focus_bg_color=0x{bg}ff",
               f"tab_bar_decorate_focus_fg_color=0x{fg}ff",
