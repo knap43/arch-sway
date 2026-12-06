@@ -560,9 +560,10 @@ def mango_conf(v):
               f"blur_params_radius={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][0]}",
               f"blur_params_num_passes={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][1]}",
               f"shadows={1 if on(v, 'SHADOWS') else 0}",
-              # and under menus, notifications and the volume popup (Mango leaves
-              # out the bar: it doesn't shadow what reserves screen space)
+              # and under menus and the volume popup (Mango leaves out the bar: it
+              # doesn't shadow what reserves screen space; notifications: none)
               f"layer_shadows={1 if on(v, 'SHADOWS') else 0}",
+              "layer_rule=layer_name:^notifications$,no_shadow:1",   # but not mako's
               # As macOS: a wide, soft shadow centred under the window and pushed
               # down, so it's deepest below, thin at the sides, faint at the top.
               # (Mango puts it at the window's corner, twice its size larger than
