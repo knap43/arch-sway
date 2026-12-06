@@ -576,6 +576,10 @@ def mango_conf(v):
               # doesn't shadow what reserves screen space; notifications: none)
               f"layer_shadows={1 if on(v, 'SHADOWS') else 0}",
               "layer_rule=layer_name:^notifications$,no_shadow:1",   # but not mako's
+              # An opaque bar needs no blur behind it, and Mango would blur its
+              # whole surface: the room around the islands (and their shadow) too
+              *(["layer_rule=layer_name:^waybar$,no_blur:1,no_shadow:1"] if v["TERMINAL_OPACITY"] == "1"
+                else ["layer_rule=layer_name:^waybar$,no_shadow:1"]),
               # As macOS: a large, very soft shadow centred under the window and
               # pushed well down, so it's deepest below, thin at the sides, faint
               # at the top. (Mango puts it at the window's corner, twice its size

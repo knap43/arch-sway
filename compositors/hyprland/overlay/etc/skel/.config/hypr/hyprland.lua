@@ -760,8 +760,12 @@ hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_
 -- blur what's behind them too: layers aren't blurred unless a rule says so.
 -- blur_popups: the bar's tooltips and tray menus as well.
 if setting("blur", false) then
-    hl.layer_rule({ name = "blur-menus", match = { namespace = "^(launcher|waybar)$" }, blur = true,
+    hl.layer_rule({ name = "blur-menus", match = { namespace = "^launcher$" }, blur = true,
                     blur_popups = true })
+    -- the bar's see-through parts (the room around its islands, and their
+    -- shadow) aren't blurred: ignore_alpha
+    hl.layer_rule({ name = "blur-bar", match = { namespace = "^waybar$" }, blur = true,
+                    blur_popups = true, ignore_alpha = 0.5 })
 end
 
 -- No border when one tiled window fills the screen (Settings → Appearance): w[tv1]

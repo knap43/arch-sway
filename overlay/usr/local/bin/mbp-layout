@@ -548,6 +548,8 @@ TAB_SLOTS = 8
 # above and below, set off from the screen's edges by the bar gap setting): the
 # feed writes this stylesheet, which style.css imports and Waybar reloads by
 # itself (reload_style_on_change). Displays are named by Waybar's class for them.
+SHADOW_ROOM = 12                    # px below the islands for their shadow (Shadows on)
+ISLAND_SHADOW = "0 2px 5px alpha(black, 0.45)"    # fades out within the room around the islands
 ISLAND_PAD = 3                      # px above and below the modules in an island
 ISLANDS_CSS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
                            "mbp", "generated", "waybar-islands.css")
@@ -721,6 +723,9 @@ def write_islands(output, mode):
         except ValueError:
             border, radius = 2, 0
         gap = island_gap()
+        # With Settings → Appearance → Shadows on (Hyprland and Mango), the
+        # islands cast one too; it needs room below them inside the bar.
+        shadow = setting("SHADOWS", "off") == "on" and compositor() in ("hyprland", "mango")
         css = "/* Written by mbp-layout tabs-feed: the bar as islands (left, the clock, right) on displays with a floating workspace. */\n"
         merged = [n for n, m in modes.items() if m == "merged"]
         if merged:
@@ -735,7 +740,8 @@ def write_islands(output, mode):
             labels = ", ".join(f"window#waybar.{n} {w}" for n in names for w in ("label", "#tray"))
             css += (f"{bars} {{ background: transparent; border-bottom: none; }}\n"
                     f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
-                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n}}\n"
+                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px {SHADOW_ROOM if shadow else 0}px {gap}px;\n"
+                    + (f"    box-shadow: {ISLAND_SHADOW};\n" if shadow else "") + "}\n"
                     # the room above and below goes inside the modules, so the current
                     # workspace's (and tab's) colour fills the island's whole height
                     f"{labels} {{ padding-top: {ISLAND_PAD}px; padding-bottom: {ISLAND_PAD}px; }}\n")
