@@ -1001,6 +1001,19 @@ def mango_daemon():
         if app and size:
             remember_size(app, size)
 
+    def leave_fullscreen(clients):
+        """Switching to another window on a fullscreen window's workspace takes
+        it out of fullscreen (Mango keeps it on top, hiding the window just
+        focused). Not for its own dialogs (same process) or a scratchpad."""
+        f = next((c for c in clients if c.get("is_focused")), None)
+        if not f or f.get("is_fullscreen") or f.get("is_scratchpad") or f.get("is_namedscratchpad"):
+            return
+        for c in clients:
+            if c.get("is_fullscreen") and c["id"] != f["id"] and c.get("monitor") == f.get("monitor") \
+                    and set(c.get("tags") or []) & set(f.get("tags") or []) and c.get("pid") != f.get("pid"):
+                mmsg_dispatch("togglefullscreen", f"client,{c['id']}")
+                mmsg_dispatch("focusid", f"client,{f['id']}")      # raised above it again
+
     for mon in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol"):
         if mango_key(mon):
             layouts[mango_key(mon)] = mon.get("layout_symbol")
@@ -1046,6 +1059,7 @@ def mango_daemon():
                     if not c.get("is_floating") and not c.get("is_scratchpad") \
                             and any(is_floating(f"{place[0]}:{t}", keys, default) for t in place[1]):
                         mmsg_dispatch("togglefloating", f"client,{c['id']}")
+                leave_fullscreen(clients)
                 for c_id in set(seen) - set(now):
                     closed(c_id)
                 seen.clear()
