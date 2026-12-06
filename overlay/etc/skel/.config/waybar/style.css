@@ -46,9 +46,8 @@ window#waybar {
 #battery.warning:not(.charging) { color: @bar_warn; }
 #battery.critical:not(.charging) { color: @bar_urgent; }
 #keymode, #mode { background: @accent; color: @accent_text; }
-/* The layout, right of the workspaces: dimmed, like a label */
-#custom-layout { color: @bar_dim; }
-#custom-layout.floating { color: @bar_fg; }
+/* The layout, right of the workspaces: TILE, TABS or FLOAT, all in the bar's text colour */
+#custom-layout { color: @bar_fg; }
 
 /* Tooltips as the right-click menus (mbp-conf's menus.css): the bar's
    background and text, a thin border, square corners. Hyprland blurs what's
