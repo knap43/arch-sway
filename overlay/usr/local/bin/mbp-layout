@@ -634,10 +634,13 @@ def write_islands(output, on):
         if names:
             bars = ", ".join(f"window#waybar.{n}" for n in names)
             boxes = ", ".join(f"window#waybar.{n} .modules-{side}" for n in names for side in ("left", "right"))
+            labels = ", ".join(f"window#waybar.{n} label" for n in names)
             css += (f"{bars} {{ background: transparent; }}\n"
                     f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
-                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n"
-                    f"    padding: {ISLAND_PAD}px 0;\n}}\n")
+                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n}}\n"
+                    # the room above and below goes inside the modules, so the current
+                    # workspace's (and tab's) colour fills the island's whole height
+                    f"{labels} {{ padding-top: {ISLAND_PAD}px; padding-bottom: {ISLAND_PAD}px; }}\n")
         try:
             if open(ISLANDS_CSS).read() == css:
                 return
