@@ -1,0 +1,40 @@
+# Arch's kew (extra/kew, by Robin Candau and Matteo Giordano), with one patch:
+# in the search, a view key that is a letter with a modifier (Shift+Z, X, C, V
+# in our kewrc) switches the view instead of typing the letter, as kew's own
+# macOS build does. The search ignores case, so nothing is lost.
+# Built by ../make.sh; the installer and mbp-update put it in place of kew.
+
+pkgname=kew-mbp
+_name=kew
+pkgver=4.4.3
+pkgrel=1
+pkgdesc="Music for the Shell (view keys work in the search)"
+url="https://codeberg.org/ravachol/kew"
+arch=('x86_64')
+license=('GPL-2.0-or-later')
+depends=('glibc' 'libstdc++' 'libatomic' 'libgcc' 'zlib' 'fftw' 'chafa' 'glib2' 'opus' 'opusfile' 'libvorbis' 'taglib' 'libogg' 'faad2' 'hicolor-icon-theme')
+makedepends=('gcc' 'make' 'pkgconf')
+optdepends=("kew-data: Artist information database")
+provides=("kew=${pkgver}")
+conflicts=('kew')
+options=('!debug')
+source=("${_name}-${pkgver}.tar.gz::${url}/archive/v${pkgver}.tar.gz"
+        "search-view-keys.patch")
+sha512sums=('d078d6ae71cd829766280c62985ab1d0d9a9e8eec1e6f80af11edda4d8687cc69b02d7827718a8824b242fead7b3551b515805916fd950d543193d20a7c94fe9'
+            '15fc5010faacef2f68398eab6af537bd918b09d2b7dd177c1c7267af7bdbfb4737829eb4e8b17c6c6604c933bc82114983d238388e49d2f19b6034937b12bbe5')
+
+prepare() {
+	cd "${_name}"
+	patch -Np1 -i "${srcdir}/search-view-keys.patch"
+	make clean
+}
+
+build() {
+	cd "${_name}"
+	make
+}
+
+package() {
+	cd "${_name}"
+	make PREFIX=/usr DESTDIR="${pkgdir}" install
+}

@@ -176,6 +176,17 @@ else
     info "Installing ${#PKGS[@]} packages (downloads ~2 GB)"
     pacstrap -K "$MNT" "${PKGS[@]}"
 fi
+# Arch packages with a patch of ours (pkgbuilds/ in the repo, built with the
+# ISO), in place of Arch's own: kew. Their dependencies are in already.
+patched=(/usr/local/share/mbp/pkgs/*.pkg.tar.*)
+if [[ -e ${patched[0]} ]]; then
+    info "Installing the patched packages"
+    mkdir -p "$MNT/var/cache/mbp-pkgs"                  # not /tmp: arch-chroot mounts its own
+    cp "${patched[@]}" "$MNT/var/cache/mbp-pkgs/"
+    # --ask 4: yes to replacing the package each one conflicts with
+    arch-chroot "$MNT" sh -c 'pacman -U --noconfirm --ask 4 /var/cache/mbp-pkgs/*'
+    rm -rf "$MNT/var/cache/mbp-pkgs"
+fi
 # Keep multilib on, so the lib32-* packages and umu-launcher get updates.
 sed -i '/^#\[multilib\]$/{s/^#//;n;s/^#//}' "$MNT/etc/pacman.conf"
 # pacman needs at least one mirror for updates later; the live mirrorlist is

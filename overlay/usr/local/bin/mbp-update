@@ -116,6 +116,17 @@ else
     note "None new; upgrading the system."
     sudo pacman -Syu
 fi
+# Arch packages with a patch of ours (pkgbuilds/): built and installed when
+# the repo has a version this system doesn't
+PKG_OUT=$(mktemp -d /tmp/mbp-pkgs.XXXXXX)
+bash "$CLONE/pkgbuilds/make.sh" --outdated "$PKG_OUT/built" > "$PKG_OUT/list" \
+    || { rm -rf "$PKG_OUT"; die "Building the patched packages failed."; }
+mapfile -t patched < "$PKG_OUT/list"
+if (( ${#patched[@]} )); then
+    note "Patched: ${patched[*]##*/}"
+    sudo pacman -U --ask 4 "${patched[@]}"   # --ask 4: yes to replacing Arch's version
+fi
+rm -rf "$PKG_OUT"
 # Dropped since the installed version; for a system installed before
 # mbp-update existed, every package the lists have ever dropped.
 old_list() {

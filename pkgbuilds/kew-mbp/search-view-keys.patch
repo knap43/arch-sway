@@ -1,0 +1,19 @@
+diff --git kew/src/ui/input.c kew/src/ui/input.c
+index ea2eb7a..2c59c92 100644
+--- kew/src/ui/input.c
++++ kew/src/ui/input.c
+@@ -153,6 +153,14 @@ struct Msg handle_search_event(struct tb_event *ev, Model *model)
+                 if (!state->ui.search_input_focused)
+                         return binding;
+ 
++                // A view key that is a letter with a modifier (Shift+Z and such)
++                // switches the view, rather than typing the letter
++                if (binding_event.mod != 0 &&
++                    (binding.type == MSG_SHOWPLAYLIST || binding.type == MSG_SHOWLIBRARY ||
++                     binding.type == MSG_SHOWTRACK || binding.type == MSG_SHOWSEARCH ||
++                     binding.type == MSG_SHOWHELP || binding.type == MSG_SHOWLYRICSPAGE))
++                        return binding;
++
+                 if (ev->key == TB_KEY_SPACE && ev->mod == 0)
+                         ev->ch = ' ';
+ 

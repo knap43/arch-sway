@@ -63,6 +63,8 @@ this repo from GitHub, shows the commits since your install or last update, and 
   have **dropped** are only listed, with the `sudo pacman -Rns …` command to remove them;
 - replaces the scripts, Settings, launcher entries, wallpapers and the bundled apps (Tether,
   RetroHub, toofan, the emulators, the games, Zen's extensions), and removes files since dropped;
+- builds and installs the patched packages (`pkgbuilds/`, so far kew) when the repo has a new
+  version of one;
 - updates Zen (`flatpak update`);
 - updates **your configs** in `~/.config`: files you never changed are replaced, new ones added;
   a file **you have changed is kept**, with the new default saved beside it as `FILE.new` (the
@@ -89,7 +91,7 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 | Audio | PipeWire + WirePlumber, pavucontrol |
 | Power | TLP, zram swap (zstd); lock at 5 min idle, screen off at 10, suspend at 15 on battery; battery warnings at 15% and 5% |
 | Devices | USB drives auto-mount (udiskie, tray icon), Bluetooth in Settings with an icon in the bar (on, off, connected; blueman handles pairing prompts and file transfers), touchpad tap-to-click, TrackPoint |
-| Apps | btop, fastfetch, nnn (terminal file manager), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin and Vimium; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it; Shift+Z, X, C, V show the playlist, library, track and search), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder), Ristretto, Zathura, Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
+| Apps | btop, fastfetch, nnn (terminal file manager), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin and Vimium; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it; Shift+Z, X, C, V show the playlist, library, track and search, from the search too: a patched build, `pkgbuilds/kew-mbp`), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder), Ristretto, Zathura, Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
 | Dev | git, base-devel, vim, Python + PyGObject, GTK 4, libadwaita |
 | Boot | systemd-boot on UEFI (GRUB if booted in legacy/BIOS mode) |
 
@@ -311,6 +313,9 @@ without access the ISO is built without them. Best scores are kept in `~/.local/
 ```
 build.sh                 builds the ISO: ./build.sh [sway|hyprland|mango]
 packages.system          packages shared by every flavour (live ISO and installed system)
+pkgbuilds/               Arch packages with a patch of ours, built with the ISO and by mbp-update
+  make.sh                builds them: make.sh [--outdated] FOLDER
+  kew-mbp/               kew: Shift+Z, X, C, V switch views from the search too
 overlay/                 files copied onto every flavour's root filesystem
   etc/skel/.config       shared desktop configs (also copied to the installed system)
   usr/local/bin/mbp-install         the installer

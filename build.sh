@@ -28,7 +28,7 @@ if [[ -n $STAGE ]]; then
 else
     WORK="$HERE/work"
     PROFILE="$WORK/profile"
-    ROOT="$ROOT"       # the live system's files
+    ROOT="$PROFILE/airootfs"   # the live system's files
     OUT="$HERE/out"
     [[ -d $RELENG ]] || { echo "archiso is not installed: sudo pacman -S archiso" >&2; exit 1; }
 fi
@@ -117,6 +117,11 @@ if iso; then
     done
     repo-add -q "$REPO/mbp.db.tar.gz" "${PKG_FILES[@]/#/$REPO/}"
     echo "   ${#PKG_FILES[@]} packages, $(du -sh "$REPO" | cut -f1)"
+
+    # Arch packages with a patch of ours (pkgbuilds/), built here; the
+    # installer puts them in place of Arch's own
+    echo ":: Building the patched packages (pkgbuilds/)"
+    bash "$HERE/pkgbuilds/make.sh" "$ROOT/usr/local/share/mbp/pkgs" | sed 's|.*/|   |'
 fi
 
 # Overlay our files onto the live root filesystem.
