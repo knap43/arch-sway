@@ -12,6 +12,9 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
   mbp-layout tiled | tabbed | floating
   mbp-layout watch      for the bar (Waybar's custom/layout): a JSON line per change
+  mbp-layout tabs-feed  for the bar (custom/tabs-feed): a tabbed workspace's
+                        windows, for its custom/tab#0 ... modules (see below)
+  mbp-layout tab-focus N [DISPLAY]   clicking tab N on the bar focuses its window
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
                         floating mode, leaves it when a layout key is pressed
                         there; sway: gaps only in tiled mode. Started by
@@ -28,7 +31,7 @@ asked for on opening, so a dialog (which asks for a size of its own) keeps
 its own size, not its main window's. (Hyprland's config does this itself,
 in the same file.)
 """
-import fcntl, json, os, select, socket, subprocess, sys, time, traceback
+import fcntl, json, os, select, signal, socket, subprocess, sys, time, traceback
 
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/mbp-{os.getuid()}"
 STATE = os.path.join(RUNTIME, "mbp-floating")
@@ -507,6 +510,185 @@ def watch():
                 break
 
 
+# ---- the tabs, on the bar ------------------------------------------------------------------
+# A tabbed workspace's windows are shown on the bar, right of its layout, in
+# place of the compositor's own tab strip (turned off, or in sway, where it
+# can't be, made a thin line): one Waybar module per tab (custom/tab#0 ...),
+# so each can be clicked. Each bar runs `mbp-layout tabs-feed` (hidden), which
+# writes the tabs of its own display's workspace to
+# $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
+# window), then signals that bar to read them again (cat, no Python).
+TAB_SLOTS = 8
+TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9
+TAB_TITLE = 28                      # characters of a title shown
+
+
+def tabs_dir(output):
+    return os.path.join(RUNTIME, "mbp-tabs", output.replace("/", "_"))
+
+
+def markup(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def sway_tabs(output):
+    """[(window id, title, shown)] of the tabbed workspace on this display, or []."""
+    ws_name = next((o.get("current_workspace") for o in load(out("swaymsg", "-t", "get_outputs"), [])
+                    if o.get("name") == output), None)
+    ws = ws_name and sway_workspace(sway_tree(), ws_name)
+    if not ws or is_floating(ws["name"]) or not sway_tabbed(ws):
+        return []
+    box = ws if ws.get("layout") in STACKS else ws["nodes"][0]
+    return [(w["id"], w.get("name") or sway_app(w), bool(w.get("visible")))
+            for w in leaves(box) if w.get("type") == "con"]
+
+
+def hypr_tabs(output):
+    mon = next((m for m in hyprctl_json("monitors") if m.get("name") == output), None)
+    wid = mon and (mon.get("activeWorkspace") or {}).get("id")
+    if wid is None or is_floating(str(wid)):
+        return []
+    clients = [c for c in hyprctl_json("clients") if c.get("mapped", True)
+               and (c.get("workspace") or {}).get("id") == wid and not c.get("floating")]
+    if len(clients) < 1:
+        return []
+    group = clients[0].get("grouped") or []
+    if not group or any(c.get("address") not in group for c in clients):
+        return []                                       # not every tiled window in one tab group: tiled
+    by_addr = {c["address"]: c for c in clients}
+    return [(a, by_addr[a].get("title") or by_addr[a].get("class") or "", not by_addr[a].get("hidden"))
+            for a in group if a in by_addr]
+
+
+def mango_tabs(output, seen_focus):
+    """seen_focus: workspace -> the window last focused there (an unfocused
+    display's current tab isn't reported otherwise)."""
+    mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+                if m.get("name") == output), None)
+    key = mon and mango_key(mon)
+    if not key or is_floating(key) or mon.get("layout_symbol") != "M":
+        return []
+    wins = [c for c in mango_clients(mon) if not c.get("is_floating")]
+    for c in wins:
+        if c.get("is_focused"):
+            seen_focus[key] = c["id"]
+    shown = seen_focus.get(key)
+    if shown not in {c["id"] for c in wins}:
+        shown = wins[0]["id"] if wins else None
+    return [(c["id"], c.get("title") or c.get("appid") or "", c["id"] == shown) for c in wins]
+
+
+def tab_streams():
+    wm = compositor()
+    if wm == "sway":
+        return [stream("swaymsg", "-t", "subscribe", "-m", '["window","workspace","output","binding","tick"]')]
+    if wm == "mango":
+        return [stream("mmsg", "watch", "all-clients"), stream("mmsg", "watch", "all-monitors")]
+    s = events()
+    return [s] if s else []
+
+
+def waybar_pid():
+    """The bar this runs under (an ancestor process called waybar)."""
+    pid = os.getppid()
+    while pid > 1:
+        try:
+            if open(f"/proc/{pid}/comm").read().strip() == "waybar":
+                return pid
+            pid = int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[1])
+        except (OSError, ValueError, IndexError):
+            return None
+    return None
+
+
+def write_tabs(folder, tabs):
+    os.makedirs(folder, exist_ok=True)
+    more = len(tabs) - TAB_SLOTS
+    for n in range(TAB_SLOTS):
+        text, ident = "", ""
+        if n < len(tabs) and not (more > 0 and n == TAB_SLOTS - 1):
+            wid, title, shown = tabs[n]
+            short = title if len(title) <= TAB_TITLE else title[:TAB_TITLE - 1].rstrip() + "…"
+            text = json.dumps({"text": markup(short), "tooltip": markup(title),
+                               "class": "shown" if shown else "tab"})
+            ident = str(wid)
+        elif more > 0 and n == TAB_SLOTS - 1:
+            rest = tabs[n:]
+            text = json.dumps({"text": f"+{len(rest)}", "class": "more",
+                               "tooltip": markup("\n".join(t for _, t, _ in rest))})
+        for name, data in ((str(n), text + "\n" if text else ""), (f"{n}.id", ident)):
+            path = os.path.join(folder, name)
+            with open(path + ".tmp", "w") as f:
+                f.write(data)
+            os.replace(path + ".tmp", path)
+
+
+def tabs_feed():
+    """Run by each bar (custom/tabs-feed): keeps its display's tab files up to date."""
+    output = os.environ.get("WAYBAR_OUTPUT_NAME", "")
+    wm, bar = compositor(), waybar_pid()
+    if not output or not wm:
+        return
+    print(json.dumps({"text": ""}), flush=True)          # the module itself shows nothing
+    folder, seen_focus, shown = tabs_dir(output), {}, None
+    streams = tab_streams()
+    while True:
+        tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
+                else mango_tabs(output, seen_focus))
+        if tabs != shown:
+            shown = tabs
+            write_tabs(folder, tabs)
+            if bar:
+                try:
+                    os.kill(bar, signal.SIGRTMIN + TAB_SIGNAL)
+                except OSError:
+                    return
+        # wait for an event, or a second (floating mode switched on an empty workspace)
+        before = stamp()
+        while True:
+            ready = select.select(streams, [], [], 1.0)[0] if streams else (time.sleep(1) or [])
+            for s in ready:
+                s.read()
+                while not s.eof and select.select([s], [], [], 0.03)[0]:
+                    s.read()
+                if s.eof:
+                    return
+            if ready or stamp() != before:
+                break
+
+
+def pointer_output():
+    """The display the pointer is on (a click on a bar is on its display);
+    sway and Hyprland: the focused one."""
+    wm = compositor()
+    if wm == "mango":
+        return load(out("mmsg", "get", "cursorpos"), {}).get("monitor", "")
+    if wm == "sway":
+        return next((o.get("name", "") for o in load(out("swaymsg", "-t", "get_outputs"), []) if o.get("focused")), "")
+    if wm == "hyprland":
+        return next((m.get("name", "") for m in hyprctl_json("monitors") if m.get("focused")), "")
+    return ""
+
+
+def tab_focus(n, output=""):
+    """Clicking tab n on the bar (of this display) focuses its window."""
+    output = output or os.environ.get("WAYBAR_OUTPUT_NAME", "") or pointer_output()
+    try:
+        ident = open(os.path.join(tabs_dir(output), f"{n}.id")).read().strip()
+    except OSError:
+        return
+    if not ident:
+        return
+    wm = compositor()
+    if wm == "sway" and ident.isdigit():
+        swaymsg(f"[con_id={ident}] focus")
+    elif wm == "mango" and ident.isdigit():
+        mmsg_dispatch("focusid", f"client,{ident}")
+    elif wm == "hyprland" and ident.startswith("0x") and all(ch in "0123456789abcdefx" for ch in ident):
+        subprocess.run(["hyprctl", "eval", f'mbp_focus("{ident}")'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 # ---- sway: the daemon --------------------------------------------------------------------
 def gaps_wanted(ws):
     """Gaps only in tiled mode: a tabbed (or stacked) workspace fills the screen."""
@@ -729,6 +911,10 @@ def main(argv):
         menu()
     elif cmd == "watch":
         watch()
+    elif cmd == "tabs-feed":
+        tabs_feed()
+    elif cmd == "tab-focus" and len(argv) > 1 and argv[1].isdigit():
+        tab_focus(int(argv[1]), argv[2] if len(argv) > 2 else "")
     elif cmd == "daemon":
         if wm not in ("sway", "mango"):
             return                       # Hyprland's config does it itself

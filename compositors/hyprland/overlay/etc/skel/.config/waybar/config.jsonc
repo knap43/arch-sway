@@ -1,12 +1,23 @@
 // Waybar for the hyprland flavour; shared look in ~/.config/waybar/style.css
 {
+    // the tabs (custom/tab#0 ...), shared by the three flavours
+    "include": ["~/.config/waybar/tabs.jsonc"],
     "layer": "top",
     "position": "top",
     "height": 22,
     "spacing": 0,
     "modules-left": [
         "hyprland/workspaces",
-        "custom/layout"
+        "custom/layout",
+        "custom/tabs-feed",
+        "custom/tab#0",
+        "custom/tab#1",
+        "custom/tab#2",
+        "custom/tab#3",
+        "custom/tab#4",
+        "custom/tab#5",
+        "custom/tab#6",
+        "custom/tab#7"
     ],
     "modules-center": [],
     "modules-right": [

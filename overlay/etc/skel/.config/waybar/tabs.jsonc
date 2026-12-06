@@ -1,0 +1,67 @@
+// The tabs of a tabbed workspace, right of its layout, in place of the
+// compositor's tab strip; shared by the three flavours' config.jsonc (include).
+// custom/tabs-feed (shows nothing) keeps the files these read up to date and
+// signals the bar; see mbp-layout. Click a tab to focus its window.
+{
+    "custom/tabs-feed": {
+        "exec": "mbp-layout tabs-feed",
+        "return-type": "json",
+        "restart-interval": 2
+    },
+    "custom/tab#0": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/0\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 0 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/tab#1": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/1\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 1 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/tab#2": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/2\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 2 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/tab#3": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/3\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 3 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/tab#4": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/4\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 4 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/tab#5": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/5\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 5 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/tab#6": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/6\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 6 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/tab#7": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/7\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout tab-focus 7 \"$WAYBAR_OUTPUT_NAME\""
+    }
+}

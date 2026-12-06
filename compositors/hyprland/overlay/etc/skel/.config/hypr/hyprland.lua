@@ -64,7 +64,10 @@ hl.config({
         auto_group = true,                   -- new windows join the focused tab group
         group_on_movetoworkspace = true,     -- and so do windows sent to another workspace
         col = { border_active = "rgb(" .. setting("accent", "5e81ac") .. ")", border_inactive = "rgb(2a2a2a)" },
+        -- No group bar: a tabbed workspace's tabs are on Waybar, right of its
+        -- layout (mbp-layout tabs-feed)
         groupbar = {
+            enabled = false,
             font_size = 10,
             height = 18,
             col = { active = "rgb(" .. setting("accent", "5e81ac") .. ")", inactive = "rgb(2a2a2a)" },
@@ -524,6 +527,17 @@ end
 
 -- mbp-layout (the bar's layout button: tiled → tabbed → floating) runs
 -- `hyprctl eval 'mbp_layout("cycle")'`; also "tiled", "tabbed", "floating", "float".
+-- Clicking a tab on the bar: `hyprctl eval 'mbp_focus("0x...")'` (mbp-layout
+-- tab-focus) shows that window, its tab in the group.
+function mbp_focus(address)
+    for _, w in ipairs(hl.get_windows()) do
+        if w.address == address then
+            hl.dispatch(hl.dsp.focus({ window = w }))
+            return
+        end
+    end
+end
+
 function mbp_layout(cmd)
     local ws = hl.get_active_workspace()
     if not ws or not ws.id or ws.special then return end
