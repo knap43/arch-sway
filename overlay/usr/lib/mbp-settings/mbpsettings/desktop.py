@@ -88,12 +88,6 @@ def appearance(win, conf):
                     "Terminal, menu and bar opacity",
                     "The background of the terminal, menus (launcher, power menu...) and the bar; text stays solid"))
 
-    g = group(p, "Wallpaper")
-    g.add(wallpaper_folders_row(win, conf))
-    g.add(wallpaper_chooser(win, conf))
-    g.add(switch_row(conf, "LOCK_BLUR", "Blur it on the lock screen",
-                     "A blurred copy behind the clock; off: the wallpaper, dimmed"))
-
     g = group(p, "Windows")
     g.add(spin_row(conf, "BORDER_WIDTH", "Border width (px)"))
     g.add(switch_row(conf, "SMART_BORDERS", "No borders when one window fills the screen",
@@ -111,6 +105,16 @@ def appearance(win, conf):
     strength.set_sensitive(conf.get("BLUR") == "on")
     conf.on_change("BLUR", lambda value: strength.set_sensitive(value == "on"))
     g.add(strength)
+    return p
+
+
+def wallpaper(win, conf):
+    p = page("Wallpaper", "preferences-desktop-wallpaper-symbolic")
+    g = group(p, "Wallpaper")
+    g.add(wallpaper_folders_row(win, conf))
+    g.add(wallpaper_chooser(win, conf))
+    g.add(switch_row(conf, "LOCK_BLUR", "Blur it on the lock screen",
+                     "A blurred copy behind the clock; off: the wallpaper, dimmed"))
     return p
 
 

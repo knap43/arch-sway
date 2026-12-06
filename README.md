@@ -84,7 +84,7 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 |---|---|
 | Graphics | Intel HD 3000 (MacBook, Mesa crocus) and HD 520 (ThinkPad, Mesa iris), early KMS, VA-API video decoding, Xwayland |
 | Wi-Fi | NetworkManager, managed in Settings; its icon in the bar shows the signal (click for Settings, hover for the network). MacBook: `broadcom-wl-dkms` (BCM4331, built for the kernel at install); ThinkPad: iwlwifi from `linux-firmware`. `wheel` users manage networks without a password prompt, and Wi-Fi passwords are stored system-wide |
-| Session | sway, Hyprland or Mango; swayidle/gtklock (the time at the top, the password box at the bottom, over the blurred wallpaper, or the dimmed one: Settings → Appearance), mako, fuzzel, foot, a volume/brightness popup with the level in per cent |
+| Session | sway, Hyprland or Mango; swayidle/gtklock (the time at the top, the password box at the bottom, over the blurred wallpaper, or the dimmed one: Settings → Wallpaper), mako, fuzzel, foot, a volume/brightness popup with the level in per cent |
 | Shell | fish (starts the compositor on tty1) |
 | Audio | PipeWire + WirePlumber, pavucontrol |
 | Power | TLP, zram swap (zstd); lock at 5 min idle, screen off at 10, suspend at 15 on battery; battery warnings at 15% and 5% |
@@ -215,7 +215,8 @@ desktop's square, dark style. It works the same in all three flavours and change
 | Keyboard | layouts, Alt ⇄ Win swap, Caps Lock ⇄ Escape, key repeat; every shortcut for this flavour |
 | Keyboard shortcuts | change the keys of the main actions (apps, closing, fullscreen, floating, layouts, scratchpad, screenshots, power menu, lock, cheat sheet...): press the new keys, add a second one or turn one off; it warns when a key is taken and can take it over. Add your own shortcuts that run any command. Moving, resizing and workspace keys stay fixed |
 | Mouse & touchpad | pointer speed, left-handed, focus follows mouse, hiding the pointer when idle (3 s) and while typing, tap to click, natural scrolling, ignore while typing, three-finger swipe between workspaces |
-| Appearance | theme, dark or light apps, text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), wallpaper (thumbnails from the folders you pick, several at once, or any image), borders, gaps (tiled mode only: tabbed windows fill the screen); in Hyprland and Mango also rounded corners, animations, shadows, blur; monochrome folder and file icons (on by default); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
+| Appearance | theme, dark or light apps, text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), borders, gaps (tiled mode only: tabbed windows fill the screen); in Hyprland and Mango also rounded corners, animations, shadows, blur; monochrome folder and file icons (on by default); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
+| Wallpaper | thumbnails from the folders you pick (several at once), or any image; on the lock screen blurred or dimmed |
 | Windows | whether new workspaces open tabbed or tiled |
 | Notifications | do not disturb, how long they stay, where they appear, show the last one again |
 | Power | battery charge, health and power draw; lock / screen off / suspend times; what closing the lid does |

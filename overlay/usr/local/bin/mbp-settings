@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Settings: network, Bluetooth, sound, displays, keyboard, mouse, appearance,
-windows, notifications, power, date & time, users, default apps, about.
+wallpaper, windows, notifications, power, date & time, users, default apps, about.
     mbp-settings [panel]    e.g. mbp-settings network"""
 import sys
 

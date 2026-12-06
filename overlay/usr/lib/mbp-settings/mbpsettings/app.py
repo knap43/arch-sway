@@ -22,6 +22,7 @@ PANELS = [
      keyshortcuts.keyboard_shortcuts),
     ("mouse", "Mouse & touchpad", "input-mouse-symbolic", desktop.mouse),
     ("appearance", "Appearance", "preferences-desktop-appearance-symbolic", desktop.appearance),
+    ("wallpaper", "Wallpaper", "preferences-desktop-wallpaper-symbolic", desktop.wallpaper),
     ("windows", "Windows", "view-grid-symbolic", desktop.windows),
     ("notifications", "Notifications", "preferences-system-notifications-symbolic", desktop.notifications),
     ("power", "Power", "battery-symbolic", power.power),
