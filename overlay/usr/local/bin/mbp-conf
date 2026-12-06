@@ -564,13 +564,15 @@ def mango_conf(v):
               # doesn't shadow what reserves screen space; notifications: none)
               f"layer_shadows={1 if on(v, 'SHADOWS') else 0}",
               "layer_rule=layer_name:^notifications$,no_shadow:1",   # but not mako's
-              # As macOS: a wide, soft shadow centred under the window and pushed
-              # down, so it's deepest below, thin at the sides, faint at the top.
-              # (Mango puts it at the window's corner, twice its size larger than
-              # the window: back by its size centres it, then down.)
-              # Size 9, blur 5: a soft fade, not cut off at the edge; 2 px down
-              "shadows_size=9", "shadows_blur=5", "shadows_color=0x00000050",
-              "shadows_position_x=-9", "shadows_position_y=-7",
+              # As macOS: a large, very soft shadow centred under the window and
+              # pushed well down, so it's deepest below, thin at the sides, faint
+              # at the top. (Mango puts it at the window's corner, twice its size
+              # larger than the window: back by its size centres it, then down.)
+              # Size 36, blur 50: Mango fills the shadow's box and blurs only its
+              # edges, so the blur has to outgrow the box for a fade with no
+              # hard edge (a smaller blur shows a dark frame); 16 px down
+              "shadows_size=36", "shadows_blur=50", "shadows_color=0x00000070",
+              "shadows_position_x=-36", "shadows_position_y=-20",
               f"focus_color=0x{bg}ff", f"scratchpad_color=0x{bg}ff",
               f"tab_bar_decorate_focus_bg_color=0x{bg}ff",
               f"tab_bar_decorate_focus_fg_color=0x{fg}ff",

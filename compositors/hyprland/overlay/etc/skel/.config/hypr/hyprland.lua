@@ -45,12 +45,12 @@ hl.config({
     },
     decoration = {
         rounding = setting("rounding", 0),
-        -- When on (Settings → Appearance): as macOS, a wide, soft shadow centred
-        -- under the window and pushed down (deepest below, faint at the top),
-        -- lighter for windows that aren't focused
-        -- (render power 2: a soft fade at the edges)
-        shadow = { enabled = setting("shadows", false), range = 7, render_power = 2,
-                   offset = { 0, 2 }, color = "rgba(00000050)", color_inactive = "rgba(00000028)" },
+        -- When on (Settings → Appearance): as macOS, a large, very soft shadow
+        -- centred under the window and pushed well down (deepest below, faint
+        -- at the top), lighter for windows that aren't focused
+        -- (render power 3: dark close to the window, then a long, faint tail)
+        shadow = { enabled = setting("shadows", false), range = 36, render_power = 3,
+                   offset = { 0, 16 }, color = "rgba(00000070)", color_inactive = "rgba(00000038)" },
         -- xray off: blur what's really behind a window, not only the wallpaper
         -- size and passes: Settings → Appearance → Blur strength
         -- popups: right-click menus and other pop-ups are blurred too
