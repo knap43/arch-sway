@@ -45,10 +45,11 @@ hl.config({
     },
     decoration = {
         rounding = setting("rounding", 0),
-        -- When on (Settings → Appearance): a small, faint drop shadow, right and
-        -- below only (moved by its range), not Hyprland's dark default
-        shadow = { enabled = setting("shadows", false), range = 6, render_power = 3,
-                   offset = { 6, 6 }, color = "rgba(00000040)" },
+        -- When on (Settings → Appearance): as macOS, a wide, soft shadow centred
+        -- under the window and pushed down (deepest below, faint at the top),
+        -- lighter for windows that aren't focused
+        shadow = { enabled = setting("shadows", false), range = 20, render_power = 3,
+                   offset = { 0, 8 }, color = "rgba(00000050)", color_inactive = "rgba(00000028)" },
         -- xray off: blur what's really behind a window, not only the wallpaper
         -- size and passes: Settings → Appearance → Blur strength
         blur = { enabled = setting("blur", false), xray = false,
