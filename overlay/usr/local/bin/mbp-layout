@@ -668,7 +668,7 @@ def write_islands(output, mode):
             # every module's own content (text, and the tray's icons), so the
             # tallest one grows too and the island with it
             labels = ", ".join(f"window#waybar.{n} {w}" for n in names for w in ("label", "#tray"))
-            css += (f"{bars} {{ background: transparent; }}\n"
+            css += (f"{bars} {{ background: transparent; border-bottom: none; }}\n"
                     f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
                     f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n}}\n"
                     # the room above and below goes inside the modules, so the current

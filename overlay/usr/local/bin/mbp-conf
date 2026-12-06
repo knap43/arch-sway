@@ -605,7 +605,8 @@ def mango_conf(v):
 
 
 def waybar_css(v):
-    """The bar's colours, from the theme and accent; waybar/style.css uses them."""
+    """The bar's colours, from the theme and accent, and the line under it
+    (tiled and tabbed workspaces); waybar/style.css uses them."""
     t = theme(v)
     bg, fg = accent(v)
     colours = {"bar_fg": t["bar_text"], "bar_dim": t["dim"], "bar_warn": t["warn"],
@@ -616,6 +617,9 @@ def waybar_css(v):
             + f"@define-color bar_base #{t['background']};\n"
             + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n"
             + f"@define-color bar_line #{t['line']};\n"
+            # tiled and tabbed workspaces: a line under the bar, as wide as the
+            # windows' borders (floating ones: islands, mbp-layout takes it off)
+            + f"window#waybar {{ border-bottom: {v['BORDER_WIDTH']}px solid #{bg}; }}\n"
             + f"@define-color tooltip_bg alpha(#{t['background']}, {popup_opacity(v)});\n")
 
 
