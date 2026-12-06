@@ -203,6 +203,12 @@ bind = Shift+z, showPlaylist
 bind = Shift+x, showLibrary
 bind = Shift+c, showTrack
 bind = Shift+v, showSearch
+# F2-F5 stay as second keys (kew's own defaults); bound here to the same views'
+# "Alt" actions, so the bottom row of hints shows Shift+Z, X, C, V instead
+bind = F2, showPlaylistAlt
+bind = F3, showLibraryAlt
+bind = F4, showTrackAlt
+bind = F5, showSearchAlt
 bind = F6, showHelp
 bind = Shift+d, crossfadequick
 bind = Shift+f, crossfademedium
