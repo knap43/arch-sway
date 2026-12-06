@@ -2,10 +2,11 @@
 # Mod+T: pick a theme in a menu. A theme sets the terminal colours, the accent
 # colour and the wallpaper together (see THEMES in mbp-conf); Settings →
 # Appearance has the same switch. New terminals open in the new colours.
+# j and k move as the arrows (fuzzel-menu.ini).
 themes=$(mbp-conf theme) || exit 1
 current=$(printf '%s\n' "$themes" | awk -F'\t' '/\(current\)/ {print $1}')
 choice=$(printf '%s\n' "$themes" | cut -f2 | sed 's/  (current)$//' |
-    fuzzel --dmenu --prompt "Theme: " --select "$(printf '%s\n' "$themes" | awk -F'\t' '/\(current\)/ {sub(/  \(current\)$/, "", $2); print $2}')") || exit 0
+    fuzzel --config=/usr/local/share/mbp/fuzzel-menu.ini --dmenu --prompt "Theme: " --select "$(printf '%s\n' "$themes" | awk -F'\t' '/\(current\)/ {sub(/  \(current\)$/, "", $2); print $2}')") || exit 0
 name=$(printf '%s\n' "$themes" | awk -F'\t' -v c="$choice" '{l=$2; sub(/  \(current\)$/, "", l)} l == c {print $1}')
 [ -n "$name" ] && [ "$name" != "$current" ] || exit 0
 if mbp-conf theme "$name" >/dev/null 2>&1; then

@@ -89,7 +89,7 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 | Audio | PipeWire + WirePlumber, pavucontrol |
 | Power | TLP, zram swap (zstd); lock at 5 min idle, screen off at 10, suspend at 15 on battery; battery warnings at 15% and 5% |
 | Devices | USB drives auto-mount (udiskie, tray icon), Bluetooth in Settings with an icon in the bar (on, off, connected; blueman handles pairing prompts and file transfers), touchpad tap-to-click, TrackPoint |
-| Apps | btop, fastfetch, nnn (terminal file manager), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin and Vimium; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it), Thunar, Ristretto, Zathura, Mousepad, Xarchiver |
+| Apps | btop, fastfetch, nnn (terminal file manager), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin and Vimium; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder), Ristretto, Zathura, Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
 | Dev | git, base-devel, vim, Python + PyGObject, GTK 4, libadwaita |
 | Boot | systemd-boot on UEFI (GRUB if booted in legacy/BIOS mode) |
 
@@ -133,7 +133,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
 | ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter); Mango: ⌘ Esc only |
-| ⌘ T | switch theme: Default or Everforest (terminal colours, accent colour and wallpaper together) |
+| ⌘ T | switch theme: Default or Everforest (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
 | ⌘ N | night light on / off (on by default, 4000 K) |
 | ⌘ ⇧ C | reload the config |
 

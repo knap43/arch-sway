@@ -809,6 +809,31 @@ def write_mousepad_scheme(v):
         os.replace(path + ".tmp", path)
 
 
+def vim_keys_css(v):
+    """Vim-style keys (GTK key bindings, scoped by the apps' own style classes):
+    in Thunar's file list j and k move down and up and l opens (h, the parent
+    folder, is a Thunar shortcut: Thunar/accels.scm); in Mousepad Alt+j k l
+    move as the arrows. (Not Alt+h: it opens Mousepad's Help menu, whose
+    shortcut comes first. No Shift+Alt to select: it switches the layout.)"""
+    moves = {"j": "display-lines, 1", "k": "display-lines, -1", "l": "logical-positions, 1"}
+    text = "".join(f'  bind "<alt>{k}" {{ "move-cursor" ({m}, 0) }};\n' for k, m in moves.items())
+    return (f"/* {HEADER} */\n"
+            "@binding-set mbp-thunar-list {\n"
+            '  bind "j" { "move-cursor" (display-lines, 1) };\n'
+            '  bind "k" { "move-cursor" (display-lines, -1) };\n'
+            '  bind "l" { "select-cursor-row" (1) };\n'
+            "}\n"
+            "@binding-set mbp-thunar-icons {\n"
+            '  bind "j" { "move-cursor" (display-lines, 1) };\n'
+            '  bind "k" { "move-cursor" (display-lines, -1) };\n'
+            '  bind "l" { "activate-cursor-item" () };\n'
+            "}\n"
+            "@binding-set mbp-mousepad {\n" + text + "}\n"
+            ".thunar treeview { -gtk-key-bindings: mbp-thunar-list; }\n"
+            ".thunar .view:not(treeview) { -gtk-key-bindings: mbp-thunar-icons; }\n"
+            ".mousepad textview { -gtk-key-bindings: mbp-mousepad; }\n")
+
+
 def menus_css(v):
     """Every GTK 3 program's right-click (and menu bar) menus, the bar's tray
     menus included, in the desktop's colours, as the launcher (fuzzel_colours):
@@ -839,18 +864,21 @@ menu > arrow {{ background-color: alpha(#{bg}, {op}); color: #{fg}; border-color
 """
 
 
-GTK3_IMPORTS = (("thunar.css", "Thunar"), ("mousepad.css", "Mousepad"), ("menus.css", "Right-click menus"))
+GTK3_IMPORTS = (("thunar.css", "Thunar in the desktop's colours"),
+                ("mousepad.css", "Mousepad in the desktop's colours"),
+                ("menus.css", "Right-click menus in the desktop's colours"),
+                ("vim-keys.css", "Vim-style keys in Thunar and Mousepad"))
 
 
 def gtk_css_import():
-    """~/.config/gtk-3.0/gtk.css imports Thunar's, Mousepad's and the menus' styles (kept:
+    """~/.config/gtk-3.0/gtk.css imports Thunar's, Mousepad's and the menus' styles and the keys (kept:
     whatever else is there)."""
     path = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "gtk-3.0", "gtk.css")
     try:
         text = open(path).read()
     except OSError:
         text = ""
-    missing = [f'@import url("../mbp/generated/{name}");  /* {app} in the desktop\'s colours (mbp-conf) */'
+    missing = [f'@import url("../mbp/generated/{name}");  /* {app} (mbp-conf) */'
                for name, app in GTK3_IMPORTS if f"mbp/generated/{name}" not in text]
     if not missing:
         return
@@ -1000,7 +1028,7 @@ def generate(v=None):
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)),
                        ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
-                       ("menus.css", menus_css(v)),
+                       ("menus.css", menus_css(v)), ("vim-keys.css", vim_keys_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))
                          if (sc := shortcuts_module()) else ())):
         path = os.path.join(GENERATED, name)
