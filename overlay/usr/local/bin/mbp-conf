@@ -611,7 +611,8 @@ def waybar_css(v):
     return (f"/* {HEADER} */\n" + "".join(f"@define-color {k} #{c};\n" for k, c in colours.items())
             + f"@define-color bar_base #{t['background']};\n"
             + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n"
-            + f"@define-color bar_line #{t['line']};\n")
+            + f"@define-color bar_line #{t['line']};\n"
+            + f"@define-color tooltip_bg alpha(#{t['background']}, {popup_opacity(v)});\n")
 
 
 def osd_css(v):
@@ -791,9 +792,10 @@ def menus_css(v):
     menus included, in the desktop's colours, as the launcher (fuzzel_colours):
     the theme's background, as see-through as the terminal, its text, and the
     item under the pointer in the accent colour. Square corners. Hyprland
-    blurs what's behind them (blur on); Mango blurs no pop-ups."""
+    blurs what's behind them (blur on); Mango blurs no pop-ups, so there
+    they're solid (popup_opacity)."""
     t, (acc, acc_text) = theme(v), accent(v)
-    bg, fg, op = t["background"], t["foreground"], v["TERMINAL_OPACITY"]
+    bg, fg, op = t["background"], t["foreground"], popup_opacity(v)
     line, dim = t["line"], t["dim"]
     return f"""/* {HEADER} */
 .csd.popup decoration {{ background-color: transparent; border-radius: 0; box-shadow: none; }}
@@ -990,6 +992,23 @@ def generate(v=None):
 
 
 # ---- applying to the running session -----------------------------------------
+def flavour():
+    """The flavour this system was built as (build.sh writes it), else the
+    compositor running now."""
+    try:
+        with open("/usr/local/share/mbp/flavour") as f:
+            return f.read().strip() or compositor()
+    except OSError:
+        return compositor()
+
+
+def popup_opacity(v):
+    """Menus' and the bar's tooltips' background: as see-through as the
+    terminal, but solid on Mango, which can't blur pop-ups (nothing to soften
+    what shows through)."""
+    return "1" if flavour() == "mango" else v["TERMINAL_OPACITY"]
+
+
 def compositor():
     if os.environ.get("SWAYSOCK"):
         return "sway"

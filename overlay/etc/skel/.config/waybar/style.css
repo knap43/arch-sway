@@ -52,10 +52,11 @@ window#waybar {
 
 /* Tooltips as the right-click menus (mbp-conf's menus.css): the bar's
    background and text, a thin border, square corners. Hyprland blurs what's
-   behind them (blur on); Mango blurs no pop-ups. */
+   behind them (blur on); Mango blurs no pop-ups, so there they're solid
+   (tooltip_bg). */
 .csd.tooltip decoration, .csd.popup decoration { border-radius: 0; box-shadow: none; }
 tooltip, tooltip.background {
-    background: @bar_bg;
+    background: @tooltip_bg;
     border: 1px solid @bar_line;
     border-radius: 0;
 }
