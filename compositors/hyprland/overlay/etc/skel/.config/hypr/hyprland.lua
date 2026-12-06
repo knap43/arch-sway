@@ -38,7 +38,7 @@ hl.config({
         border_size = setting("border_size", 2),
         col = {
             active_border = "rgb(" .. setting("accent", "5e81ac") .. ")",
-            inactive_border = "rgb(2a2a2a)",
+            inactive_border = "rgb(" .. setting("accent_dim", "2a2a2a") .. ")",   -- the accent, dimmed
         },
         resize_on_border = false,
         layout = "dwindle",                  -- tiles inside, but windows open tabbed (see "Tabbed by default")
@@ -63,7 +63,8 @@ hl.config({
     group = {
         auto_group = true,                   -- new windows join the focused tab group
         group_on_movetoworkspace = true,     -- and so do windows sent to another workspace
-        col = { border_active = "rgb(" .. setting("accent", "5e81ac") .. ")", border_inactive = "rgb(2a2a2a)" },
+        col = { border_active = "rgb(" .. setting("accent", "5e81ac") .. ")",
+                border_inactive = "rgb(" .. setting("accent_dim", "2a2a2a") .. ")" },
         -- No group bar: a tabbed workspace's tabs are on Waybar, right of its
         -- layout (mbp-layout tabs-feed)
         groupbar = {

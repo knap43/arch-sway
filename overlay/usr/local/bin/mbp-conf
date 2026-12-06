@@ -125,7 +125,7 @@ SCHEMA = [
     ("GAPS_INNER", "Appearance", "Gaps between windows (px)", "int", "0", (0, 40), ""),
     ("GAPS_OUTER", "Appearance", "Gaps at the screen edges (px)", "int", "0", (0, 40), ""),
     ("BAR_BORDER", "Appearance", "Line under the bar", "bool", "on", None,
-     "Tiled and tabbed workspaces: as wide as window borders, in the accent colour."),
+     "Tiled and tabbed workspaces: as wide as window borders, in inactive windows' border colour."),
     ("BAR_GAP", "Appearance", "Bar gap (px)", "int", "10", (0, 40),
      "On floating workspaces the bar is two islands, this far from the screen's edges."),
     ("ROUNDING", "Appearance", "Rounded corners (px)", "int", "0", (0, 20), FX.split(" Costs")[0]),
@@ -320,6 +320,12 @@ def accent(v):
     return ACCENTS["blue"]
 
 
+def accent_dim(v):
+    """Inactive window borders and the line under the bar: the accent colour,
+    dimmed (45% of the way from the theme's background to it)."""
+    return mix(theme(v)["background"], accent(v)[0], 0.45)
+
+
 def theme(v):
     """The theme's colours, with the background and text colours picked in
     Settings (BG_COLOUR, FG_COLOUR) in place of its own; the bar's dimmed
@@ -373,6 +379,7 @@ def sway_vars(v):
         f"# {HEADER}",
         f"set $accent #{bg}",
         f"set $accent_text #{fg}",
+        f"set $accent_dim #{accent_dim(v)}",          # inactive borders
         # the bar's colours, from the theme
         # (the background as see-through as the terminal and menus; base: solid)
         f"set $bar_bg #{theme(v)['background']}"
@@ -481,6 +488,7 @@ def hyprland_lua(v):
         f"    monitors = {{ {mons} }},",
         f"    accent = {lua_str(accent(v)[0])},",
         f"    accent_text = {lua_str(accent(v)[1])},",
+        f"    accent_dim = {lua_str(accent_dim(v))},",          # inactive borders
         f"    border_size = {v['BORDER_WIDTH']},",
         f"    smart_borders = {str(on(v, 'SMART_BORDERS')).lower()},",
         f"    gaps_in = {v['GAPS_INNER']},",
@@ -578,6 +586,7 @@ def mango_conf(v):
               "shadows_size=36", "shadows_blur=50", "shadows_color=0x00000070",
               "shadows_position_x=-36", "shadows_position_y=-20",
               f"focus_color=0x{bg}ff", f"scratchpad_color=0x{bg}ff",
+              f"border_color=0x{accent_dim(v)}ff",                  # inactive windows: the accent, dimmed
               f"tab_bar_decorate_focus_bg_color=0x{bg}ff",
               f"tab_bar_decorate_focus_fg_color=0x{fg}ff",
               f"mouse_accel_speed={accel(v)}", f"trackpad_accel_speed={accel(v)}",
@@ -619,9 +628,11 @@ def waybar_css(v):
             + f"@define-color bar_base #{t['background']};\n"
             + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n"
             + f"@define-color bar_line #{t['line']};\n"
+            + f"@define-color accent_dim #{accent_dim(v)};\n"
             # tiled and tabbed workspaces: a line under the bar, as wide as the
-            # windows' borders (floating ones: islands, mbp-layout takes it off)
-            + (f"window#waybar {{ border-bottom: {v['BORDER_WIDTH']}px solid #{bg}; }}\n"
+            # windows' borders and in inactive windows' border colour (floating
+            # ones: islands, mbp-layout takes it off)
+            + (f"window#waybar {{ border-bottom: {v['BORDER_WIDTH']}px solid #{accent_dim(v)}; }}\n"
                if on(v, "BAR_BORDER") else "")
             + f"@define-color tooltip_bg alpha(#{t['background']}, {popup_opacity(v)});\n")
 
