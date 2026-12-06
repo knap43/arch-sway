@@ -45,9 +45,10 @@ hl.config({
     },
     decoration = {
         rounding = setting("rounding", 0),
-        -- When on (Settings → Appearance): a small, faint shadow, not Hyprland's dark default
+        -- When on (Settings → Appearance): a small, faint drop shadow, right and
+        -- below only (moved by its range), not Hyprland's dark default
         shadow = { enabled = setting("shadows", false), range = 6, render_power = 3,
-                   color = "rgba(00000040)" },
+                   offset = { 6, 6 }, color = "rgba(00000040)" },
         -- xray off: blur what's really behind a window, not only the wallpaper
         -- size and passes: Settings → Appearance → Blur strength
         blur = { enabled = setting("blur", false), xray = false,
