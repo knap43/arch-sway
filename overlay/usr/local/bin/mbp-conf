@@ -67,7 +67,7 @@ THEMES = {
                     "859289", "e67e80", "a7c080", "dbbc7f", "7fbbb3", "d699b6", "83c092", "f2efdf"],
     },
     "gruvbox": {             # Gruvbox dark, medium (github.com/morhetz/gruvbox)
-        "label": "Gruvbox", "accent": "gruvbox", "wallpaper": f"{WALLPAPERS}/gruvbox.jpg",
+        "label": "Gruvbox", "accent": "gruvbox", "wallpaper": f"{WALLPAPERS}/gruvbox-lain.jpg",
         "background": "282828", "foreground": "ebdbb2", "dim": "928374", "match": "fabd2f",
         "bar_text": "ebdbb2", "raised": "3c3836", "line": "504945", "warn": "fabd2f", "urgent": "fb4934",
         "colours": ["3c3836", "cc241d", "98971a", "d79921", "458588", "b16286", "689d6a", "a89984",

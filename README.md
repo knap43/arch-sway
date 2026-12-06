@@ -192,8 +192,8 @@ Helper scripts live in `/usr/local/bin/mbp-*`. The default wallpaper is
 and the bar, the accent colour and the wallpaper together: *Default* is the look described here; *Everforest* uses the
 [Everforest](https://github.com/sainnhe/everforest) dark palette in the terminal, its green as the
 accent and a foggy forest (`/usr/share/backgrounds/mbp/everforest.jpg`); *Gruvbox* the
-[Gruvbox](https://github.com/morhetz/gruvbox) dark palette, a warm sand (`cdbf9c`) as the accent and a hazy
-mountain lake (`gruvbox.jpg`). Menus and the bar change at once;
+[Gruvbox](https://github.com/morhetz/gruvbox) dark palette, a warm sand (`cdbf9c`) as the accent and a
+sepia, dithered Lain (`gruvbox-lain.jpg`; the hazy mountain lake, `gruvbox.jpg`, stays in Settings → Wallpaper). Menus and the bar change at once;
 terminals opened afterwards get the new colours; the accent and wallpaper can still be changed on their own. `mbp-conf theme NAME`
 does it from a shell. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in
 `~/.config/fish/functions/fish_prompt.fish`.
