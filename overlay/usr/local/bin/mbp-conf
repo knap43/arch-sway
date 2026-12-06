@@ -785,11 +785,39 @@ def write_mousepad_scheme(v):
         os.replace(path + ".tmp", path)
 
 
-GTK3_IMPORTS = (("thunar.css", "Thunar"), ("mousepad.css", "Mousepad"))
+def menus_css(v):
+    """Every GTK 3 program's right-click (and menu bar) menus, the bar's tray
+    menus included, in the desktop's colours, as the launcher (fuzzel_colours):
+    the theme's background, as see-through as the terminal, its text, and the
+    item under the pointer in the accent colour."""
+    t, (acc, acc_text) = theme(v), accent(v)
+    bg, fg, op = t["background"], t["foreground"], v["TERMINAL_OPACITY"]
+    line, dim = t["line"], t["dim"]
+    return f"""/* {HEADER} */
+.csd.popup decoration {{ background-color: transparent; border-radius: 6px; }}
+window.popup, window.popup.background {{ background-color: transparent; }}
+menu, .menu, .context-menu {{
+    background-color: alpha(#{bg}, {op}); color: #{fg};
+    border: 1px solid #{line}; border-radius: 6px; padding: 4px 0;
+}}
+menu menuitem, .menu menuitem, .context-menu menuitem {{ color: #{fg}; background: none; }}
+menu menuitem:hover, .menu menuitem:hover, .context-menu menuitem:hover {{
+    background-color: #{acc}; color: #{acc_text};
+}}
+menu menuitem:disabled, .menu menuitem:disabled, .context-menu menuitem:disabled {{ color: #{dim}; }}
+menu menuitem accelerator {{ color: #{dim}; }}
+menu menuitem:hover accelerator {{ color: alpha(#{acc_text}, 0.7); }}
+menu menuitem:hover arrow, menu menuitem:hover check, menu menuitem:hover radio {{ color: #{acc_text}; }}
+menu separator, .menu separator, .context-menu separator {{ background-color: #{line}; }}
+menu > arrow {{ background-color: alpha(#{bg}, {op}); color: #{fg}; border-color: #{line}; }}
+"""
+
+
+GTK3_IMPORTS = (("thunar.css", "Thunar"), ("mousepad.css", "Mousepad"), ("menus.css", "Right-click menus"))
 
 
 def gtk_css_import():
-    """~/.config/gtk-3.0/gtk.css imports Thunar's and Mousepad's styles (kept:
+    """~/.config/gtk-3.0/gtk.css imports Thunar's, Mousepad's and the menus' styles (kept:
     whatever else is there)."""
     path = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "gtk-3.0", "gtk.css")
     try:
@@ -946,6 +974,7 @@ def generate(v=None):
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)),
                        ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
+                       ("menus.css", menus_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))
                          if (sc := shortcuts_module()) else ())):
         path = os.path.join(GENERATED, name)
