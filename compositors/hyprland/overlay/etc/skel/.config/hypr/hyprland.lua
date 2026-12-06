@@ -345,10 +345,13 @@ hl.on("window.open", float_if_floating_mode)
 hl.on("window.move_to_workspace", float_if_floating_mode)
 
 -- A window that opens floating gets the size its program's last floating
--- window had when it closed. Kept per program and the size the window asked
--- for on opening, so a dialog keeps its own size, not its main window's; in
+-- window had when it closed: one size per program, in
 -- $XDG_STATE_HOME/mbp/window-sizes.tsv (as mbp-layout does in sway and Mango):
--- program, opening width and height, closing width and height.
+-- program, width, height. Only a program's first window counts: one that opens
+-- while its process has another window open (a dialog, or a second window)
+-- keeps its own size and isn't remembered. A size is only taken from a window
+-- that was floating at the previous look too, so a tiled size never passes for
+-- a floating one.
 local SIZES_FILE = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/mbp/window-sizes.tsv"
 local SIZES_KEPT = 500
 local function wh(v)
@@ -357,32 +360,28 @@ local function wh(v)
     if not w or not h then return nil end
     return math.floor(w + 0.5), math.floor(h + 0.5)
 end
--- The remembered sizes, oldest first (a key's last line wins), and key -> its entry
+-- The remembered sizes, oldest first (a program's last line wins), and program -> its entry
 local function load_sizes()
     local lines, newest = {}, {}
     local f = io.open(SIZES_FILE, "r")
     if f then
         for line in f:lines() do
-            local app, ow, oh, w, h = line:match("^([^\t]+)\t(%d+)\t(%d+)\t(%d+)\t(%d+)$")
+            local app, w, h = line:match("^([^\t]+)\t(%d+)\t(%d+)$")
             if app then
-                local key = app .. "\t" .. ow .. "\t" .. oh
-                lines[#lines + 1] = { key = key, w = tonumber(w), h = tonumber(h) }
-                newest[key] = #lines
+                lines[#lines + 1] = { app = app, w = tonumber(w), h = tonumber(h) }
+                newest[app] = #lines
             end
         end
         f:close()
     end
-    local list, by_key = {}, {}
+    local list, by_app = {}, {}
     for i, e in ipairs(lines) do
-        if newest[e.key] == i then list[#list + 1] = e; by_key[e.key] = e end
+        if newest[e.app] == i then list[#list + 1] = e; by_app[e.app] = e end
     end
-    return list, by_key
+    return list, by_app
 end
-local function size_key(class, w, h)
-    if not class or class == "" or class:find("[\t\n]") then return nil end
-    return class .. "\t" .. w .. "\t" .. h
-end
-local opened_as = {}       -- window address -> its key (program, opening size)
+local firsts = {}          -- window address -> its program, for a process's only window
+local was_floating = {}    -- window address -> floating at the last look
 local last_size = {}       -- window address -> its last floating size
 local function floating_size(cur)
     if not cur or not cur.floating or (cur.fullscreen or 0) ~= 0 then return nil end
@@ -392,32 +391,35 @@ hl.on("window.open", function(w)
     -- after float_if_floating_mode, and whatever floated it, took effect
     hl.timer(function()
         local cur = hl.get_window(w)
+        if not cur then return end
+        local app = cur.class
+        if not app or app == "" or app:find("[\t\n]") then return end
+        for _, other in ipairs(hl.get_windows()) do
+            if other.pid == cur.pid and other.address ~= cur.address then return end   -- a dialog, or a second window
+        end
+        firsts[cur.address] = app
         local sw, sh = floating_size(cur)
+        was_floating[cur.address] = sw ~= nil
         if not sw then return end
-        local key = size_key(cur.class, sw, sh)
-        if not key then return end
-        opened_as[cur.address], last_size[cur.address] = key, { sw, sh }
-        local _, by_key = load_sizes()
-        local want = by_key[key]
+        local _, by_app = load_sizes()
+        local want = by_app[app]
         if want and (want.w ~= sw or want.h ~= sh) then
             pcall(hl.dispatch, hl.dsp.window.resize({ x = want.w, y = want.h, window = cur }))
             pcall(hl.dispatch, hl.dsp.window.center({ window = cur }))
-            last_size[cur.address] = { want.w, want.h }
         end
     end, { timeout = 50, type = "oneshot" })
 end)
--- Resizing by hand sends no event: read the size whenever another event comes,
--- and once more on closing.
-local function note_size(w)
-    local cur = w and hl.get_window(w)
-    if cur and opened_as[cur.address] then
-        local sw, sh = floating_size(cur)
-        if sw then last_size[cur.address] = { sw, sh } end
-    end
+-- Resizing by hand sends no event: look at the sizes whenever another event
+-- comes, and once more on closing.
+local function note_size(cur)
+    local address = cur.address
+    local sw, sh = floating_size(cur)
+    if sw and was_floating[address] then last_size[address] = { sw, sh } end
+    was_floating[address] = sw ~= nil
 end
 local function note_sizes()
     for _, win in ipairs(hl.get_windows()) do
-        if opened_as[win.address] then note_size(win) end
+        if firsts[win.address] then note_size(win) end
     end
 end
 hl.on("window.active", note_sizes)
@@ -425,23 +427,23 @@ hl.on("window.update_state", note_sizes)
 hl.on("window.close", function(w)
     if not w then return end
     local address = w.address
-    local key = opened_as[address]
-    if not key then return end
-    local sw, sh = floating_size(w)
-    local size = sw and { sw, sh } or last_size[address]
-    opened_as[address], last_size[address] = nil, nil
+    local app = firsts[address]
+    if not app then return end
+    note_size(w)
+    local size = last_size[address]
+    firsts[address], was_floating[address], last_size[address] = nil, nil, nil
     if not size or size[1] <= 0 or size[2] <= 0 then return end
     local old = load_sizes()
     local list = {}
     for _, e in ipairs(old) do
-        if e.key ~= key then list[#list + 1] = e end
+        if e.app ~= app then list[#list + 1] = e end
     end
-    list[#list + 1] = { key = key, w = size[1], h = size[2] }
+    list[#list + 1] = { app = app, w = size[1], h = size[2] }
     os.execute("mkdir -p '" .. SIZES_FILE:match("^(.*)/[^/]*$"):gsub("'", "'\\''") .. "'")
     local f = io.open(SIZES_FILE .. ".tmp", "w")
     if not f then return end
     for i = math.max(1, #list - SIZES_KEPT + 1), #list do
-        f:write(list[i].key, "\t", list[i].w, "\t", list[i].h, "\n")
+        f:write(list[i].app, "\t", list[i].w, "\t", list[i].h, "\n")
     end
     f:close()
     os.rename(SIZES_FILE .. ".tmp", SIZES_FILE)
