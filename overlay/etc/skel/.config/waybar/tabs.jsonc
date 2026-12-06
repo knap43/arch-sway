@@ -1,5 +1,5 @@
-// The tabs of a tabbed workspace, right of its layout, in place of the
-// compositor's tab strip; shared by the three flavours' config.jsonc (include).
+// The workspace's windows, right of its layout (a tabbed one's tabs, in place
+// of the compositor's tab strip); shared by the flavours' config.jsonc (include).
 // custom/tabs-feed (shows nothing) keeps the files these read up to date and
 // signals the bar; see mbp-layout. Click a tab to focus its window.
 // Mango's bar also takes its workspace buttons from the feed (custom/ws#1 ...

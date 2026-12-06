@@ -12,8 +12,8 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
   mbp-layout tiled | tabbed | floating
   mbp-layout watch      for the bar (Waybar's custom/layout): a JSON line per change
-  mbp-layout tabs-feed  for the bar (custom/tabs-feed): a tabbed workspace's
-                        windows, for its custom/tab#0 ... modules (see below)
+  mbp-layout tabs-feed  for the bar (custom/tabs-feed): the workspace's windows
+                        (tabbed: its tabs), for its custom/tab#0 ... modules (see below)
   mbp-layout tab-focus N [DISPLAY]   clicking tab N on the bar focuses its window
   mbp-layout ws-view N [DISPLAY]     Mango: clicking workspace N on the bar goes there
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
@@ -534,9 +534,10 @@ def watch():
 
 
 # ---- the tabs, on the bar ------------------------------------------------------------------
-# A tabbed workspace's windows are shown on the bar, right of its layout, in
-# place of the compositor's own tab strip (turned off, or in sway, where it
-# can't be, made a thin line): one Waybar module per tab (custom/tab#0 ...),
+# A workspace's windows are shown on the bar, right of its layout: a tabbed
+# one's tabs, in place of the compositor's own tab strip (turned off, or in
+# sway, where it can't be, made a thin line), and in the other layouts every
+# window there. One Waybar module per window (custom/tab#0 ...),
 # so each can be clicked. Each bar runs `mbp-layout tabs-feed` (hidden), which
 # writes the tabs of its own display's workspace to
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
@@ -563,43 +564,60 @@ def markup(text):
 
 
 def sway_tabs(output):
-    """[(window id, title, shown)] of the tabbed workspace on this display, or []."""
+    """[(window id, title, shown)] of the workspace on this display: a tabbed
+    one's tabs (shown: the visible one); in other layouts every window, tiled
+    and floating (shown: the one focused there last)."""
     ws_name = next((o.get("current_workspace") for o in load(out("swaymsg", "-t", "get_outputs"), [])
                     if o.get("name") == output), None)
     ws = ws_name and sway_workspace(sway_tree(), ws_name)
-    if not ws or is_floating(ws["name"]) or not sway_tabbed(ws):
+    if not ws:
         return []
-    box = ws if ws.get("layout") in STACKS else ws["nodes"][0]
-    return [(w["id"], w.get("name") or sway_app(w), bool(w.get("visible")))
-            for w in leaves(box) if w.get("type") == "con"]
+    if not is_floating(ws["name"]) and sway_tabbed(ws):
+        box = ws if ws.get("layout") in STACKS else ws["nodes"][0]
+        return [(w["id"], w.get("name") or sway_app(w), bool(w.get("visible")))
+                for w in leaves(box) if w.get("type") == "con"]
+    wins = [w for w in sway_tiled(ws) if w.get("type") == "con"] + \
+        [w for f in ws.get("floating_nodes", []) for w in leaves(f)]
+    last, node = None, ws                     # follow the focus order down to a window
+    while node:
+        kids = {k["id"]: k for k in node.get("nodes", []) + node.get("floating_nodes", [])}
+        node = next((kids[i] for i in node.get("focus", []) if i in kids), None)
+        if node and not node.get("nodes") and not node.get("floating_nodes"):
+            last = node["id"]
+            break
+    return [(w["id"], w.get("name") or sway_app(w), w["id"] == last) for w in wins if "pid" in w]
 
 
 def hypr_tabs(output):
+    """As sway_tabs: a tab group's tabs, or else every window on the workspace."""
     mon = next((m for m in hyprctl_json("monitors") if m.get("name") == output), None)
     wid = mon and (mon.get("activeWorkspace") or {}).get("id")
-    if wid is None or is_floating(str(wid)):
+    if wid is None:
         return []
-    clients = [c for c in hyprctl_json("clients") if c.get("mapped", True)
-               and (c.get("workspace") or {}).get("id") == wid and not c.get("floating")]
-    if len(clients) < 1:
-        return []
-    group = clients[0].get("grouped") or []
-    if not group or any(c.get("address") not in group for c in clients):
-        return []                                       # not every tiled window in one tab group: tiled
-    by_addr = {c["address"]: c for c in clients}
-    return [(a, by_addr[a].get("title") or by_addr[a].get("class") or "", not by_addr[a].get("hidden"))
-            for a in group if a in by_addr]
+    every = [c for c in hyprctl_json("clients") if c.get("mapped", True)
+             and (c.get("workspace") or {}).get("id") == wid]
+    clients = [c for c in every if not c.get("floating")]
+    group = (clients[0].get("grouped") or []) if clients else []
+    if not is_floating(str(wid)) and group and all(c.get("address") in group for c in clients):
+        by_addr = {c["address"]: c for c in clients}
+        return [(a, by_addr[a].get("title") or by_addr[a].get("class") or "", not by_addr[a].get("hidden"))
+                for a in group if a in by_addr]
+    last = min(every, key=lambda c: c.get("focusHistoryID", 1 << 30))["address"] if every else None
+    return [(c["address"], c.get("title") or c.get("class") or "", c["address"] == last) for c in every]
 
 
 def mango_tabs(output, seen_focus):
-    """seen_focus: workspace -> the window last focused there (an unfocused
-    display's current tab isn't reported otherwise)."""
+    """[(window id, title, shown)]: a tabbed workspace's tabs, or else every
+    window on it. seen_focus: workspace -> the window last focused there (an
+    unfocused display's current tab isn't reported otherwise)."""
     mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
                 if m.get("name") == output), None)
     key = mon and mango_key(mon)
-    if not key or is_floating(key) or mon.get("layout_symbol") != "M":
+    if not key:
         return []
-    wins = [c for c in mango_clients(mon) if not c.get("is_floating")]
+    tabbed = not is_floating(key) and mon.get("layout_symbol") == "M"
+    # tabbed: the tabs (tiled windows); other layouts: every window there
+    wins = [c for c in mango_clients(mon) if not (tabbed and c.get("is_floating"))]
     for c in wins:
         if c.get("is_focused"):
             seen_focus[key] = c["id"]

@@ -69,8 +69,9 @@ tooltip, tooltip.background {
 }
 tooltip label { color: @bar_fg; }
 
-/* A tabbed workspace's tabs (custom/tab#0 ...), right of its layout, in place
-   of the compositor's tab strip: the tab on show in the accent colour. */
+/* The workspace's windows (custom/tab#0 ...), right of its layout; a tabbed
+   one's tabs, in place of the compositor's tab strip. The tab on show (in
+   other layouts, the focused window) in the accent colour. */
 #custom-tab { padding: 0 8px; color: @bar_fg; }
 #custom-tab.shown { background: @accent; color: @accent_text; }
 #custom-tab.more { color: @bar_dim; }
