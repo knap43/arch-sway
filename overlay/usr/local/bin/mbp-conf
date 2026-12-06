@@ -703,19 +703,106 @@ window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op});
 """
 
 
+def mousepad_css(v):
+    """Mousepad (GTK 3) as Thunar: the desktop's background, see-through like the
+    terminal, and its text; the text itself in the mbp style scheme
+    (mousepad_scheme), which leaves the background to this."""
+    t, (acc, _) = theme(v), accent(v)
+    bg, fg, op = t["background"], t["foreground"], v["TERMINAL_OPACITY"]
+    raised, line, dim = t["raised"], t["line"], t["dim"]
+    select = mix(bg, fg, 0.3)
+    return f"""/* {HEADER} */
+window.mousepad, window.mousepad.background {{ background-color: alpha(#{bg}, {op}); color: #{fg}; }}
+.mousepad scrolledwindow, .mousepad viewport, .mousepad textview, .mousepad textview text,
+.mousepad textview border, .mousepad notebook, .mousepad notebook > stack, .mousepad statusbar,
+.mousepad menubar, .mousepad toolbar, .mousepad .toolbar, .mousepad searchbar, .mousepad revealer > box {{
+    background-color: transparent; background-image: none; color: #{fg};
+}}
+.mousepad textview text selection, .mousepad entry selection {{ background-color: #{select}; color: #{fg}; }}
+.mousepad menubar > menuitem {{ color: #{fg}; }}
+.mousepad menubar > menuitem:hover {{ background-color: alpha(#{raised}, {op}); }}
+.mousepad toolbar button, .mousepad .toolbar button {{ background: none; border-color: transparent; box-shadow: none; color: #{fg}; }}
+.mousepad toolbar button:hover {{ background-color: alpha(#{raised}, {op}); }}
+.mousepad entry {{ background-color: alpha(#{raised}, {op}); color: #{fg}; border-color: #{line}; box-shadow: none; }}
+.mousepad entry:focus {{ border-color: #{acc}; }}
+.mousepad notebook > header {{ background: none; border-color: #{line}; }}
+.mousepad notebook > header tab {{ color: #{dim}; }}
+.mousepad notebook > header tab:checked {{ color: #{fg}; box-shadow: inset 0 -2px #{acc}; }}
+.mousepad notebook > header tab button {{ background: none; border: none; box-shadow: none; color: #{dim}; }}
+.mousepad statusbar {{ color: #{dim}; }}
+.mousepad scrollbar, .mousepad scrollbar trough {{ background: none; border: none; }}
+.mousepad scrollbar slider {{ background-color: #{dim}; }}
+"""
+
+
+def mousepad_scheme(v):
+    """A GtkSourceView style scheme ("mbp", Mousepad's default by the gschema
+    override) from the theme's colours: no text background, so the window's
+    see-through one shows; syntax in the terminal's palette."""
+    t = theme(v)
+    c, fg, bg, dim = t["colours"], t["foreground"], t["background"], t["dim"]
+
+    def s(name, colour=None, background=None, **flags):
+        attrs = [f'name="{name}"']
+        if colour:
+            attrs.append(f'foreground="#{colour}"')
+        if background:
+            attrs.append(f'background="#{background}"')
+        attrs += [f'{k}="true"' for k, on_ in flags.items() if on_]
+        return f"  <style {' '.join(attrs)}/>"
+    styles = [
+        s("text", fg), s("selection", fg, mix(bg, fg, 0.3)), s("selection-unfocused", fg, mix(bg, fg, 0.22)),
+        s("cursor", fg), s("current-line", background=mix(bg, fg, 0.07)),
+        s("line-numbers", dim), s("current-line-number", fg), s("right-margin", dim),
+        s("bracket-match", c[11], mix(bg, fg, 0.15), bold=True), s("bracket-mismatch", c[9], underline=True),
+        s("search-match", bg, c[11]), s("draw-spaces", mix(bg, fg, 0.25)),
+        s("def:comment", dim, italic=True), s("def:shebang", dim, bold=True), s("def:doc-comment-element", dim, bold=True),
+        s("def:string", c[10]), s("def:character", c[10]), s("def:special-char", c[14]),
+        s("def:number", c[13]), s("def:floating-point", c[13]), s("def:decimal", c[13]),
+        s("def:base-n-integer", c[13]), s("def:boolean", c[13]), s("def:constant", c[13]),
+        s("def:keyword", c[9], bold=True), s("def:statement", c[9], bold=True), s("def:builtin", c[11]),
+        s("def:type", c[11]), s("def:function", c[12]), s("def:identifier", fg), s("def:preprocessor", c[14]),
+        s("def:special-constant", c[13]), s("def:operator", fg), s("def:emphasis", italic=True),
+        s("def:strong-emphasis", bold=True), s("def:heading", c[12], bold=True), s("def:link-text", c[12]),
+        s("def:net-address", c[12], underline=True), s("def:error", c[9], underline=True),
+        s("def:warning", c[11], underline=True), s("def:note", c[11], bold=True), s("def:underlined", underline=True),
+        s("diff:added-line", c[10]), s("diff:removed-line", c[9]), s("diff:changed-line", c[11]),
+        s("diff:location", c[12], bold=True),
+    ]
+    return (f'<?xml version="1.0" encoding="UTF-8"?>\n<!-- {HEADER} -->\n'
+            f'<style-scheme id="mbp" name="Desktop (mbp)" version="1.0">\n'
+            f'  <author>mbp-conf</author>\n  <description>The desktop\'s colours</description>\n'
+            + "\n".join(styles) + "\n</style-scheme>\n")
+
+
+def write_mousepad_scheme(v):
+    data = os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local", "share"))
+    for version in ("gtksourceview-4", "gtksourceview-3.0"):
+        path = os.path.join(data, version, "styles", "mbp.xml")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path + ".tmp", "w") as f:
+            f.write(mousepad_scheme(v))
+        os.replace(path + ".tmp", path)
+
+
+GTK3_IMPORTS = (("thunar.css", "Thunar"), ("mousepad.css", "Mousepad"))
+
+
 def gtk_css_import():
-    """~/.config/gtk-3.0/gtk.css imports Thunar's style (kept: whatever else is there)."""
+    """~/.config/gtk-3.0/gtk.css imports Thunar's and Mousepad's styles (kept:
+    whatever else is there)."""
     path = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "gtk-3.0", "gtk.css")
-    line = '@import url("../mbp/generated/thunar.css");  /* Thunar in the desktop\'s colours (mbp-conf) */'
     try:
         text = open(path).read()
     except OSError:
         text = ""
-    if "mbp/generated/thunar.css" in text:
+    missing = [f'@import url("../mbp/generated/{name}");  /* {app} in the desktop\'s colours (mbp-conf) */'
+               for name, app in GTK3_IMPORTS if f"mbp/generated/{name}" not in text]
+    if not missing:
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
-        f.write(line + "\n" + text)
+        f.write("\n".join(missing) + "\n" + text)
 
 
 def icon_theme(v):
@@ -858,7 +945,7 @@ def generate(v=None):
                        ("waybar.css", waybar_css(v)), ("mako.conf", mako_conf(v)),
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)),
-                       ("thunar.css", thunar_css(v)),
+                       ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))
                          if (sc := shortcuts_module()) else ())):
         path = os.path.join(GENERATED, name)
@@ -867,6 +954,7 @@ def generate(v=None):
         os.replace(path + ".tmp", path)
     gtk_settings(v)
     gtk_css_import()
+    write_mousepad_scheme(v)
     tether_style(v)
 
 

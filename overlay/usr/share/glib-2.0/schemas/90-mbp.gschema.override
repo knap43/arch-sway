@@ -3,3 +3,8 @@
 # the menus (Menubar submenu), or View → Menubar there to bring it back.
 [org.xfce.mousepad.preferences.window]
 menubar-visible=false
+
+# Mousepad's text in the desktop's colours, over its see-through window: the
+# style scheme mbp-conf writes (~/.local/share/gtksourceview-4/styles/mbp.xml)
+[org.xfce.mousepad.preferences.view]
+color-scheme='mbp'
