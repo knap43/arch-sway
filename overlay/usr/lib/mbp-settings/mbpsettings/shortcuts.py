@@ -250,6 +250,12 @@ def mango_binds(changes=None, custom=None):
         out += [f"bind={_mango_keys(k)},{a.mango}" for k in keys]
     for keys, command in custom:
         out.append(f"bind={_mango_keys(keys)},spawn_shell,{command}")
+    # The same in the overview's key mode (see mango/config.conf)
+    out += ["", "# The same while the overview is open (its key mode: see mango/config.conf)",
+            "key_mode=overview"]
+    out += [f"bind={_mango_keys(k)},{a.mango}" for a, keys in rows for k in keys]
+    out += [f"bind={_mango_keys(keys)},spawn_shell,{command}" for keys, command in custom]
+    out.append("key_mode=default")
     out += ["",
             "# Settings switches to this mode while you press a new shortcut, so the",
             f"# keys reach it; {label(ESCAPE_HATCH)} leaves it should Settings go away.",

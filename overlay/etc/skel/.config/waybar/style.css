@@ -37,6 +37,11 @@ window#waybar {
     background: @bar_urgent;
 }
 
+/* Mango's workspace buttons (custom/ws#N, fed by mbp-layout), as the above */
+#custom-ws { padding: 0 8px; color: @bar_dim; }
+#custom-ws.active { color: @accent_text; background: @accent; }
+#custom-ws.urgent { color: @bar_base; background: @bar_urgent; }
+
 #network, #bluetooth, #wireplumber, #battery, #cpu, #memory, #clock, #tray, #keymode, #mode,
 #custom-layout {
     padding: 0 8px;

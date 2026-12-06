@@ -2,6 +2,8 @@
 // compositor's tab strip; shared by the three flavours' config.jsonc (include).
 // custom/tabs-feed (shows nothing) keeps the files these read up to date and
 // signals the bar; see mbp-layout. Click a tab to focus its window.
+// Mango's bar also takes its workspace buttons from the feed (custom/ws#1 ...
+// #9, in place of mango/workspaces), so they stay as they were in the overview.
 {
     "custom/tabs-feed": {
         "exec": "mbp-layout tabs-feed",
@@ -63,5 +65,68 @@
         "interval": "once",
         "signal": 9,
         "on-click": "mbp-layout tab-focus 7 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#1": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws1\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 1 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#2": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws2\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 2 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#3": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws3\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 3 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#4": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws4\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 4 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#5": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws5\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 5 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#6": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws6\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 6 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#7": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws7\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 7 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#8": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws8\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 8 \"$WAYBAR_OUTPUT_NAME\""
+    },
+    "custom/ws#9": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws9\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9,
+        "on-click": "mbp-layout ws-view 9 \"$WAYBAR_OUTPUT_NAME\""
     }
 }

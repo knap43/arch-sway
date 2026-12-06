@@ -127,7 +127,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ G | layout menu for this workspace: tiled, tabbed or floating (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
-| ⌘ ⇧ Q | Mango: overview of every window (pick one, or Esc or ⌘ ⇧ Q to leave) |
+| ⌘ ⇧ Q | Mango: overview of every window (pick one, Enter for the focused one, or Esc or ⌘ ⇧ Q to leave; the bar stays as it was) |
 | ⌘ \` / ⌘ ⇧ \` | show / stash scratchpad |
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |

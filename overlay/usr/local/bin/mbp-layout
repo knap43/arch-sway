@@ -15,6 +15,7 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout tabs-feed  for the bar (custom/tabs-feed): a tabbed workspace's
                         windows, for its custom/tab#0 ... modules (see below)
   mbp-layout tab-focus N [DISPLAY]   clicking tab N on the bar focuses its window
+  mbp-layout ws-view N [DISPLAY]     Mango: clicking workspace N on the bar goes there
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
                         floating mode, leaves it when a layout key is pressed
                         there; sway: gaps only in tiled mode. Started by
@@ -287,9 +288,26 @@ def mango_monitor(monitors=None):
     return mons[0] if len(mons) == 1 else None
 
 
-def mango_key(mon):
+LAST_TAG = {}            # monitor -> its tag before the overview (which reports tag 0)
+
+
+def in_overview(mon):
+    return (mon.get("active_tags") or [None])[0] == 0
+
+
+def mango_tag(mon):
+    """The monitor's current tag; in the overview, the one it was on, so the
+    bar keeps its look, workspace and tabs."""
     tags = mon.get("active_tags") or []
-    return f"{mon.get('name')}:{tags[0]}" if tags and tags[0] else None
+    if tags and tags[0]:
+        LAST_TAG[mon.get("name")] = tags[0]
+        return tags[0]
+    return LAST_TAG.get(mon.get("name")) if in_overview(mon) else None
+
+
+def mango_key(mon):
+    tag = mango_tag(mon)
+    return f"{mon.get('name')}:{tag}" if tag else None
 
 
 def mango_mode(mon=None):
@@ -304,7 +322,7 @@ def mango_mode(mon=None):
 
 def mango_clients(mon, clients=None):
     """The windows on the monitor's current tag (not stashed ones)."""
-    tag = (mon.get("active_tags") or [None])[0]
+    tag = mango_tag(mon)
     clients = clients if clients is not None else list(find(load(out("mmsg", "get", "all-clients"), []), "appid"))
     return [c for c in clients if c.get("monitor") == mon.get("name") and tag in (c.get("tags") or [])
             and not c.get("is_scratchpad") and not c.get("is_namedscratchpad") and not c.get("is_minimized")]
@@ -758,6 +776,53 @@ def write_tabs(folder, tabs):
             os.replace(path + ".tmp", path)
 
 
+WS_SLOTS = 9
+
+
+def mango_workspaces(output):
+    """Mango: the display's workspaces for the bar (custom/ws#N), as Waybar's
+    own module shows them but kept through the overview: [(index, class)],
+    the ones with windows and the current one."""
+    mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+                if m.get("name") == output), None)
+    if not mon:
+        return []
+    current = mango_tag(mon)
+    shown = []
+    for t in mon.get("tags") or []:
+        i = t.get("index")
+        if not isinstance(i, int) or not 1 <= i <= WS_SLOTS:
+            continue
+        here = i == current
+        if t.get("client_count") or here:
+            shown.append((i, "active" if here else "urgent" if t.get("is_urgent") else "occupied"))
+    return shown
+
+
+def write_workspaces(folder, shown):
+    os.makedirs(folder, exist_ok=True)
+    marks = dict(shown)
+    for i in range(1, WS_SLOTS + 1):
+        data = json.dumps({"text": str(i), "class": marks[i]}) + "\n" if i in marks else ""
+        path = os.path.join(folder, f"ws{i}")
+        with open(path + ".tmp", "w") as f:
+            f.write(data)
+        os.replace(path + ".tmp", path)
+
+
+def ws_view(n, output=""):
+    """Clicking workspace n on the bar (Mango): leave the overview if it's open
+    there, and go to it on that display."""
+    output = output or os.environ.get("WAYBAR_OUTPUT_NAME", "") or pointer_output()
+    mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+                if m.get("name") == output), None)
+    if mon and not mon.get("active"):
+        mmsg_dispatch(f"focusmon,{output}")
+    if mon and in_overview(mon):
+        mmsg_dispatch("leaveoverview")
+    mmsg_dispatch(f"view,{n}")
+
+
 def tabs_feed():
     """Run by each bar (custom/tabs-feed): keeps its display's tab files, and
     whether its bar is two islands (islands_wanted), up to date."""
@@ -780,9 +845,13 @@ def tabs_feed():
             write_islands(output, wanted)
         tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
                 else mango_tabs(output, seen_focus))
-        if tabs != shown:
-            shown = tabs
-            write_tabs(folder, tabs)
+        spaces = mango_workspaces(output) if wm == "mango" else None
+        if (tabs, spaces) != shown:
+            if spaces is not None and spaces != (shown or (None, None))[1]:
+                write_workspaces(folder, spaces)
+            if tabs != (shown or (None, None))[0]:
+                write_tabs(folder, tabs)
+            shown = (tabs, spaces)
             if bar:
                 try:
                     os.kill(bar, signal.SIGRTMIN + TAB_SIGNAL)
@@ -1037,7 +1106,16 @@ def mango_daemon():
                 seen.clear()
                 seen.update(now)
             else:
-                for mon in find(data, "layout_symbol"):
+                mons = list(find(data, "layout_symbol"))
+                # The overview has its own key mode (mango/config.conf), where Esc
+                # leaves it without reaching the focused window.
+                mode = next((m.get("keymode") for m in mons if m.get("keymode")), None)
+                overview = any(in_overview(m) for m in mons)
+                if overview and mode == "default":
+                    mmsg_dispatch("setkeymode,overview")
+                elif not overview and mode == "overview":
+                    mmsg_dispatch("setkeymode,default")
+                for mon in mons:
                     key = mango_key(mon)
                     if not key:
                         continue
@@ -1085,6 +1163,8 @@ def main(argv):
         tabs_feed()
     elif cmd == "tab-focus" and len(argv) > 1 and argv[1].isdigit():
         tab_focus(int(argv[1]), argv[2] if len(argv) > 2 else "")
+    elif cmd == "ws-view" and len(argv) > 1 and argv[1].isdigit():
+        ws_view(int(argv[1]), argv[2] if len(argv) > 2 else "")
     elif cmd == "daemon":
         if wm not in ("sway", "mango"):
             return                       # Hyprland's config does it itself

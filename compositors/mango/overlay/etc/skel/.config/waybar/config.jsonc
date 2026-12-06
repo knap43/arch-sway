@@ -10,7 +10,8 @@
     "height": 22,
     "spacing": 0,
     "modules-left": [
-        "mango/workspaces",
+        "custom/ws#1", "custom/ws#2", "custom/ws#3", "custom/ws#4", "custom/ws#5",
+        "custom/ws#6", "custom/ws#7", "custom/ws#8", "custom/ws#9",
         "custom/layout",
         "mango/keymode",
         "custom/tabs-feed",
@@ -41,13 +42,9 @@
         "restart-interval": 2,
         "on-click": "mbp-layout cycle"
     },
-    "mango/workspaces": {
-        "format": "{index}",
-        "hide-empty": true,
-        "on-click": "activate"
-    },
     "mango/keymode": {
-        "format-default": ""          // shown only in other modes, e.g. resize
+        "format-default": "",         // shown only in other modes, e.g. resize
+        "format-overview": ""         // (the overview's mode, see mango/config.conf)
     },
     "network": {
         // Nerd Font icons (Symbols Nerd Font): signal strength, wired, or off
