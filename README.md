@@ -122,9 +122,9 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ E / ⌘ B | Thunar / Zen Browser |
 | ⌘ V | clipboard history |
 | ⌘ W | close window |
-| ⌘ Tab | switch between tabbed and tiled |
+| ⌘ Tab | next window on this workspace (the next tab when tabbed) |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
-| ⌘ G | floating mode for this workspace: every window floats, and so do new ones, until ⌘ G again, ⌘ , ⌘ . or ⌘ Tab |
+| ⌘ G | layout menu for this workspace: tiled, tabbed or floating (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
 | ⌘ ⇧ Q | Mango: overview of every window (pick one, or Esc or ⌘ ⇧ Q to leave) |
@@ -132,7 +132,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
-| ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off); Mango: ⌘ Esc only |
+| ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter); Mango: ⌘ Esc only |
 | ⌘ T | switch theme: Default or Everforest (terminal colours, accent colour and wallpaper together) |
 | ⌘ N | night light on / off (on by default, 4000 K) |
 | ⌘ ⇧ C | reload the config |

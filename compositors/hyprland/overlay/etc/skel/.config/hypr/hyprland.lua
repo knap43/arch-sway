@@ -267,10 +267,10 @@ local function tile_or_flip()
 end
 
 -- ---- Floating mode -----------------------------------------------------------
--- None of the three compositors has a floating layout, so this is one: Mod+G
--- (or clicking the layout in the bar) floats every window on the workspace,
--- and windows opened on it, or moved to it, float too, until Mod+G again,
--- Mod+, (tabbed), Mod+. or Mod+Tab (tiled). Kept in $XDG_RUNTIME_DIR/mbp-floating
+-- None of the three compositors has a floating layout, so this is one: picking
+-- Floating from the Mod+G menu (or clicking the layout in the bar) floats every
+-- window on the workspace, and windows opened on it, or moved to it, float too,
+-- until another layout is picked, or Mod+, (tabbed) or Mod+. (tiled). Kept in $XDG_RUNTIME_DIR/mbp-floating
 -- (workspace ids), so it lasts across reloads and mbp-layout can show it in
 -- the bar. Tab groups are broken up first.
 local FLOAT_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/mbp-floating"
@@ -460,7 +460,7 @@ local function workspace_mode(ws)
     return (all_grouped and size == tiled) and "tabbed" or "tiled"
 end
 
--- Leaving floating mode for the tabbed or tiled layout (Mod+, Mod+. Mod+Tab).
+-- Leaving floating mode for the tabbed or tiled layout (Mod+, Mod+. or the menu).
 -- leaving_floating(fn): leave it, then fn; leaving_floating_or(fn): in floating
 -- mode only leave it (back to tiled), otherwise fn.
 local function leaving_floating(fn)
@@ -512,7 +512,7 @@ local function to_left_half()
     end)
 end
 
--- Mod+Tab: switch the workspace between tabbed and tiled.
+-- Switch the workspace between tabbed and tiled (layout_toggle: no key by default).
 local function tabs_or_tiles()
     local w = hl.get_active_window()
     if w and w.group then
@@ -629,6 +629,8 @@ local ACTIONS = {
     clipboard       = run('cliphist list | fuzzel --dmenu --prompt "Clipboard: " | cliphist decode | wl-copy'),
     settings        = run("mbp-settings"),
     close           = hl.dsp.window.close(),
+    next_window     = function() tab_or_window(true) end, -- the next window here (or tab)
+    layout_menu     = run("mbp-layout menu"),            -- pick tiled, tabbed or floating
     layout_toggle   = leaving_floating_or(tabs_or_tiles), -- tabbed <-> tiled (floating: tiled)
     fullscreen      = hl.dsp.window.fullscreen(),
     float           = hl.dsp.window.float({ action = "toggle" }),
@@ -663,10 +665,10 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "B", action = "browser" },
     { mod = true, mods = "", key = "V", action = "clipboard" },
     { mod = true, mods = "", key = "W", action = "close" },
-    { mod = true, mods = "", key = "Tab", action = "layout_toggle" },
+    { mod = true, mods = "", key = "Tab", action = "next_window" },
     { mod = true, mods = "", key = "F", action = "fullscreen" },
     { mod = true, mods = "SHIFT", key = "F", action = "float" },
-    { mod = true, mods = "", key = "G", action = "float_all" },
+    { mod = true, mods = "", key = "G", action = "layout_menu" },
     { mod = true, mods = "", key = "Return", action = "left_half" },
     { mod = true, mods = "SHIFT", key = "Tab", action = "cycle_windows" },
     { mod = true, mods = "SHIFT", key = "grave", action = "scratchpad_move" },

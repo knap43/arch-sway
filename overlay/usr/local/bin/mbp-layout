@@ -5,9 +5,10 @@ window on the workspace floats, and so do windows opened on it or moved to
 it, until it's switched back to tabbed or tiled.
 
   mbp-layout get        print the focused workspace's: tiled, tabbed or floating
+  mbp-layout menu       pick tiled, tabbed or floating from a menu (Mod+G)
   mbp-layout cycle      tiled → tabbed → floating → tiled (clicking it in the bar)
-  mbp-layout float      floating mode on, or off again (back to tiled) (Mod+G)
-  mbp-layout toggle     tabbed ⇄ tiled; floating → tiled (Mod+Tab in Mango)
+  mbp-layout float      floating mode on, or off again (back to tiled)
+  mbp-layout toggle     tabbed ⇄ tiled; floating → tiled
   mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
   mbp-layout tiled | tabbed | floating
   mbp-layout watch      for the bar (Waybar's custom/layout): a JSON line per change
@@ -36,6 +37,8 @@ TEXT = {"tiled": "TILE", "tabbed": "TABS", "floating": "FLOAT"}
 TOOLTIP = {"tiled": "Tiled: windows side by side", "tabbed": "Tabbed: one window at a time, with tabs",
            "floating": "Floating: every window floats, new ones too"}
 NEXT = {"tiled": "tabbed", "tabbed": "floating", "floating": "tiled"}
+MENU = {"Tiled": "tiled", "Tabbed": "tabbed", "Floating": "floating"}   # in the menu's order
+MENU_CONFIG = "/usr/local/share/mbp/fuzzel-menu.ini"
 
 
 def compositor():
@@ -697,6 +700,19 @@ def mango_daemon():
                                 mmsg_dispatch("togglefloating", f"client,{c['id']}")
 
 
+def menu():
+    """Mod+G: the three layouts in fuzzel (j / k or the arrow keys, Enter),
+    the workspace's current one selected."""
+    mode = current() or "tiled"
+    cmd = ["fuzzel", "--dmenu", "--prompt", "Layout: ", "--lines", str(len(MENU)), "--width", "20",
+           "--select", next(k for k, v in MENU.items() if v == mode)]
+    if os.path.isfile(MENU_CONFIG):
+        cmd.insert(1, f"--config={MENU_CONFIG}")
+    picked = subprocess.run(cmd, input="".join(k + "\n" for k in MENU), capture_output=True, text=True).stdout.strip()
+    if picked in MENU:
+        set_mode(MENU[picked])
+
+
 def main(argv):
     cmd = argv[0] if argv else ""
     wm = compositor()
@@ -709,6 +725,8 @@ def main(argv):
             mmsg_dispatch("switch_layout")
     elif cmd in ("cycle", "float", "toggle", "tiled", "tabbed", "floating"):
         set_mode(cmd)
+    elif cmd == "menu":
+        menu()
     elif cmd == "watch":
         watch()
     elif cmd == "daemon":

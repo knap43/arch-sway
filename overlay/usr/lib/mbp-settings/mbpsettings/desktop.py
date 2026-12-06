@@ -409,7 +409,7 @@ def wallpaper_chooser(win, conf):
 # ---- Windows -----------------------------------------------------------------
 def windows(win, conf):
     p = page("Windows", "view-grid-symbolic")
-    g = group(p, "Layout", "⌘ Tab switches the current workspace between tabbed and tiled.")
+    g = group(p, "Layout", "⌘ G picks the current workspace's layout: tiled, tabbed or floating.")
     g.add(combo_row(conf, "DEFAULT_LAYOUT", {"tabbed": "Tabbed", "tiled": "Tiled", "floating": "Floating"}, "New workspaces open"))
     return p
 
