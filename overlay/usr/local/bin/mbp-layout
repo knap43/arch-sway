@@ -19,6 +19,13 @@ it, until it's switched back to tabbed or tiled.
 
 Which workspaces are in floating mode is kept in $XDG_RUNTIME_DIR/mbp-floating
 (sway: workspace names, Hyprland: workspace ids, Mango: monitor:tag).
+
+The daemon also gives a window that opens floating the size the program's
+last floating window had when it closed. Kept, across sessions, in
+$XDG_STATE_HOME/mbp/window-sizes.tsv: per program and the size its window
+asked for on opening, so a dialog (which asks for a size of its own) keeps
+its own size, not its main window's. (Hyprland's config does this itself,
+in the same file.)
 """
 import fcntl, json, os, select, socket, subprocess, sys, time, traceback
 
@@ -96,6 +103,44 @@ def mark(key, on):
         # Mango can float a tag's new windows itself (its open_as_floating tag
         # rule): from the start, with no tiled moment, and no race with the daemon.
         subprocess.run(["mbp-conf", "floating"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+# ---- floating windows' sizes, remembered ------------------------------------------------
+SIZES = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
+                     "mbp", "window-sizes.tsv")
+SIZES_KEPT = 500          # the most recently closed (program, opening size) pairs
+OPENING = 3.0             # seconds: a window floating this soon after appearing opened floating
+
+
+def load_sizes():
+    """{(program, opening width, opening height): (width, height)}, oldest first.
+    Lines: program, opening width and height, closing width and height, tab-separated."""
+    sizes = {}
+    try:
+        for line in open(SIZES):
+            f = line.rstrip("\n").split("\t")
+            if len(f) == 5 and f[0] and all(x.isdigit() for x in f[1:]):
+                sizes[(f[0], int(f[1]), int(f[2]))] = (int(f[3]), int(f[4]))
+    except OSError:
+        pass
+    return sizes
+
+
+def remember_size(key, size):
+    if not key or not key[0] or "\t" in key[0] or "\n" in key[0] or min(size) <= 0:
+        return
+    sizes = load_sizes()
+    sizes.pop(key, None)
+    sizes[key] = size
+    os.makedirs(os.path.dirname(SIZES), exist_ok=True)
+    with open(SIZES + ".tmp", "w") as f:
+        for (app, ow, oh), (w, h) in list(sizes.items())[-SIZES_KEPT:]:
+            f.write(f"{app}\t{ow}\t{oh}\t{w}\t{h}\n")
+    os.replace(SIZES + ".tmp", SIZES)
+
+
+def remembered_size(key):
+    return load_sizes().get(key) if key and key[0] else None
 
 
 def out(*cmd):
@@ -484,9 +529,29 @@ def find_con(node, con_id, ws=None):
     return None, None
 
 
+def sway_app(con):
+    return con.get("app_id") or (con.get("window_properties") or {}).get("class") or ""
+
+
 def sway_daemon():
     applied = {}                      # workspace name -> gaps last set
     where = {}                        # window id -> its workspace's name
+    opened = {}                       # floating window id -> (program, size it opened at)
+
+    def size_opened(con_id, node=None):
+        """A window that has just opened: if it floats, the size its program's
+        last floating window closed at (for this opening size), centred again."""
+        if node is None:
+            node, _ = find_con(sway_tree(), con_id)
+        if not node or node.get("type") != "floating_con":
+            return
+        rect = node.get("rect") or {}
+        key = (sway_app(node), rect.get("width", 0), rect.get("height", 0))
+        opened[con_id] = key
+        size = remembered_size(key)
+        if size and size != key[1:]:
+            swaymsg(f"[con_id={con_id}] resize set width {size[0]} px height {size[1]} px",
+                    f"[con_id={con_id}] move position center")
 
     def gaps(reset=False):
         if reset:
@@ -519,10 +584,18 @@ def sway_daemon():
                 name = ws and ws.get("name")
                 came = change == "new" or (con["id"] in where and where[con["id"]] != name)
                 where[con["id"]] = name
-                if came and name and is_floating(name):
+                floated = came and name and is_floating(name) and node and node.get("type") != "floating_con"
+                if floated:
                     swaymsg(f"[con_id={con['id']}] floating enable")
+                if change == "new":
+                    size_opened(con["id"], None if floated else node)
         elif "container" in event and change == "close":
-            where.pop((event["container"] or {}).get("id"), None)
+            con = event["container"] or {}
+            where.pop(con.get("id"), None)
+            key = opened.pop(con.get("id"), None)
+            rect = con.get("rect") or {}
+            if key and con.get("type") == "floating_con":
+                remember_size(key, (rect.get("width", 0), rect.get("height", 0)))
         elif "binding" in event:
             # A layout key (Mod+, Mod+. Mod+Tab) on a workspace in floating mode leaves it.
             command = (event["binding"] or {}).get("command", "")
@@ -546,6 +619,36 @@ def mango_daemon():
     seen = {c["id"]: (c.get("monitor"), tuple(c.get("tags") or []))      # client id -> where it was
             for c in find(load(out("mmsg", "get", "all-clients"), []), "appid")}
     layouts = {}         # monitor:tag -> layout symbol last seen
+    # Floating windows' sizes (see load_sizes): when each window appeared, the
+    # (program, size) it first floated at, and its last floating size.
+    born = {c_id: 0.0 for c_id in seen}     # windows open before the daemon: not new
+    opened, last = {}, {}
+
+    def sizes(c, now_t):
+        c_id = c["id"]
+        if born.setdefault(c_id, now_t) == 0.0:      # open before the daemon: its opening size is unknown
+            return
+        size =(int(c.get("width") or 0), int(c.get("height") or 0))
+        if (not c.get("is_floating") or min(size) <= 0 or c.get("is_fullscreen") or c.get("is_maximized")
+                or c.get("is_fakefullscreen") or c.get("is_minimized") or c.get("is_scratchpad")
+                or c.get("is_namedscratchpad")):
+            return
+        last[c_id] = size
+        if c_id in opened:
+            return
+        opened[c_id] = key = (c.get("appid") or "", *size)
+        if now_t - born[c_id] <= OPENING:           # it opened floating: as last time
+            want = remembered_size(key)
+            if want and want != size:
+                mmsg_dispatch(f"resizewin,{want[0]},{want[1]}", f"client,{c_id}")
+                mmsg_dispatch("centerwin", f"client,{c_id}")
+
+    def closed(c_id):
+        key, size = opened.pop(c_id, None), last.pop(c_id, None)
+        born.pop(c_id, None)
+        if key and size:
+            remember_size(key, size)
+
     for mon in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol"):
         if mango_key(mon):
             layouts[mango_key(mon)] = mon.get("layout_symbol")
@@ -563,16 +666,19 @@ def mango_daemon():
                 continue
             keys, default = floating_set(), floating_by_default()
             if name == "clients":
-                now = {}
+                now, now_t = {}, time.monotonic()
                 for c in find(data, "appid"):
                     place = (c.get("monitor"), tuple(c.get("tags") or []))
                     now[c["id"]] = place
+                    sizes(c, now_t)
                     if seen.get(c["id"]) == place:
                         continue
                     # new here: float it if its tag is in floating mode
                     if not c.get("is_floating") and not c.get("is_scratchpad") \
                             and any(is_floating(f"{place[0]}:{t}", keys, default) for t in place[1]):
                         mmsg_dispatch("togglefloating", f"client,{c['id']}")
+                for c_id in set(seen) - set(now):
+                    closed(c_id)
                 seen.clear()
                 seen.update(now)
             else:
