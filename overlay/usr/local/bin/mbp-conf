@@ -120,14 +120,8 @@ SCHEMA = [
     ("FG_COLOUR", "Appearance", "Text colour", "text", "", "^([0-9a-fA-F]{6})?$",
      "The terminal's, the bar's and menus' text, as rrggbb; empty: the theme's."),
     ("BORDER_WIDTH", "Appearance", "Border width (px)", "int", "2", (0, 10), ""),
-    ("SMART_BORDERS", "Appearance", "No borders in tabbed layout or on a lone window", "bool", "off", None,
-     "Tiled windows only; floating windows always keep their border."),
-    ("GAPS_INNER", "Appearance", "Gaps between windows (px)", "int", "0", (0, 40), ""),
-    ("GAPS_OUTER", "Appearance", "Gaps at the screen edges (px)", "int", "0", (0, 40), ""),
-    ("BAR_BORDER", "Appearance", "Line under the bar", "bool", "on", None,
-     "Tiled and tabbed workspaces: as wide as window borders, in inactive windows' border colour."),
-    ("BAR_GAP", "Appearance", "Bar gap (px)", "int", "10", (0, 40),
-     "On floating workspaces the bar is three islands, this far from the screen's edges."),
+    ("GAPS", "Appearance", "Gaps (px)", "int", "10", (5, 40),
+     "Between windows, at the screen's edges, and around the bar's three islands; every layout."),
     ("ROUNDING", "Appearance", "Rounded corners (px)", "int", "0", (0, 20), FX.split(" Costs")[0]),
     ("ANIMATIONS", "Appearance", "Animations", "bool", "off", None,
      FX + " Windows only: the launcher, menus, bar and notifications always appear at once."),
@@ -388,16 +382,14 @@ def sway_vars(v):
           (("base", "background"), ("text", "bar_text"), ("dim", "dim"), ("raised", "raised"),
            ("line", "line"), ("urgent", "urgent"))),
         f"set $border {v['BORDER_WIDTH']}",
-        f"set $gaps_inner {v['GAPS_INNER']}",
-        f"set $gaps_outer {v['GAPS_OUTER']}",
+        f"set $gaps_inner {v['GAPS']}",
+        f"set $gaps_outer {v['GAPS']}",
     ]) + "\n"
 
 
 def sway_conf(v):
     lines = [f"# {HEADER}",
-             # Borders that touch the screen edge go when a window is alone (with no gaps,
-             # that's all of them); with several, every window keeps its border.
-             f"hide_edge_borders {'smart' if on(v, 'SMART_BORDERS') else 'none'}",
+             "hide_edge_borders none",                 # every window keeps its border
              "input type:keyboard {",
              f"    xkb_layout {v['LAYOUTS']}",
              f"    xkb_options {xkb_options(v)}",
@@ -490,9 +482,8 @@ def hyprland_lua(v):
         f"    accent_text = {lua_str(accent(v)[1])},",
         f"    accent_dim = {lua_str(accent_dim(v))},",          # inactive borders
         f"    border_size = {v['BORDER_WIDTH']},",
-        f"    smart_borders = {str(on(v, 'SMART_BORDERS')).lower()},",
-        f"    gaps_in = {v['GAPS_INNER']},",
-        f"    gaps_out = {v['GAPS_OUTER']},",
+        f"    gaps_in = {v['GAPS']},",
+        f"    gaps_out = {v['GAPS']},",
         f"    rounding = {v['ROUNDING']},",
         f"    animations = {str(on(v, 'ANIMATIONS')).lower()},",
         f"    blur = {str(on(v, 'BLUR')).lower()},",
@@ -554,12 +545,10 @@ def mango_conf(v):
              f"tap_to_click={1 if on(v, 'TAP_TO_CLICK') else 0}"]
     bg, fg = accent(v)
     lines += [f"border_px={v['BORDER_WIDTH']}",
-              # Tabbed (monocle) windows lose their border; floating ones keep theirs.
-              # (no_border_when_single would also strip a lone floating window's.)
-              f"monocle_no_border={1 if on(v, 'SMART_BORDERS') else 0}",
-              f"gap_inner_horizontal={v['GAPS_INNER']}", f"gap_inner_vertical={v['GAPS_INNER']}",
-              f"gap_outer_horizontal={v['GAPS_OUTER']}", f"gap_outer_vertical={v['GAPS_OUTER']}",
-              "monocle_no_gap=1",            # gaps are for tiled windows; tabbed fills the screen
+              "monocle_no_border=0",          # every window keeps its border, tabbed ones too
+              f"gap_inner_horizontal={v['GAPS']}", f"gap_inner_vertical={v['GAPS']}",
+              f"gap_outer_horizontal={v['GAPS']}", f"gap_outer_vertical={v['GAPS']}",
+              "monocle_no_gap=0",             # tabbed windows have the same gaps
               f"border_radius={v['ROUNDING']}",
               f"animations={1 if on(v, 'ANIMATIONS') else 0}",
               "layer_animations=0",          # menus, bar, notifications: always instant
@@ -620,8 +609,7 @@ def mango_conf(v):
 
 
 def waybar_css(v):
-    """The bar's colours, from the theme and accent, and the line under it
-    (tiled and tabbed workspaces); waybar/style.css uses them."""
+    """The bar's colours, from the theme and accent; waybar/style.css uses them."""
     t = theme(v)
     bg, fg = accent(v)
     colours = {"bar_fg": t["bar_text"], "bar_dim": t["dim"], "bar_warn": t["warn"],
@@ -633,12 +621,46 @@ def waybar_css(v):
             + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n"
             + f"@define-color bar_line #{t['line']};\n"
             + f"@define-color accent_dim #{accent_dim(v)};\n"
-            # tiled and tabbed workspaces: a line under the bar, as wide as the
-            # windows' borders and in inactive windows' border colour (floating
-            # ones: islands, mbp-layout takes it off)
-            + (f"window#waybar {{ border-bottom: {v['BORDER_WIDTH']}px solid #{accent_dim(v)}; }}\n"
-               if on(v, "BAR_BORDER") else "")
             + f"@define-color tooltip_bg alpha(#{t['background']}, {popup_opacity(v)});\n")
+
+
+ISLAND_PAD = 3                        # px above and below the modules in an island
+SHADOW_ROOM = 12                      # px below the islands for their shadow (at most the gap)
+ISLAND_SHADOW = "0 2px 5px alpha(black, 0.45)"   # fades out within that room
+
+
+def shadow_room(v):
+    """Room below the islands for their shadow (Settings → Appearance →
+    Shadows, Hyprland and Mango): it overlaps the gap above the windows (the
+    bar's negative margin, waybar.jsonc), so it can't be more than the gap."""
+    on_ = on(v, "SHADOWS") and flavour() in ("hyprland", "mango")
+    return min(SHADOW_ROOM, int(v["GAPS"])) if on_ else 0
+
+
+def waybar_islands_css(v):
+    """The bar as three islands (left, the clock, right), each boxed with the
+    windows' border, the gap from the screen's edges (and, below, the gap to
+    the windows: the compositor's); a little room above and below the modules
+    goes inside them, so the current workspace's colour fills an island's
+    height."""
+    gap, room = int(v["GAPS"]), shadow_room(v)
+    return (f"/* {HEADER} */\n"
+            "window#waybar { background: transparent; }\n"
+            "window#waybar .modules-left, window#waybar .modules-center, window#waybar .modules-right {\n"
+            "    background: @bar_bg;\n"
+            f"    border: {v['BORDER_WIDTH']}px solid @accent;\n"
+            f"    border-radius: {v['ROUNDING']}px;\n"
+            f"    margin: {gap}px {gap}px {room}px {gap}px;\n"
+            + (f"    box-shadow: {ISLAND_SHADOW};\n" if room else "") + "}\n"
+            # every module's own content (text, and the tray's icons), so the
+            # tallest one grows too and the island with it
+            f"window#waybar label, window#waybar #tray {{ padding-top: {ISLAND_PAD}px; padding-bottom: {ISLAND_PAD}px; }}\n")
+
+
+def waybar_jsonc(v):
+    """Included by waybar/config.jsonc: the shadow's room below the islands
+    overlaps the gap above the windows, so the space between them is the gap."""
+    return f"// {HEADER}\n{{ \"margin-bottom\": {-shadow_room(v)} }}\n"
 
 
 def osd_css(v):
@@ -1028,7 +1050,8 @@ def generate(v=None):
     os.makedirs(GENERATED, exist_ok=True)
     for name, text in (("sway-vars.conf", sway_vars(v)), ("sway.conf", sway_conf(v)),
                        ("hyprland.lua", hyprland_lua(v)), ("mango.conf", mango_conf(v)),
-                       ("waybar.css", waybar_css(v)), ("mako.conf", mako_conf(v)),
+                       ("waybar.css", waybar_css(v)), ("waybar-islands.css", waybar_islands_css(v)),
+                       ("waybar.jsonc", waybar_jsonc(v)), ("mako.conf", mako_conf(v)),
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)),
                        ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
@@ -1039,10 +1062,6 @@ def generate(v=None):
         with open(path + ".tmp", "w") as f:
             f.write(text)
         os.replace(path + ".tmp", path)
-    islands = os.path.join(GENERATED, "waybar-islands.css")
-    if not os.path.exists(islands):            # mbp-layout tabs-feed writes it; style.css imports it
-        with open(islands, "w") as f:
-            f.write("/* Written by mbp-layout tabs-feed. */\n")
     gtk_settings(v)
     gtk_css_import()
     write_mousepad_scheme(v)

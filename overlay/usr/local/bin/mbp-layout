@@ -543,16 +543,6 @@ def watch():
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
 # window), then signals that bar to read them again (cat, no Python).
 TAB_SLOTS = 8
-# On a display showing a floating workspace the bar turns into three islands (its
-# left, centre (the clock) and right modules, each boxed with the windows' border, a little room
-# above and below, set off from the screen's edges by the bar gap setting): the
-# feed writes this stylesheet, which style.css imports and Waybar reloads by
-# itself (reload_style_on_change). Displays are named by Waybar's class for them.
-SHADOW_ROOM = 12                    # px below the islands for their shadow (Shadows on)
-ISLAND_SHADOW = "0 2px 5px alpha(black, 0.45)"    # fades out within the room around the islands
-ISLAND_PAD = 3                      # px above and below the modules in an island
-ISLANDS_CSS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
-                           "mbp", "generated", "waybar-islands.css")
 TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9
 TAB_TITLE = 28                      # characters of a title shown
 
@@ -627,133 +617,6 @@ def mango_tabs(output, seen_focus):
     if shown not in {c["id"] for c in wins}:
         shown = wins[0]["id"] if wins else None
     return [(c["id"], c.get("title") or c.get("appid") or "", c["id"] == shown) for c in wins]
-
-
-def output_mode(output):
-    """The layout of the workspace on this display (tiled, tabbed or floating;
-    None if it can't be told), and how many tiled windows it has."""
-    wm = compositor()
-    if wm == "sway":
-        name = next((o.get("current_workspace") for o in load(out("swaymsg", "-t", "get_outputs"), [])
-                     if o.get("name") == output), None)
-        ws = name and sway_workspace(sway_tree(), name)
-        return (sway_mode(ws), len(sway_tiled(ws))) if ws else (None, 0)
-    if wm == "hyprland":
-        mon = next((m for m in hyprctl_json("monitors") if m.get("name") == output), None)
-        wid = mon and (mon.get("activeWorkspace") or {}).get("id")
-        if wid is None:
-            return None, 0
-        tiled = [c for c in hyprctl_json("clients") if c.get("mapped", True)
-                 and (c.get("workspace") or {}).get("id") == wid and not c.get("floating")]
-        if is_floating(str(wid)):
-            return "floating", len(tiled)
-        if not tiled:
-            return default_mode(), 0
-        grouped = [c.get("grouped") or [] for c in tiled]
-        return ("tabbed" if all(g and len(g) == len(tiled) for g in grouped) else "tiled"), len(tiled)
-    if wm == "mango":
-        mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
-                    if m.get("name") == output), None)
-        if not mon or not mango_key(mon):
-            return None, 0
-        return mango_mode(mon), sum(1 for c in mango_clients(mon) if not c.get("is_floating"))
-    return None, 0
-
-
-def border_meets_bar(mode, tiled):
-    """Does a window's own top border sit right under the bar? Then the bar
-    leaves out its bottom border there, and the window's is the one line.
-    Tabbed windows fill the screen, bordered unless smart borders are on;
-    tiled ones touch the bar with no outer gap, and keep their borders, but
-    for a lone window with smart borders in sway and Hyprland (in Mango only
-    tabbed windows lose theirs)."""
-    if not tiled:
-        return False
-    smart = setting("SMART_BORDERS", "off") == "on"
-    if mode == "tabbed":
-        return not smart
-    if mode == "tiled":
-        try:
-            gapless = int(setting("GAPS_OUTER", "0")) == 0
-        except ValueError:
-            gapless = False
-        return gapless and not (smart and tiled == 1 and compositor() in ("sway", "hyprland"))
-    return False
-
-
-def islands_wanted(mode):
-    """The bar as islands: on floating workspaces only."""
-    return mode == "floating"
-
-
-def island_gap():
-    """Between the islands and the screen's edges: Settings → Appearance →
-    Bar gap (BAR_GAP), 10 px unless changed."""
-    try:
-        return max(0, int(setting("BAR_GAP", "10")))
-    except ValueError:
-        return 10
-
-
-def write_islands(output, mode):
-    """Mark this display as islands ("floating"), as a plain bar without its
-    bottom border ("merged": a window's top border takes its place), or
-    neither (None), and write the stylesheet for every display marked (the
-    feeds of all bars share it)."""
-    folder = os.path.join(RUNTIME, "mbp-islands")
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, ".lock"), "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        flag = os.path.join(folder, output.replace("/", "_"))
-        if mode:
-            with open(flag, "w") as f:
-                f.write(mode)
-        elif os.path.exists(flag):
-            os.remove(flag)
-        modes = {}
-        for n in sorted(os.listdir(folder)):
-            if n.startswith(".") or not all(ch.isalnum() or ch in "-_" for ch in n):
-                continue
-            try:
-                modes[n] = open(os.path.join(folder, n)).read().strip() or "floating"
-            except OSError:
-                pass
-        try:
-            border, radius = (max(0, int(setting(k, d))) for k, d in (("BORDER_WIDTH", "2"), ("ROUNDING", "0")))
-        except ValueError:
-            border, radius = 2, 0
-        gap = island_gap()
-        # With Settings → Appearance → Shadows on (Hyprland and Mango), the
-        # islands cast one too; it needs room below them inside the bar.
-        shadow = setting("SHADOWS", "off") == "on" and compositor() in ("hyprland", "mango")
-        css = "/* Written by mbp-layout tabs-feed: the bar as islands (left, the clock, right) on displays with a floating workspace. */\n"
-        merged = [n for n, m in modes.items() if m == "merged"]
-        if merged:
-            css += ", ".join(f"window#waybar.{n}" for n in merged) + " { border-bottom: none; }\n"
-        modes = {n: m for n, m in modes.items() if m != "merged"}
-        if modes:
-            names = list(modes)
-            bars = ", ".join(f"window#waybar.{n}" for n in names)
-            boxes = ", ".join(f"window#waybar.{n} .modules-{side}" for n in names for side in ("left", "center", "right"))
-            # every module's own content (text, and the tray's icons), so the
-            # tallest one grows too and the island with it
-            labels = ", ".join(f"window#waybar.{n} {w}" for n in names for w in ("label", "#tray"))
-            css += (f"{bars} {{ background: transparent; border-bottom: none; }}\n"
-                    f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
-                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px {SHADOW_ROOM if shadow else 0}px {gap}px;\n"
-                    + (f"    box-shadow: {ISLAND_SHADOW};\n" if shadow else "") + "}\n"
-                    # the room above and below goes inside the modules, so the current
-                    # workspace's (and tab's) colour fills the island's whole height
-                    f"{labels} {{ padding-top: {ISLAND_PAD}px; padding-bottom: {ISLAND_PAD}px; }}\n")
-        try:
-            if open(ISLANDS_CSS).read() == css:
-                return
-        except OSError:
-            pass
-        os.makedirs(os.path.dirname(ISLANDS_CSS), exist_ok=True)
-        with open(ISLANDS_CSS + ".tmp", "w") as f:
-            f.write(css)
-        os.replace(ISLANDS_CSS + ".tmp", ISLANDS_CSS)
 
 
 def tab_streams():
@@ -850,24 +713,15 @@ def ws_view(n, output=""):
 
 def tabs_feed():
     """Run by each bar (custom/tabs-feed): keeps its display's tab files, and
-    whether its bar is islands (islands_wanted), up to date."""
+    workspace buttons (Mango) up to date."""
     output = os.environ.get("WAYBAR_OUTPUT_NAME", "")
     wm, bar = compositor(), waybar_pid()
     if not output or not wm:
         return
     print(json.dumps({"text": ""}), flush=True)          # the module itself shows nothing
-    folder, seen_focus, shown, islands = tabs_dir(output), {}, None, None
+    folder, seen_focus, shown = tabs_dir(output), {}, None
     streams = tab_streams()
     while True:
-        try:
-            looks = os.stat(SETTINGS).st_mtime_ns     # border width, gaps, rounding
-        except OSError:
-            looks = None
-        mode, tiled = output_mode(output)
-        wanted = mode if islands_wanted(mode) else ("merged" if border_meets_bar(mode, tiled) else None)
-        if (wanted, looks) != islands:
-            islands = (wanted, looks)
-            write_islands(output, wanted)
         tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
                 else mango_tabs(output, seen_focus))
         spaces = mango_workspaces(output) if wm == "mango" else None
@@ -930,15 +784,12 @@ def tab_focus(n, output=""):
 
 # ---- sway: the daemon --------------------------------------------------------------------
 def gaps_wanted(ws):
-    """Gaps only in tiled mode: a tabbed (or stacked) workspace fills the screen."""
-    if not is_floating(ws["name"]):
-        tiled = sway_tiled(ws)
-        if (tiled and sway_tabbed(ws)) or (not tiled and default_mode() == "tabbed"):
-            return (0, 0)
+    """The same gaps in every layout (Settings → Appearance → Gaps)."""
     try:
-        return int(setting("GAPS_INNER", "0")), int(setting("GAPS_OUTER", "0"))
+        g = max(5, int(setting("GAPS", "10")))
     except ValueError:
-        return (0, 0)
+        g = 10
+    return g, g
 
 
 def find_con(node, con_id, ws=None):

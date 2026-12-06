@@ -7,3 +7,6 @@
 @define-color accent_text #ffffff;
 @define-color bar_base #1e1e1e;
 @define-color bar_bg alpha(#1e1e1e, 1);
+@define-color bar_line #444444;
+@define-color accent_dim #3b4b5e;
+@define-color tooltip_bg alpha(#1e1e1e, 1);
