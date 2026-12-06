@@ -96,7 +96,7 @@ def appearance(win, conf):
     g = group(p, "Effects", FX_NOTE + " They cost GPU time on older laptops.")
     g.add(spin_row(conf, "ROUNDING", "Rounded corners (px)"))
     g.add(switch_row(conf, "ANIMATIONS", "Animations", "Windows only; menus and the launcher appear at once"))
-    g.add(switch_row(conf, "SHADOWS", "Shadows", "Under windows; in Mango also menus and the volume popup"))
+    g.add(switch_row(conf, "SHADOWS", "Shadows", "Under windows and the bar's islands; in Mango also menus and the volume popup"))
     g.add(switch_row(conf, "BLUR", "Blur", "Behind see-through windows, such as a translucent terminal"))
     strength = combo_row(conf, "BLUR_STRENGTH", {"light": "Light", "medium": "Medium", "strong": "Strong"},
                          "Blur strength", "Stronger takes more GPU time")

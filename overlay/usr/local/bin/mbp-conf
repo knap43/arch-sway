@@ -128,7 +128,7 @@ SCHEMA = [
     ("BLUR", "Appearance", "Blur behind transparent windows", "bool", "off", None, FX),
     ("BLUR_STRENGTH", "Appearance", "Blur strength", "choice", "strong", list(BLUR_LEVELS),
      "How blurred what's behind is: more blur takes more passes, costing more GPU time."),
-    ("SHADOWS", "Appearance", "Window shadows", "bool", "off", None, FX),
+    ("SHADOWS", "Appearance", "Window and bar shadows", "bool", "off", None, FX),
     ("MONO_ICONS", "Appearance", "Monochrome folder and file icons", "bool", "on", None,
      "Papirus's, in the background and text colours (mbp-icons); off: Adwaita's."),
     ("LOCK_BLUR", "Appearance", "Lock screen: blurred wallpaper (off: dimmed)", "bool", "on", None,
