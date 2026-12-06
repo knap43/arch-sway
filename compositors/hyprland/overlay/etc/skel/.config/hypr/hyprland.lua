@@ -48,7 +48,8 @@ hl.config({
         -- When on (Settings → Appearance): as macOS, a wide, soft shadow centred
         -- under the window and pushed down (deepest below, faint at the top),
         -- lighter for windows that aren't focused
-        shadow = { enabled = setting("shadows", false), range = 20, render_power = 3,
+        -- (render power 2 and range 28: a long, soft fade at the edges)
+        shadow = { enabled = setting("shadows", false), range = 28, render_power = 2,
                    offset = { 0, 8 }, color = "rgba(00000050)", color_inactive = "rgba(00000028)" },
         -- xray off: blur what's really behind a window, not only the wallpaper
         -- size and passes: Settings → Appearance → Blur strength
