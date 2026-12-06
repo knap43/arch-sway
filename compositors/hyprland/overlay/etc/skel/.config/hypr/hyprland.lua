@@ -346,7 +346,7 @@ hl.on("window.open", float_if_floating_mode)
 hl.on("window.move_to_workspace", float_if_floating_mode)
 
 -- A window that opens floating gets the size its program's last floating
--- window had when it closed: one size per program, in
+-- window was given (each resize is kept at once): one size per program, in
 -- $XDG_STATE_HOME/mbp/window-sizes.tsv (as mbp-layout does in sway and Mango):
 -- program, width, height. Only a program's first window counts: one that opens
 -- while its process has another window open (a dialog, or a second window)
@@ -381,9 +381,30 @@ local function load_sizes()
     end
     return list, by_app
 end
+local function save_size(app, size)
+    if not size or size[1] <= 0 or size[2] <= 0 then return end
+    local old, by_app = load_sizes()
+    local e = by_app[app]
+    if e and e.w == size[1] and e.h == size[2] then return end
+    local list = {}
+    for _, o in ipairs(old) do
+        if o.app ~= app then list[#list + 1] = o end
+    end
+    list[#list + 1] = { app = app, w = size[1], h = size[2] }
+    os.execute("mkdir -p '" .. SIZES_FILE:match("^(.*)/[^/]*$"):gsub("'", "'\\''") .. "'")
+    local f = io.open(SIZES_FILE .. ".tmp", "w")
+    if not f then return end
+    for i = math.max(1, #list - SIZES_KEPT + 1), #list do
+        f:write(list[i].app, "\t", list[i].w, "\t", list[i].h, "\n")
+    end
+    f:close()
+    os.rename(SIZES_FILE .. ".tmp", SIZES_FILE)
+end
 local firsts = {}          -- window address -> its program, for a process's only window
 local was_floating = {}    -- window address -> floating at the last look
 local last_size = {}       -- window address -> its last floating size
+local saved = {}           -- window address -> the size last kept for it
+local opened = {}          -- window address -> when it opened (os.time)
 local function floating_size(cur)
     if not cur or not cur.floating or (cur.fullscreen or 0) ~= 0 then return nil end
     return wh(cur.size)
@@ -399,6 +420,7 @@ hl.on("window.open", function(w)
             if other.pid == cur.pid and other.address ~= cur.address then return end   -- a dialog, or a second window
         end
         firsts[cur.address] = app
+        opened[cur.address] = os.time()
         local sw, sh = floating_size(cur)
         was_floating[cur.address] = sw ~= nil
         if not sw then return end
@@ -411,11 +433,19 @@ hl.on("window.open", function(w)
     end, { timeout = 50, type = "oneshot" })
 end)
 -- Resizing by hand sends no event: look at the sizes whenever another event
--- comes, and once more on closing.
+-- comes, every second, and once more on closing; a new floating size is kept
+-- at once (not in a window's first two seconds, while it's being sized).
 local function note_size(cur)
     local address = cur.address
     local sw, sh = floating_size(cur)
-    if sw and was_floating[address] then last_size[address] = { sw, sh } end
+    if sw and was_floating[address] then
+        last_size[address] = { sw, sh }
+        local s = saved[address]
+        if (not s or s[1] ~= sw or s[2] ~= sh) and os.time() - (opened[address] or 0) >= 2 then
+            saved[address] = { sw, sh }
+            save_size(firsts[address], saved[address])
+        end
+    end
     was_floating[address] = sw ~= nil
 end
 local function note_sizes()
@@ -425,6 +455,7 @@ local function note_sizes()
 end
 hl.on("window.active", note_sizes)
 hl.on("window.update_state", note_sizes)
+hl.timer(note_sizes, { timeout = 1000, type = "repeat" })
 hl.on("window.close", function(w)
     if not w then return end
     local address = w.address
@@ -433,21 +464,8 @@ hl.on("window.close", function(w)
     note_size(w)
     local size = last_size[address]
     firsts[address], was_floating[address], last_size[address] = nil, nil, nil
-    if not size or size[1] <= 0 or size[2] <= 0 then return end
-    local old = load_sizes()
-    local list = {}
-    for _, e in ipairs(old) do
-        if e.app ~= app then list[#list + 1] = e end
-    end
-    list[#list + 1] = { app = app, w = size[1], h = size[2] }
-    os.execute("mkdir -p '" .. SIZES_FILE:match("^(.*)/[^/]*$"):gsub("'", "'\\''") .. "'")
-    local f = io.open(SIZES_FILE .. ".tmp", "w")
-    if not f then return end
-    for i = math.max(1, #list - SIZES_KEPT + 1), #list do
-        f:write(list[i].app, "\t", list[i].w, "\t", list[i].h, "\n")
-    end
-    f:close()
-    os.rename(SIZES_FILE .. ".tmp", SIZES_FILE)
+    saved[address], opened[address] = nil, nil
+    save_size(app, size)
 end)
 
 -- The workspace's layout as the bar shows it: floating, tabbed (every tiled

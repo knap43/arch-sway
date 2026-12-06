@@ -118,7 +118,8 @@ def mark(key, on):
 # ---- floating windows' sizes, remembered ------------------------------------------------
 SIZES = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
                      "mbp", "window-sizes.tsv")
-SIZES_KEPT = 500          # programs, the most recently closed
+SIZES_KEPT = 500          # programs, the most recently sized
+SETTLE = 0.5              # seconds: a floating size held this long is kept (Mango)
 OPENING = 3.0             # seconds: a window floating this soon after appearing opened floating
 
 
@@ -936,6 +937,9 @@ def sway_daemon():
     applied = {}                      # workspace name -> gaps last set
     where = {}                        # window id -> its workspace's name
     firsts = {}                       # window id -> its program, for a program's first window
+    opened = {}                       # window id -> when it opened
+    float_size = {}                   # window id -> its floating size at the last look (None: tiled)
+    kept = {}                         # window id -> the size last kept for it
 
     def all_windows(node):
         kids = node.get("nodes", []) + node.get("floating_nodes", [])
@@ -946,8 +950,8 @@ def sway_daemon():
 
     def size_opened(con_id):
         """A window that has just opened: if it's its process's only window,
-        it's remembered on closing, and if it floats, it gets the size the
-        program's last such window closed at, centred again."""
+        its floating size is remembered (check_sizes), and if it floats, it gets the size
+        its program's last such window was given, centred again."""
         tree = sway_tree()
         node, _ = find_con(tree, con_id)
         if not node:
@@ -955,6 +959,7 @@ def sway_daemon():
         if any(w.get("pid") == node.get("pid") and w.get("id") != con_id for w in all_windows(tree)):
             return                                       # a dialog, or a second window
         firsts[con_id] = app = sway_app(node)
+        opened[con_id] = time.monotonic()
         size = remembered_size(app) if node.get("type") == "floating_con" else None
         rect = node.get("rect") or {}
         if size and size != (rect.get("width"), rect.get("height")):
@@ -972,17 +977,31 @@ def sway_daemon():
             applied[ws["name"]] = want
             swaymsg(f"gaps inner current set {want[0]}", f"gaps outer current set {want[1]}")
 
-    gaps(reset=True)
-    proc = subprocess.Popen(["swaymsg", "-t", "subscribe", "-m", '["window","workspace","binding","tick"]'],
-                            stdout=subprocess.PIPE, text=True)
-    for line in proc.stdout:
-        event = load(line, None)
+    def check_sizes():
+        """sway sends no event for a resize: look at the remembered windows'
+        floating sizes each second, and keep a new one (it held since the last
+        look; not in a window's first OPENING seconds, while it's being sized)."""
+        tree, now_t = sway_tree(), time.monotonic()
+        for con_id, app in list(firsts.items()):
+            node, _ = find_con(tree, con_id)
+            if not node:
+                continue
+            rect = node.get("rect") or {}
+            size = (rect.get("width", 0), rect.get("height", 0))
+            free = node.get("type") == "floating_con" and not node.get("fullscreen_mode") and min(size) > 0
+            before, float_size[con_id] = float_size.get(con_id), size if free else None
+            if free and before == size and kept.get(con_id) != size \
+                    and now_t - opened.get(con_id, 0) > OPENING:
+                kept[con_id] = size
+                remember_size(app, size)
+
+    def handle(event):
         if not isinstance(event, dict):
-            continue
+            return
         change = event.get("change")
         if "payload" in event:                               # a tick, from mbp-conf apply
             gaps(reset=True)
-            continue
+            return
         if "container" in event and change in ("new", "move"):
             # A window opened on, or moved to, a workspace in floating mode floats
             # (one tiled again by hand there, and moved about, stays tiled).
@@ -1001,9 +1020,15 @@ def sway_daemon():
             con = event["container"] or {}
             where.pop(con.get("id"), None)
             app = firsts.pop(con.get("id"), None)
+            seen = float_size.get(con.get("id"))
+            for d in (opened, float_size, kept):
+                d.pop(con.get("id"), None)
             rect = con.get("rect") or {}
-            if app and con.get("type") == "floating_con":
-                remember_size(app, (rect.get("width", 0), rect.get("height", 0)))
+            size = (rect.get("width", 0), rect.get("height", 0))
+            # its last size, if it was floating at that size at the last look too
+            # (one floated just now has sway's default size, not one given it)
+            if app and con.get("type") == "floating_con" and seen == size:
+                remember_size(app, size)
         elif "binding" in event:
             # A layout key (Mod+, Mod+. Mod+Tab) on a workspace in floating mode leaves it.
             command = (event["binding"] or {}).get("command", "")
@@ -1019,6 +1044,19 @@ def sway_daemon():
             applied.pop((event.get("current") or {}).get("name"), None)
         gaps()
 
+    gaps(reset=True)
+    events_in = stream("swaymsg", "-t", "subscribe", "-m", '["window","workspace","binding","tick"]')
+    looked = time.monotonic()
+    while True:
+        if select.select([events_in], [], [], 1.0)[0]:
+            lines = events_in.read()
+            if events_in.eof:
+                return
+            for line in lines:
+                handle(load(line, None))
+        if firsts and time.monotonic() - looked >= 1.0:
+            looked = time.monotonic()
+            check_sizes()
 
 # ---- Mango: the daemon ---------------------------------------------------------------------
 def mango_daemon():
@@ -1033,6 +1071,9 @@ def mango_daemon():
     # at the last event; last: its last floating size.
     born = {c_id: 0.0 for c_id in seen}
     firsts, was, last, sized, sized_open = {}, {}, {}, set(), set()
+    # A new floating size is kept once it has held for SETTLE seconds (a drag
+    # sends many): pending, window -> (program, size, when); kept: last kept.
+    pending, kept = {}, {}
 
     def free(c):
         """Floating on its own: not fullscreen, maximised, stashed or minimised."""
@@ -1056,6 +1097,9 @@ def mango_daemon():
             return
         if before:                                   # floating since the last event: a real floating size
             last[c_id] = size
+            if kept.get(c_id) != size and not (born[c_id] and now_t - born[c_id] <= OPENING) \
+                    and (pending.get(c_id) or (None, None))[1] != size:
+                pending[c_id] = (app, size, now_t)       # (other windows' events don't restart the wait)
         if c_id not in sized_open and born[c_id] and now_t - born[c_id] <= OPENING:
             sized_open.add(c_id)                     # it opened floating: as its program's last window
             want = remembered_size(app)
@@ -1065,7 +1109,7 @@ def mango_daemon():
 
     def closed(c_id):
         app, size = firsts.pop(c_id, None), last.pop(c_id, None)
-        for d in (born, was):
+        for d in (born, was, pending, kept):
             d.pop(c_id, None)
         sized.discard(c_id)
         sized_open.discard(c_id)
@@ -1075,8 +1119,24 @@ def mango_daemon():
     for mon in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol"):
         if mango_key(mon):
             layouts[mango_key(mon)] = mon.get("layout_symbol")
+    looked = time.monotonic()
     while True:
-        ready, _, _ = select.select(list(watchers.values()), [], [])
+        # Mango's stream tells of windows opening, closing and moving, not of a
+        # resize: while there are windows to remember, look at sizes each second.
+        wait = min([SETTLE] * bool(pending) + [1.0] * bool(firsts) or [None]) if (pending or firsts) else None
+        ready, _, _ = select.select(list(watchers.values()), [], [], wait)
+        now_t = time.monotonic()
+        if firsts and now_t - looked >= 1.0:
+            looked = now_t
+            clients = list(find(load(out("mmsg", "get", "all-clients"), []), "appid"))
+            for c in clients:
+                if c.get("id") in firsts:
+                    sizes(c, now_t, clients)
+        for c_id, (app, size, when) in list(pending.items()):
+            if now_t - when >= SETTLE:
+                del pending[c_id]
+                kept[c_id] = size
+                remember_size(app, size)
         for name, lines in watchers.items():
             if lines not in ready:
                 continue
