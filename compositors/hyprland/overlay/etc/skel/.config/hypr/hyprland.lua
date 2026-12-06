@@ -49,8 +49,8 @@ hl.config({
         -- under the window and pushed down (deepest below, faint at the top),
         -- lighter for windows that aren't focused
         -- (render power 2: a soft fade at the edges)
-        shadow = { enabled = setting("shadows", false), range = 14, render_power = 2,
-                   offset = { 0, 4 }, color = "rgba(00000050)", color_inactive = "rgba(00000028)" },
+        shadow = { enabled = setting("shadows", false), range = 7, render_power = 2,
+                   offset = { 0, 2 }, color = "rgba(00000050)", color_inactive = "rgba(00000028)" },
         -- xray off: blur what's really behind a window, not only the wallpaper
         -- size and passes: Settings → Appearance → Blur strength
         blur = { enabled = setting("blur", false), xray = false,
