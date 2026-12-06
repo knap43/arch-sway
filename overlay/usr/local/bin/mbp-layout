@@ -524,9 +524,9 @@ def watch():
 # window), then signals that bar to read them again (cat, no Python).
 TAB_SLOTS = 8
 # On a display showing a floating workspace, or a tiled one when windows have
-# gaps (islands_wanted), the bar turns into two islands (its
-# left and right modules, each boxed with the windows' border, a little room
-# above and below, set a little under the windows' outer gap from the edges): the
+# gaps (islands_wanted), the bar turns into two islands (its left and right
+# modules, each boxed with the windows' border, a little room above and below,
+# set off from the screen's edges by island_gap): the
 # feed writes this stylesheet, which style.css imports and Waybar reloads by
 # itself (reload_style_on_change). Displays are named by Waybar's class for them.
 ISLAND_PAD = 3                      # px above and below the modules in an island
@@ -633,29 +633,44 @@ def islands_wanted(mode):
     return False
 
 
-def write_islands(output, on):
-    """Mark this display as islands or not, and write the stylesheet for every
-    display marked (the feeds of all bars share it)."""
+def island_gap(mode, outer):
+    """Between the islands and the screen's edges: on a tiled workspace the
+    windows' outer gap, so the bar lines up with them; on a floating one a
+    little under it (20 -> 9), and some even with none set."""
+    return outer if mode == "tiled" else max(4, round(outer * 0.45))
+
+
+def write_islands(output, mode):
+    """Mark this display as islands (mode: the workspace's layout) or not
+    (None), and write the stylesheet for every display marked (the feeds of
+    all bars share it)."""
     folder = os.path.join(RUNTIME, "mbp-islands")
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, ".lock"), "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         flag = os.path.join(folder, output.replace("/", "_"))
-        if on:
-            open(flag, "w").close()
+        if mode:
+            with open(flag, "w") as f:
+                f.write(mode)
         elif os.path.exists(flag):
             os.remove(flag)
-        names = sorted(n for n in os.listdir(folder) if not n.startswith(".")
-                       and all(ch.isalnum() or ch in "-_" for ch in n))
+        modes = {}
+        for n in sorted(os.listdir(folder)):
+            if n.startswith(".") or not all(ch.isalnum() or ch in "-_" for ch in n):
+                continue
+            try:
+                modes[n] = open(os.path.join(folder, n)).read().strip() or "floating"
+            except OSError:
+                pass
         try:
-            border, gap, radius = (max(0, int(setting(k, d))) for k, d in
-                                   (("BORDER_WIDTH", "2"), ("GAPS_OUTER", "0"), ("ROUNDING", "0")))
+            border, outer, radius = (max(0, int(setting(k, d))) for k, d in
+                                     (("BORDER_WIDTH", "2"), ("GAPS_OUTER", "0"), ("ROUNDING", "0")))
         except ValueError:
-            border, gap, radius = 2, 0, 0
-        # a little under the windows' outer gap (10 -> 6), and some even with none set
-        gap = max(4, round(gap * 0.6))
-        css = "/* Written by mbp-layout tabs-feed: the bar as two islands on displays with a floating workspace, or a tiled one with gaps. */\n"
-        if names:
+            border, outer, radius = 2, 0, 0
+        css = ("/* Written by mbp-layout tabs-feed: the bar as two islands on displays with a "
+               "floating workspace, or a tiled one with gaps. */\n")
+        if modes:
+            names = list(modes)
             bars = ", ".join(f"window#waybar.{n}" for n in names)
             boxes = ", ".join(f"window#waybar.{n} .modules-{side}" for n in names for side in ("left", "right"))
             # every module's own content (text, and the tray's icons), so the
@@ -663,10 +678,14 @@ def write_islands(output, on):
             labels = ", ".join(f"window#waybar.{n} {w}" for n in names for w in ("label", "#tray"))
             css += (f"{bars} {{ background: transparent; }}\n"
                     f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
-                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n}}\n"
+                    f"    border-radius: {radius}px;\n}}\n"
                     # the room above and below goes inside the modules, so the current
                     # workspace's (and tab's) colour fills the island's whole height
                     f"{labels} {{ padding-top: {ISLAND_PAD}px; padding-bottom: {ISLAND_PAD}px; }}\n")
+            for n, mode in modes.items():
+                gap = island_gap(mode, outer)
+                css += (f"window#waybar.{n} .modules-left, window#waybar.{n} .modules-right "
+                        f"{{ margin: {gap}px {gap}px 0 {gap}px; }}\n")
         try:
             if open(ISLANDS_CSS).read() == css:
                 return
@@ -738,7 +757,8 @@ def tabs_feed():
             looks = os.stat(SETTINGS).st_mtime_ns     # border width, gaps, rounding
         except OSError:
             looks = None
-        wanted = islands_wanted(output_mode(output))
+        mode = output_mode(output)
+        wanted = mode if islands_wanted(mode) else None
         if (wanted, looks) != islands:
             islands = (wanted, looks)
             write_islands(output, wanted)
