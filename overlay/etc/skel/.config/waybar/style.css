@@ -1,8 +1,8 @@
 /* The bar's colours come from the theme and accent colour (Mod+T, Settings →
    Appearance): mbp-conf writes them to this file as named colours. */
 @import url("../mbp/generated/waybar.css");
-/* On a display showing a floating workspace, the bar is two islands (written
-   by mbp-layout tabs-feed; Waybar reloads it by itself). */
+/* The bar is three islands, each with the bar's background (written by
+   mbp-conf from the settings; Waybar reloads it by itself). */
 @import url("../mbp/generated/waybar-islands.css");
 
 /* Waybar, in all three flavours. */
@@ -16,7 +16,7 @@
 }
 
 window#waybar {
-    background: @bar_bg;
+    background: transparent;          /* the islands have the background */
     color: @bar_fg;
 }
 
