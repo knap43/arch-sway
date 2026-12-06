@@ -80,7 +80,6 @@ bindsym --to-code {
     $mod+bracketleft   focus prev
     $mod+bracketright  focus next
     $mod+Shift+space   focus mode_toggle
-    $mod+p             focus parent
 }
 floating_modifier $mod normal
 
@@ -123,7 +122,6 @@ bindsym --to-code {
     $mod+7 workspace number 7
     $mod+8 workspace number 8
     $mod+9 workspace number 9
-    $mod+0 workspace number 10
     $mod+Shift+1 move container to workspace number 1
     $mod+Shift+2 move container to workspace number 2
     $mod+Shift+3 move container to workspace number 3
@@ -139,7 +137,6 @@ bindsym --to-code {
 # ---- Layout ------------------------------------------------------------------
 bindsym --to-code {
     $mod+backslash  splith
-    $mod+minus      splitv
     $mod+period     layout toggle split
     $mod+comma      layout tabbed
 }

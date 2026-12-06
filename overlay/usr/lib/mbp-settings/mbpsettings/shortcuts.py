@@ -67,6 +67,14 @@ ACTIONS = [
     Action("scratchpad_show", "Windows", "Show stashed windows", ["Mod+grave"], "scratchpad show", "toggle_scratchpad"),
     Action("resize_mode", "Windows", "Resize mode", ["Mod+r"], 'mode "resize"', "setkeymode,resize"),
 
+    # for any player (playerctl); the volume with a popup bar, like the volume keys
+    Action("play_pause", "Media", "Play or pause", ["Mod+p"], "exec playerctl play-pause", "spawn,playerctl play-pause"),
+    Action("previous", "Media", "Previous track", ["Mod+semicolon"], "exec playerctl previous", "spawn,playerctl previous"),
+    Action("next", "Media", "Next track", ["Mod+apostrophe"], "exec playerctl next", "spawn,playerctl next"),
+    Action("volume_up", "Media", "Volume up", ["Mod+equal"], "exec mbp-osd volume up", "spawn,mbp-osd volume up"),
+    Action("volume_down", "Media", "Volume down", ["Mod+minus"], "exec mbp-osd volume down", "spawn,mbp-osd volume down"),
+    Action("mute", "Media", "Mute or unmute", ["Mod+0"], "exec mbp-osd volume mute", "spawn,mbp-osd volume mute"),
+
     Action("cheatsheet", "System", "Shortcuts cheat sheet", ["Mod+slash"],
            "exec mbp-shortcuts --toggle", "spawn,mbp-shortcuts --toggle"),
     Action("screenshot", "System", "Screenshot of an area", ["Mod+Ctrl+s"], "exec mbp-screenshot", "spawn,mbp-screenshot"),
@@ -89,12 +97,11 @@ FIXED = [
     ("Resize the window", [f"Mod+{k}" for k, _ in _dirs]),
     ("Focus", [f"Mod+{a}" for _, a in _dirs]),
     ("Move the window", [f"Mod+Shift+{k}" for pair in _dirs for k in pair]),
-    ("Workspaces", [f"Mod+{n}" for n in "1234567890"] + [f"Mod+Shift+{n}" for n in "1234567890"]),
+    ("Workspaces", [f"Mod+{n}" for n in "123456789"] + [f"Mod+Shift+{n}" for n in "1234567890"]),
     ("Workspace left / right", ["Mod+a", "Mod+s", "Mod+Shift+a", "Mod+Shift+s"]),
     ("Previous / next tab", ["Mod+bracketleft", "Mod+bracketright"]),
-    ("Layouts", ["Mod+backslash", "Mod+minus", "Mod+period", "Mod+comma"]),
+    ("Layouts", ["Mod+backslash", "Mod+period", "Mod+comma"]),
     ("Focus floating ⇄ tiled", ["Mod+Shift+space"]),
-    ("Focus the parent", ["Mod+p"]),
 ]
 # Leaves the capture mode Settings uses while you press a new shortcut, in case
 # Settings goes away mid-way. Can't be given to anything else.

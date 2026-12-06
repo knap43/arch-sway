@@ -624,7 +624,8 @@ bind("SHIFT + S", function() workspace_next(true) end)
 
 for i = 1, 10 do
     local key = tostring(i % 10)             -- workspace 10 is on the 0 key
-    bind(key,              hl.dsp.focus({ workspace = i }))
+    -- ⌘0 itself mutes (a Media shortcut): workspace 10 is reached with ⌘A / ⌘S
+    if i < 10 then bind(key, hl.dsp.focus({ workspace = i })) end
     bind("SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = false }))
 end
 
@@ -633,7 +634,6 @@ end
 -------------------------------------------------------------------------------
 
 bind("backslash", hl.dsp.layout("preselect r"))   -- next window opens to the right
-bind("minus",     hl.dsp.layout("preselect d"))   -- next window opens below
 bind("period",    leaving_floating_or(tile_or_flip)) -- tiled (again: flip the split)
 bind("comma",     leaving_floating(tab_workspace)) -- tabbed
 
@@ -672,6 +672,12 @@ local ACTIONS = {
     scratchpad_move = hl.dsp.window.move({ workspace = "special:scratch", follow = false }),
     scratchpad_show = hl.dsp.workspace.toggle_special("scratch"),
     resize_mode     = hl.dsp.submap("resize"),
+    play_pause      = run("playerctl play-pause"),
+    previous        = run("playerctl previous"),
+    next            = run("playerctl next"),
+    volume_up       = run("mbp-osd volume up"),
+    volume_down     = run("mbp-osd volume down"),
+    mute            = run("mbp-osd volume mute"),
     cheatsheet      = run("mbp-shortcuts --toggle"),
     screenshot      = run("mbp-screenshot"),
     screenshot_full = run("mbp-screenshot --full"),
@@ -706,6 +712,12 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "SHIFT", key = "grave", action = "scratchpad_move" },
     { mod = true, mods = "", key = "grave", action = "scratchpad_show" },
     { mod = true, mods = "", key = "R", action = "resize_mode" },
+    { mod = true, mods = "", key = "P", action = "play_pause" },
+    { mod = true, mods = "", key = "semicolon", action = "previous" },
+    { mod = true, mods = "", key = "apostrophe", action = "next" },
+    { mod = true, mods = "", key = "equal", action = "volume_up" },
+    { mod = true, mods = "", key = "minus", action = "volume_down" },
+    { mod = true, mods = "", key = "0", action = "mute" },
     { mod = true, mods = "", key = "slash", action = "cheatsheet" },
     { mod = true, mods = "CTRL", key = "S", action = "screenshot" },
     { mod = true, mods = "CTRL + SHIFT", key = "S", action = "screenshot_full" },

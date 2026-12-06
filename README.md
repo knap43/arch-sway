@@ -138,6 +138,8 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter); Mango: ⌘ Esc only |
 | ⌘ T | switch theme: Default or Everforest (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
 | ⌘ N | night light on / off (on by default, 4000 K) |
+| ⌘ P / ⌘ ; / ⌘ ' | play-pause / previous / next, for any player |
+| ⌘ = / ⌘ - / ⌘ 0 | volume up / down / mute (with the popup bar) |
 | ⌘ ⇧ C | reload the config |
 
 ### Fixed
@@ -159,20 +161,19 @@ These are the same in every flavour:
 | Keys | Action |
 |---|---|
 | ⌘ A / ⌘ S | previous / next workspace (past the last: a fresh empty one) |
-| ⌘ 1…0 / ⌘ ⇧ 1…0 | go to / send window to workspace |
+| ⌘ 1…9 / ⌘ ⇧ 1…0 | go to / send window to workspace (⌘ 0 mutes, so workspace 10 is reached with ⌘ A / ⌘ S) |
 | ⌘ ⇧ Space | switch focus between floating and tiled |
-| ⌘ \\ / ⌘ - | split side by side / top and bottom |
+| ⌘ \\ | split side by side |
 | ⌘ . / ⌘ , | tiling (press again to flip split direction) / tabbed |
-| ⌘ P | focus parent container |
 
 ### Hyprland
 
 | Keys | Action |
 |---|---|
 | ⌘ A / ⌘ S | previous / next workspace (past the last: a fresh empty one) |
-| ⌘ 1…0 / ⌘ ⇧ 1…0 | go to / send window to workspace |
+| ⌘ 1…9 / ⌘ ⇧ 1…0 | go to / send window to workspace (⌘ 0 mutes, so workspace 10 is reached with ⌘ A / ⌘ S) |
 | ⌘ ⇧ Space | switch focus between floating and tiled |
-| ⌘ \\ / ⌘ - | open the next window to the right / below |
+| ⌘ \\ | open the next window to the right |
 | ⌘ . | tiled: break the tabs apart (press again to flip the split direction) |
 | ⌘ , | tabbed: the whole workspace as tabs |
 | ⌘ [ / ⌘ ] | in tabs: previous / next tab (or click a tab) |
