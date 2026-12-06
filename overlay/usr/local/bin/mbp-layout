@@ -634,7 +634,9 @@ def write_islands(output, on):
         if names:
             bars = ", ".join(f"window#waybar.{n}" for n in names)
             boxes = ", ".join(f"window#waybar.{n} .modules-{side}" for n in names for side in ("left", "right"))
-            labels = ", ".join(f"window#waybar.{n} label" for n in names)
+            # every module's own content (text, and the tray's icons), so the
+            # tallest one grows too and the island with it
+            labels = ", ".join(f"window#waybar.{n} {w}" for n in names for w in ("label", "#tray"))
             css += (f"{bars} {{ background: transparent; }}\n"
                     f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
                     f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n}}\n"
