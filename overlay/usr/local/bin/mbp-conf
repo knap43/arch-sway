@@ -987,6 +987,10 @@ def generate(v=None):
         with open(path + ".tmp", "w") as f:
             f.write(text)
         os.replace(path + ".tmp", path)
+    islands = os.path.join(GENERATED, "waybar-islands.css")
+    if not os.path.exists(islands):            # mbp-layout tabs-feed writes it; style.css imports it
+        with open(islands, "w") as f:
+            f.write("/* Written by mbp-layout tabs-feed. */\n")
     gtk_settings(v)
     gtk_css_import()
     write_mousepad_scheme(v)

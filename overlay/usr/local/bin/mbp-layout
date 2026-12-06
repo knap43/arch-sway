@@ -523,6 +523,12 @@ def watch():
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
 # window), then signals that bar to read them again (cat, no Python).
 TAB_SLOTS = 8
+# On a display showing a floating workspace the bar turns into two islands (its
+# left and right modules, each boxed with the windows' border and gaps): the
+# feed writes this stylesheet, which style.css imports and Waybar reloads by
+# itself (reload_style_on_change). Displays are named by Waybar's class for them.
+ISLANDS_CSS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")),
+                           "mbp", "generated", "waybar-islands.css")
 TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9
 TAB_TITLE = 28                      # characters of a title shown
 
@@ -582,6 +588,63 @@ def mango_tabs(output, seen_focus):
     return [(c["id"], c.get("title") or c.get("appid") or "", c["id"] == shown) for c in wins]
 
 
+def output_floating(output):
+    """Is the workspace on this display in floating mode?"""
+    wm = compositor()
+    if wm == "sway":
+        name = next((o.get("current_workspace") for o in load(out("swaymsg", "-t", "get_outputs"), [])
+                     if o.get("name") == output), None)
+        return bool(name) and is_floating(name)
+    if wm == "hyprland":
+        mon = next((m for m in hyprctl_json("monitors") if m.get("name") == output), None)
+        wid = mon and (mon.get("activeWorkspace") or {}).get("id")
+        return wid is not None and is_floating(str(wid))
+    if wm == "mango":
+        mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+                    if m.get("name") == output), None)
+        key = mon and mango_key(mon)
+        return bool(key) and is_floating(key)
+    return False
+
+
+def write_islands(output, on):
+    """Mark this display as islands or not, and write the stylesheet for every
+    display marked (the feeds of all bars share it)."""
+    folder = os.path.join(RUNTIME, "mbp-islands")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        flag = os.path.join(folder, output.replace("/", "_"))
+        if on:
+            open(flag, "w").close()
+        elif os.path.exists(flag):
+            os.remove(flag)
+        names = sorted(n for n in os.listdir(folder) if not n.startswith(".")
+                       and all(ch.isalnum() or ch in "-_" for ch in n))
+        try:
+            border, gap, radius = (max(0, int(setting(k, d))) for k, d in
+                                   (("BORDER_WIDTH", "2"), ("GAPS_OUTER", "0"), ("ROUNDING", "0")))
+        except ValueError:
+            border, gap, radius = 2, 0, 0
+        gap = gap or 6                                   # islands need some gap, even with none set
+        css = "/* Written by mbp-layout tabs-feed: the bar as two islands on displays with a floating workspace. */\n"
+        if names:
+            bars = ", ".join(f"window#waybar.{n}" for n in names)
+            boxes = ", ".join(f"window#waybar.{n} .modules-{side}" for n in names for side in ("left", "right"))
+            css += (f"{bars} {{ background: transparent; }}\n"
+                    f"{boxes} {{\n    background: @bar_bg;\n    border: {border}px solid @accent;\n"
+                    f"    border-radius: {radius}px;\n    margin: {gap}px {gap}px 0 {gap}px;\n}}\n")
+        try:
+            if open(ISLANDS_CSS).read() == css:
+                return
+        except OSError:
+            pass
+        os.makedirs(os.path.dirname(ISLANDS_CSS), exist_ok=True)
+        with open(ISLANDS_CSS + ".tmp", "w") as f:
+            f.write(css)
+        os.replace(ISLANDS_CSS + ".tmp", ISLANDS_CSS)
+
+
 def tab_streams():
     wm = compositor()
     if wm == "sway":
@@ -628,15 +691,24 @@ def write_tabs(folder, tabs):
 
 
 def tabs_feed():
-    """Run by each bar (custom/tabs-feed): keeps its display's tab files up to date."""
+    """Run by each bar (custom/tabs-feed): keeps its display's tab files, and
+    whether its bar is two islands (floating workspace), up to date."""
     output = os.environ.get("WAYBAR_OUTPUT_NAME", "")
     wm, bar = compositor(), waybar_pid()
     if not output or not wm:
         return
     print(json.dumps({"text": ""}), flush=True)          # the module itself shows nothing
-    folder, seen_focus, shown = tabs_dir(output), {}, None
+    folder, seen_focus, shown, islands = tabs_dir(output), {}, None, None
     streams = tab_streams()
     while True:
+        floating = output_floating(output)
+        try:
+            looks = os.stat(SETTINGS).st_mtime_ns     # border width, gaps, rounding
+        except OSError:
+            looks = None
+        if (floating, looks) != islands:
+            islands = (floating, looks)
+            write_islands(output, floating)
         tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
                 else mango_tabs(output, seen_focus))
         if tabs != shown:

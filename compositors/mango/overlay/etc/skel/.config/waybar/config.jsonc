@@ -2,6 +2,9 @@
 {
     // the tabs (custom/tab#0 ...), shared by the three flavours
     "include": ["~/.config/waybar/tabs.jsonc"],
+    // style.css and what it imports reload by themselves when they change
+    // (the theme's colours, the islands on floating workspaces)
+    "reload_style_on_change": true,
     "layer": "top",
     "position": "top",
     "height": 22,
