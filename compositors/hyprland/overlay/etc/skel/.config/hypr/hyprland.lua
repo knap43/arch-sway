@@ -5,7 +5,6 @@
 -- Reference: https://wiki.hypr.land/configuring/ (checked against the wiki, Nov 2026)
 
 local mod  = "SUPER"
-local term = "foot"
 local menu = "fuzzel"
 
 -------------------------------------------------------------------------------
@@ -654,7 +653,7 @@ end)
 -- own) in the generated hyprland.lua; this table says what each action does.
 
 local ACTIONS = {
-    terminal        = run(term),
+    terminal        = run("mbp-terminal"),     -- in Thunar's folder, when it's focused
     launcher        = run(menu),
     files           = run("thunar"),
     browser         = run("flatpak run app.zen_browser.zen"),

@@ -642,6 +642,15 @@ def waybar_pid():
     return None
 
 
+def bar_title(title):
+    """Thunar's title is its folder's full path (for mbp-terminal): the bar
+    shows only the folder's name, the tooltip all of it."""
+    if title.endswith(" - Thunar") and title.startswith("/"):
+        path = title[:-len(" - Thunar")].rstrip("/")
+        return (os.path.basename(path) or "/") + " - Thunar"
+    return title
+
+
 def write_tabs(folder, tabs):
     os.makedirs(folder, exist_ok=True)
     more = len(tabs) - TAB_SLOTS
@@ -649,7 +658,8 @@ def write_tabs(folder, tabs):
         text, ident = "", ""
         if n < len(tabs) and not (more > 0 and n == TAB_SLOTS - 1):
             wid, title, shown = tabs[n]
-            short = title if len(title) <= TAB_TITLE else title[:TAB_TITLE - 1].rstrip() + "…"
+            short = bar_title(title)
+            short = short if len(short) <= TAB_TITLE else short[:TAB_TITLE - 1].rstrip() + "…"
             text = json.dumps({"text": markup(short), "tooltip": markup(title),
                                "class": "shown" if shown else "tab"})
             ident = str(wid)

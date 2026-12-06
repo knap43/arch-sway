@@ -120,7 +120,7 @@ sheet always shows the keys as they are now. The defaults:
 
 | Keys | Action |
 |---|---|
-| ⌘ D | terminal |
+| ⌘ D | terminal (with Thunar focused: in the folder it shows) |
 | ⌘ Space / ⌘ Q | app launcher |
 | ⌘ E / ⌘ B | Thunar / Zen Browser |
 | ⌘ V | clipboard history |

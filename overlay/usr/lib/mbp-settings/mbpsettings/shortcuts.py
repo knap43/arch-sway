@@ -40,7 +40,8 @@ CLIP = 'cliphist list | fuzzel --dmenu --prompt "Clipboard: " | cliphist decode 
 ZEN = "flatpak run app.zen_browser.zen"
 
 ACTIONS = [
-    Action("terminal", "Apps", "Terminal", ["Mod+d"], "exec $term", "spawn,foot"),
+    # in the folder Thunar shows, when it's focused (mbp-terminal)
+    Action("terminal", "Apps", "Terminal", ["Mod+d"], "exec mbp-terminal", "spawn,mbp-terminal"),
     Action("launcher", "Apps", "App launcher", ["Mod+space", "Mod+q"], "exec $menu", "spawn,fuzzel"),
     Action("files", "Apps", "Files", ["Mod+e"], "exec thunar", "spawn,thunar"),
     Action("browser", "Apps", "Web browser", ["Mod+b"], f"exec {ZEN}", f"spawn,{ZEN}"),
