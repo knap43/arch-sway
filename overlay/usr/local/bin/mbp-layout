@@ -591,32 +591,55 @@ def mango_tabs(output, seen_focus):
 
 
 def output_mode(output):
-    """The layout of the workspace on this display: tiled, tabbed or floating
-    (None if it can't be told)."""
+    """The layout of the workspace on this display (tiled, tabbed or floating;
+    None if it can't be told), and how many tiled windows it has."""
     wm = compositor()
     if wm == "sway":
         name = next((o.get("current_workspace") for o in load(out("swaymsg", "-t", "get_outputs"), [])
                      if o.get("name") == output), None)
         ws = name and sway_workspace(sway_tree(), name)
-        return sway_mode(ws) if ws else None
+        return (sway_mode(ws), len(sway_tiled(ws))) if ws else (None, 0)
     if wm == "hyprland":
         mon = next((m for m in hyprctl_json("monitors") if m.get("name") == output), None)
         wid = mon and (mon.get("activeWorkspace") or {}).get("id")
         if wid is None:
-            return None
-        if is_floating(str(wid)):
-            return "floating"
+            return None, 0
         tiled = [c for c in hyprctl_json("clients") if c.get("mapped", True)
                  and (c.get("workspace") or {}).get("id") == wid and not c.get("floating")]
+        if is_floating(str(wid)):
+            return "floating", len(tiled)
         if not tiled:
-            return default_mode()
+            return default_mode(), 0
         grouped = [c.get("grouped") or [] for c in tiled]
-        return "tabbed" if all(g and len(g) == len(tiled) for g in grouped) else "tiled"
+        return ("tabbed" if all(g and len(g) == len(tiled) for g in grouped) else "tiled"), len(tiled)
     if wm == "mango":
         mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
                     if m.get("name") == output), None)
-        return mango_mode(mon) if mon and mango_key(mon) else None
-    return None
+        if not mon or not mango_key(mon):
+            return None, 0
+        return mango_mode(mon), sum(1 for c in mango_clients(mon) if not c.get("is_floating"))
+    return None, 0
+
+
+def border_meets_bar(mode, tiled):
+    """Does a window's own top border sit right under the bar? Then the bar
+    leaves out its bottom border there, and the window's is the one line.
+    Tabbed windows fill the screen, bordered unless smart borders are on;
+    tiled ones touch the bar with no outer gap, and keep their borders, but
+    for a lone window with smart borders in sway and Hyprland (in Mango only
+    tabbed windows lose theirs)."""
+    if not tiled:
+        return False
+    smart = setting("SMART_BORDERS", "off") == "on"
+    if mode == "tabbed":
+        return not smart
+    if mode == "tiled":
+        try:
+            gapless = int(setting("GAPS_OUTER", "0")) == 0
+        except ValueError:
+            gapless = False
+        return gapless and not (smart and tiled == 1 and compositor() in ("sway", "hyprland"))
+    return False
 
 
 def islands_wanted(mode):
@@ -634,9 +657,10 @@ def island_gap():
 
 
 def write_islands(output, mode):
-    """Mark this display as islands (mode: the workspace's layout) or not
-    (None), and write the stylesheet for every display marked (the feeds of
-    all bars share it)."""
+    """Mark this display as islands ("floating"), as a plain bar without its
+    bottom border ("merged": a window's top border takes its place), or
+    neither (None), and write the stylesheet for every display marked (the
+    feeds of all bars share it)."""
     folder = os.path.join(RUNTIME, "mbp-islands")
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, ".lock"), "w") as lock:
@@ -661,6 +685,10 @@ def write_islands(output, mode):
             border, radius = 2, 0
         gap = island_gap()
         css = "/* Written by mbp-layout tabs-feed: the bar as two islands on displays with a floating workspace. */\n"
+        merged = [n for n, m in modes.items() if m == "merged"]
+        if merged:
+            css += ", ".join(f"window#waybar.{n}" for n in merged) + " { border-bottom: none; }\n"
+        modes = {n: m for n, m in modes.items() if m != "merged"}
         if modes:
             names = list(modes)
             bars = ", ".join(f"window#waybar.{n}" for n in names)
@@ -745,8 +773,8 @@ def tabs_feed():
             looks = os.stat(SETTINGS).st_mtime_ns     # border width, gaps, rounding
         except OSError:
             looks = None
-        mode = output_mode(output)
-        wanted = mode if islands_wanted(mode) else None
+        mode, tiled = output_mode(output)
+        wanted = mode if islands_wanted(mode) else ("merged" if border_meets_bar(mode, tiled) else None)
         if (wanted, looks) != islands:
             islands = (wanted, looks)
             write_islands(output, wanted)

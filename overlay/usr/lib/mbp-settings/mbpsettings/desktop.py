@@ -94,6 +94,9 @@ def appearance(win, conf):
                      "Tabbed layout, or a lone tiled window; floating windows keep theirs"))
     g.add(spin_row(conf, "GAPS_INNER", "Gaps between windows (px)", "Tiled mode only; tabbed windows fill the screen"))
     g.add(spin_row(conf, "GAPS_OUTER", "Gaps at the screen edges (px)", "Tiled mode only, too"))
+    g.add(switch_row(conf, "BAR_BORDER", "Line under the bar",
+                     "Tiled and tabbed: as wide as window borders, in the accent colour; "
+                     "a window's own top border right under the bar takes its place"))
     g.add(spin_row(conf, "BAR_GAP", "Bar gap (px)",
                    "Floating mode: the bar becomes two islands, this far from the screen's edges"))
 
