@@ -843,7 +843,9 @@ def tether_style(v):
     path = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "tether", "style.css")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w") as f:
-        f.write(f"/* {HEADER} */\n" + style.tether_css(v["THEME"], v["ACCENT"]))
+        t = theme(v)
+        f.write(f"/* {HEADER} */\n" + style.tether_css(v["THEME"], v["ACCENT"],
+                                                       (t["background"], t["foreground"], v["TERMINAL_OPACITY"])))
     os.replace(path + ".tmp", path)
 
 
@@ -981,7 +983,7 @@ def main(argv):
         v = load()
         t, (a, a_text) = theme(v), accent(v)
         print(json.dumps({"background": t["background"], "foreground": t["foreground"],
-                          "accent": a, "accent_text": a_text}))
+                          "accent": a, "accent_text": a_text, "opacity": v["TERMINAL_OPACITY"]}))
     elif cmd == "floating":
         # mbp-layout: floating mode switched on or off for a Mango tag
         v = load()

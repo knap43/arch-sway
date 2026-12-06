@@ -50,7 +50,10 @@ LIGHT_COLOURS = """
 
 BASE_CSS = """
 * { border-radius: 0; }
-window, .background, .view, preferencespage, scrolledwindow { background-color: @window_bg_color; }
+/* Only the window paints the background: see-through (desktop_colours) without
+   the layers inside it adding up */
+window, window.background { background-color: @window_bg_color; }
+window .background, .view, preferencespage, scrolledwindow, toolbarview, navigation-view { background-color: transparent; }
 headerbar { background-color: @mbp_raised; box-shadow: none; border-bottom: 1px solid @mbp_border; min-height: 38px; }
 .navigation-sidebar { background-color: @mbp_sidebar; padding: 6px 0; }
 .navigation-sidebar row { padding: 8px 12px; margin: 0; }
@@ -67,7 +70,7 @@ switch { border-radius: 9999px; }
 switch slider { border-radius: 9999px; }
 scale trough, scale highlight { border-radius: 0; }
 scale slider { border-radius: 9999px; }
-toast { border-radius: 0; background-color: @mbp_raised; border: 1px solid @accent_bg_color; }
+toast { border-radius: 0; background-color: @popover_bg_color; border: 1px solid @accent_bg_color; }
 dialog-host > dialog, dialog .dialog-contents, window.dialog, alertdialog sheet, sheet { border-radius: 0; }
 popover contents, popover > arrow { border-radius: 0; }
 """
@@ -82,8 +85,43 @@ tabbar tab:selected, viewswitcher button:checked { border-color: @mbp_border; ba
 """
 
 
-def colours(theme):
-    return LIGHT_COLOURS if theme == "light" else DARK_COLOURS
+def colours(theme, desktop=None):
+    """The colours for the theme: light, or dark, which, given the desktop's
+    (background, text, opacity), follows those: the terminal's and the bar's."""
+    if theme == "light":
+        return LIGHT_COLOURS
+    return desktop_colours(*desktop) if desktop else DARK_COLOURS
+
+
+def desktop_colours(bg, fg, opacity):
+    """libadwaita's colours from the desktop's background and text colours: the
+    window as see-through as the terminal; what lies on it (headerbar, sidebar,
+    cards, buttons) a faint tint of the text colour, so it doesn't add up;
+    popovers and dialogs, their own surfaces, solid."""
+    bg, fg = "#" + bg.lstrip("#"), "#" + fg.lstrip("#")
+    try:
+        op = max(0.0, min(1.0, float(opacity)))
+    except (TypeError, ValueError):
+        op = 1.0
+
+    def mix(f):
+        a, b = (tuple(int(c[i:i + 2], 16) for i in (1, 3, 5)) for c in (bg, fg))
+        return "#" + "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(a, b))
+
+    def tint(f):
+        return f"alpha({fg}, {f})"
+    named = {
+        "window_bg_color": f"alpha({bg}, {op})", "window_fg_color": fg,
+        "view_bg_color": f"alpha({bg}, {op})", "view_fg_color": fg,
+        "headerbar_bg_color": tint(0.05), "headerbar_fg_color": fg, "headerbar_backdrop_color": tint(0.03),
+        "sidebar_bg_color": tint(0.03), "sidebar_fg_color": fg, "card_bg_color": tint(0.05), "card_fg_color": fg,
+        "popover_bg_color": mix(0.08), "popover_fg_color": fg, "dialog_bg_color": mix(0.06), "dialog_fg_color": fg,
+        "mbp_sidebar": tint(0.03), "mbp_raised": tint(0.05), "mbp_hover": tint(0.09),
+        "mbp_button": tint(0.12), "mbp_border": tint(0.12),
+    }
+    # libadwaita 1.6+ draws with CSS variables (--window-bg-color, ...): the same
+    variables = "".join(f"--{k.replace('_', '-')}: {v}; " for k, v in named.items() if not k.startswith("mbp_"))
+    return "".join(f"@define-color {k} {v};\n" for k, v in named.items()) + f":root {{ {variables}}}\n"
 
 
 def accent_pair(name):
@@ -104,5 +142,5 @@ def accent_css(name):
     return f"@define-color accent_bg_color {bg}; @define-color accent_fg_color {fg}; @define-color accent_color {bg};\n"
 
 
-def tether_css(theme, accent):
-    return colours(theme) + accent_css(accent) + BASE_CSS + TETHER_CSS
+def tether_css(theme, accent, desktop=None):
+    return colours(theme, desktop) + accent_css(accent) + BASE_CSS + TETHER_CSS

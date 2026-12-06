@@ -43,19 +43,32 @@ button.accent-swatch:checked { border-color: @window_fg_color; }
 
 
 _accent_provider = Gtk.CssProvider()
+_base_provider = Gtk.CssProvider()
+
+
+def set_colours(*_):
+    """The window's colours: light, or the desktop's background and text colours,
+    as see-through as the terminal (again whenever those settings change)."""
+    import json
+    from .common import run
+    theme = run("mbp-conf", "get", "THEME").stdout.strip() or "dark"
+    try:
+        c = json.loads(run("mbp-conf", "colours").stdout)
+        desktop = (c["background"], c["foreground"], c.get("opacity", "1"))
+    except (ValueError, KeyError):
+        desktop = None
+    Adw.StyleManager.get_default().set_color_scheme(
+        Adw.ColorScheme.FORCE_LIGHT if theme == "light" else Adw.ColorScheme.FORCE_DARK)
+    _base_provider.load_from_string(colours(theme, desktop) + BASE_CSS + APP_CSS)
 
 
 def install_style():
     """The desktop's look for every window of the app."""
     from .common import run
-    theme = run("mbp-conf", "get", "THEME").stdout.strip() or "dark"
     accent = run("mbp-conf", "get", "ACCENT").stdout.strip() or "blue"
-    dark = theme != "light"
-    Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK if dark else Adw.ColorScheme.FORCE_LIGHT)
-    base = Gtk.CssProvider()
-    base.load_from_string(colours(theme) + BASE_CSS + APP_CSS)
+    set_colours()
     display = Gdk.Display.get_default()
-    Gtk.StyleContext.add_provider_for_display(display, base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    Gtk.StyleContext.add_provider_for_display(display, _base_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     Gtk.StyleContext.add_provider_for_display(display, _accent_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
     set_accent(accent)
 
@@ -70,6 +83,8 @@ class Window(Adw.ApplicationWindow):
         self.flavour = compositor()
         self.conf = Conf(self)
         self.built = {}
+        for key in ("THEME", "COLOUR_THEME", "BG_COLOUR", "FG_COLOUR", "TERMINAL_OPACITY"):
+            self.conf.on_change(key, set_colours)
 
         self.toasts = Adw.ToastOverlay()
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
