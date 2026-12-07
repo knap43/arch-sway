@@ -663,6 +663,9 @@ local ACTIONS = {
     close           = hl.dsp.window.close(),
     next_window     = function() tab_or_window(true) end, -- the next window here (or tab)
     layout_menu     = run("mbp-layout menu"),            -- pick tiled, tabbed or floating
+    layout_floating = function() mbp_layout("floating") end,
+    layout_tabbed   = function() mbp_layout("tabbed") end,
+    layout_tiled    = function() mbp_layout("tiled") end,
     layout_toggle   = leaving_floating_or(tabs_or_tiles), -- tabbed <-> tiled (floating: tiled)
     fullscreen      = hl.dsp.window.fullscreen(),
     float           = hl.dsp.window.float({ action = "toggle" }),
@@ -707,6 +710,9 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "F", action = "fullscreen" },
     { mod = true, mods = "SHIFT", key = "F", action = "float" },
     { mod = true, mods = "", key = "G", action = "layout_menu" },
+    { mod = true, mods = "", key = "Z", action = "layout_floating" },
+    { mod = true, mods = "", key = "X", action = "layout_tabbed" },
+    { mod = true, mods = "", key = "C", action = "layout_tiled" },
     { mod = true, mods = "", key = "Return", action = "left_half" },
     { mod = true, mods = "SHIFT", key = "Tab", action = "cycle_windows" },
     { mod = true, mods = "SHIFT", key = "grave", action = "scratchpad_move" },

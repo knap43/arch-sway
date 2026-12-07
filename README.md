@@ -130,6 +130,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
 | ⌘ G | layout menu for this workspace: tiled, tabbed or floating (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
+| ⌘ Z / ⌘ X / ⌘ C | this workspace's layout: floating / tabbed / tiled (as in the ⌘ G menu) |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
 | ⌘ ⇧ Q | Mango: overview of every window (pick one, Enter for the focused one, or Esc or ⌘ ⇧ Q to leave; the bar stays as it was) |
