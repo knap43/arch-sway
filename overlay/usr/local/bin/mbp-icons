@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Monochrome folder and file icons in the desktop's colours.
+"""Flat folder and file icons in the desktop's colours.
 
   mbp-icons BACKGROUND TEXT [--force]     (colours as rrggbb)
 
-Makes the icon theme "mbp-mono" in ~/.local/share/icons from Papirus's
-folder (places) and file (mimetypes) icons, every colour in them turned
-into a shade between a dim one and TEXT by its lightness, so the shapes
-and symbols stay readable in one hue. Everything else comes from Adwaita.
-mbp-conf runs it, in the background, when the colours change; it does
-nothing if the theme is already made in these colours."""
+Makes the icon theme "mbp-mono" in ~/.local/share/icons: plain silhouettes,
+drawn here. Folders are a solid folder shape (the trash a bin); files a solid
+page with a cut corner, their type cut out of it as a short label: the usual
+extension (PDF, MP3, ZIP; from shared-mime-info), or for a broad kind with
+none, AUD, VID, IMG, TXT and the like. At 16 to 24 px there's no room for a
+label: a plain page. Everything else (the symbolic icons, programs) comes from
+Adwaita. mbp-conf runs it, in the background, when the colours change; it
+does nothing if the theme is already made in these colours."""
 import os
 import re
 import shutil
@@ -16,16 +18,36 @@ import subprocess
 import sys
 import tempfile
 
-SOURCE = "/usr/share/icons/Papirus"
 NAME = "mbp-mono"
-SIZES = ["16x16", "22x22", "24x24", "32x32", "48x48", "64x64"]
-CONTEXTS = {"places": "Places", "mimetypes": "MimeTypes"}
-VERSION = "1"                      # bump to remake every theme after changing how
-# Papirus's other folder colours (folder-blue-..., folder-red-...): only the default ones are needed
-VARIANT = re.compile(r"^folder-(adwaita|black|blue|bluegrey|breeze|brown|carmine|cyan|darkcyan|deeporange|green|"
-                     r"grey|indigo|magenta|nordic|orange|palebrown|paleorange|pink|red|teal|violet|white|"
-                     r"yaru|yellow)(-|\.)")
-HEX = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
+SIZES = [16, 22, 24, 32, 48, 64]
+LABEL_FROM = 32                    # px: smaller icons get no label
+VERSION = "2"                      # bump to remake every theme after changing the drawings
+GLOBS = "/usr/share/mime/globs2"
+GENERIC = "/usr/share/mime/generic-icons"
+ALIASES = "/usr/share/mime/aliases"
+
+FOLDERS = ["folder", "folder-open", "folder-remote", "folder-documents", "folder-download",
+           "folder-music", "folder-pictures", "folder-videos", "folder-publicshare",
+           "folder-templates", "folder-saved-search", "folder-drag-accept", "folder-visiting",
+           "user-home", "user-desktop", "inode-directory"]
+TRASH = ["user-trash", "user-trash-full"]
+# Icons GTK falls back to for a type without its own (shared-mime-info's
+# generic icons), and the label each gets
+GENERIC_LABELS = {
+    "text-x-generic": "TXT", "text-x-script": "", "text-html": "HTML",
+    "audio-x-generic": "AUD", "video-x-generic": "VID", "image-x-generic": "IMG",
+    "package-x-generic": "ZIP", "application-x-executable": "BIN", "font-x-generic": "FONT",
+    "x-office-document": "DOC", "x-office-spreadsheet": "XLS", "x-office-presentation": "PPT",
+    "x-office-addressbook": "", "x-office-calendar": "", "application-x-generic": "",
+    "application-octet-stream": "", "unknown": "", "text-x-preview": "",
+}
+LABEL_FIXES = {"image-jpeg": "JPG", "application-javascript": "JS", "text-javascript": "JS"}     # where the rule above picks a rarer one
+KIND_LABELS = {"audio": "AUD", "video": "VID", "image": "IMG", "text": "TXT", "font": "FONT"}
+
+FOLDER = ("M10 12H23.5L28.5 17H54A4 4 0 0 1 58 21V50A4 4 0 0 1 54 54H10"
+          "A4 4 0 0 1 6 50V16A4 4 0 0 1 10 12Z")
+PAGE = "M15 6H39L52 19V55A3 3 0 0 1 49 58H15A3 3 0 0 1 12 55V9A3 3 0 0 1 15 6Z"
+BIN = "M27 7H37V11H48V17H16V11H27ZM19 20H45L42.5 55A3 3 0 0 1 39.5 58H24.5A3 3 0 0 1 21.5 55Z"
 
 
 def rgb(h):
@@ -36,9 +58,78 @@ def mix(a, b, f):
     return "".join(f"{round(x + (y - x) * f):02x}" for x, y in zip(rgb(a), rgb(b)))
 
 
-def lightness(h):
-    r, g, b = (c / 255 for c in rgb(h))
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+def svg(size, body):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+            f'viewBox="0 0 64 64">{body}</svg>\n')
+
+
+def shape(size, path, colour):
+    return svg(size, f'<path d="{path}" fill="#{colour}"/>')
+
+
+def page(size, label, colour):
+    """The page, its label cut out (a mask: what's black in it shows through)."""
+    if not label or size < LABEL_FROM:
+        return shape(size, PAGE, colour)
+    font = {1: 20, 2: 18, 3: 15, 4: 12}[len(label)]
+    return svg(size, '<mask id="m"><path d="' + PAGE + '" fill="#fff"/>'
+                     f'<text x="32" y="{42 + font * 0.35:.1f}" text-anchor="middle" '
+                     f'font-family="sans-serif" font-weight="bold" font-size="{font}" '
+                     f'fill="#000">{label}</text></mask>'
+                     f'<rect width="64" height="64" fill="#{colour}" mask="url(#m)"/>')
+
+
+def mime_labels():
+    """icon name -> label, for every type shared-mime-info knows, and its
+    generic icons."""
+    best = {}                                  # mime -> (weight, extension)
+    named = {}                                 # mime -> the extension its own name is (video/mp4: MP4)
+    try:
+        lines = open(GLOBS, encoding="utf-8").read().splitlines()
+    except OSError:
+        lines = []
+    for line in lines:
+        if line.startswith("#"):
+            continue
+        parts = line.split(":")
+        if len(parts) < 3:
+            continue
+        weight, mime, glob = parts[0], parts[1], parts[2]
+        m = re.fullmatch(r"\*\.([A-Za-z0-9]{1,4})", glob)
+        if not m:
+            best.setdefault(mime, (-1, ""))
+            continue
+        w, ext = int(weight) if weight.isdigit() else 0, m.group(1).upper()
+        sub = mime.split("/")[-1].lower()
+        if ext.lower() in (sub, sub.removeprefix("x-")):
+            named[mime] = ext
+        have = best.get(mime, (-1, ""))
+        # the most likely extension; of equally likely ones three letters, then
+        # two, then four (PY, not WSGI), then the first listed
+        rank = {3: 0, 2: 1, 4: 2}.get
+        if w > have[0] or (w == have[0] and (not have[1] or rank(len(ext), 3) < rank(len(have[1]), 3))):
+            best[mime] = (w, ext)
+    labels = dict(GENERIC_LABELS)
+    for mime, (_, ext) in best.items():
+        kind = mime.split("/")[0]
+        labels[mime.replace("/", "-")] = named.get(mime) or ext or KIND_LABELS.get(kind, "")
+    labels.update(LABEL_FIXES)
+    try:                                       # older names of the types, as their type
+        for line in open(ALIASES, encoding="utf-8"):
+            parts = line.split()
+            if len(parts) == 2 and parts[1].replace("/", "-") in labels:
+                labels.setdefault(parts[0].replace("/", "-"), labels[parts[1].replace("/", "-")])
+    except OSError:
+        pass
+    try:                                       # the generic icons themselves
+        for line in open(GENERIC, encoding="utf-8"):
+            icon = line.strip().split(":")[-1]
+            labels.setdefault(icon, KIND_LABELS.get(icon.split("-")[0], ""))
+    except OSError:
+        pass
+    for name in FOLDERS:
+        labels.pop(name, None)
+    return labels
 
 
 def main(argv):
@@ -54,53 +145,43 @@ def main(argv):
             return
     except OSError:
         pass
-    if not os.path.isdir(SOURCE):
-        sys.exit("mbp-icons: Papirus isn't installed (sudo pacman -S papirus-icon-theme)")
 
-    dim = mix(bg, fg, 0.3)
-    cache = {}
-
-    def recolour(m):
-        h = m.group(1)
-        if len(h) == 3:
-            h = "".join(c * 2 for c in h)
-        h = h.lower()
-        if h not in cache:
-            cache[h] = "#" + mix(dim, fg, lightness(h))
-        return cache[h]
+    folder_colour = mix(bg, fg, 0.85)
+    file_colour = mix(bg, fg, 0.65)
+    labels = mime_labels()
 
     os.makedirs(os.path.dirname(target), exist_ok=True)
     work = tempfile.mkdtemp(prefix=f".{NAME}-", dir=os.path.dirname(target))
     dirs = []
     for size in SIZES:
-        for ctx in CONTEXTS:
-            src = os.path.join(SOURCE, size, ctx)
-            if not os.path.isdir(src):
-                continue
-            out = os.path.join(work, size, ctx)
-            os.makedirs(out)
-            dirs.append((f"{size}/{ctx}", size.split("x")[0], CONTEXTS[ctx]))
-            written = {}                       # the real file -> the name it was written as
-            for name in sorted(os.listdir(src)):
-                if not name.endswith(".svg") or VARIANT.match(name):
-                    continue
-                real = os.path.realpath(os.path.join(src, name))
-                if not os.path.isfile(real):
-                    continue
-                if real in written:            # the same picture under another name: a link
-                    os.symlink(written[real], os.path.join(out, name))
-                    continue
-                try:
-                    svg = open(real, encoding="utf-8").read()
-                except (OSError, UnicodeDecodeError):
-                    continue
-                with open(os.path.join(out, name), "w", encoding="utf-8") as f:
-                    f.write(HEX.sub(recolour, svg))
-                written[real] = name
+        places = os.path.join(work, f"{size}x{size}", "places")
+        mimes = os.path.join(work, f"{size}x{size}", "mimetypes")
+        os.makedirs(places)
+        os.makedirs(mimes)
+        dirs += [(f"{size}x{size}/places", size, "Places"), (f"{size}x{size}/mimetypes", size, "MimeTypes")]
+
+        def write(folder, name, text, written):
+            # the same picture under another name: a link to the first
+            if text in written:
+                os.symlink(written[text], os.path.join(folder, name + ".svg"))
+                return
+            with open(os.path.join(folder, name + ".svg"), "w", encoding="utf-8") as f:
+                f.write(text)
+            written[text] = name + ".svg"
+
+        written = {}
+        for name in FOLDERS:
+            write(places if name != "inode-directory" else mimes, name, shape(size, FOLDER, folder_colour),
+                  written if name != "inode-directory" else {})
+        for name in TRASH:
+            write(places, name, shape(size, BIN, folder_colour), written)
+        written = {}
+        for name, label in sorted(labels.items()):
+            write(mimes, name, page(size, label, file_colour), written)
 
     with open(os.path.join(work, "index.theme"), "w") as f:
         f.write("[Icon Theme]\nName=mbp-mono\n"
-                "Comment=Papirus's folder and file icons in the desktop's colours (made by mbp-icons)\n"
+                "Comment=Flat folder and file icons in the desktop's colours (made by mbp-icons)\n"
                 "Inherits=Adwaita,hicolor\n\nDirectories=" + ",".join(d for d, _, _ in dirs) + "\n")
         for d, size, ctx in dirs:
             f.write(f"\n[{d}]\nSize={size}\nContext={ctx}\nType=Fixed\n")

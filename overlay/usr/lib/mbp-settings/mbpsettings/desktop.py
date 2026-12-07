@@ -81,8 +81,8 @@ def appearance(win, conf):
                      "The terminal, the bar and menus"))
     g.add(colour_row(conf, "FG_COLOUR", "foreground", "Text colour",
                      "The terminal, the bar and menus"))
-    g.add(switch_row(conf, "MONO_ICONS", "Monochrome folder and file icons",
-                     "In the background and text colours above; off: the usual colourful ones"))
+    g.add(switch_row(conf, "MONO_ICONS", "Flat folder and file icons",
+                     "Plain shapes in the colours above, file types as labels (PDF, MP3); off: the usual colourful ones"))
     g.add(combo_row(conf, "TERMINAL_OPACITY", {"1": "Opaque", "0.95": "95%", "0.9": "90%", "0.85": "85%",
                                                "0.8": "80%", "0.7": "70%"},
                     "Terminal, menu and bar opacity",

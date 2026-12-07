@@ -129,8 +129,8 @@ SCHEMA = [
     ("BLUR_STRENGTH", "Appearance", "Blur strength", "choice", "strong", list(BLUR_LEVELS),
      "How blurred what's behind is: more blur takes more passes, costing more GPU time."),
     ("SHADOWS", "Appearance", "Window and bar shadows", "bool", "off", None, FX),
-    ("MONO_ICONS", "Appearance", "Monochrome folder and file icons", "bool", "on", None,
-     "Papirus's, in the background and text colours (mbp-icons); off: Adwaita's."),
+    ("MONO_ICONS", "Appearance", "Flat folder and file icons", "bool", "on", None,
+     "Plain silhouettes in the background and text colours, file types as labels (mbp-icons); off: Adwaita's."),
     ("LOCK_BLUR", "Appearance", "Lock screen: blurred wallpaper (off: dimmed)", "bool", "on", None,
      "A blurred copy of the wallpaper behind the clock, made when the wallpaper changes."),
     ("TERMINAL_OPACITY", "Appearance", "Terminal (foot), menu (fuzzel) and bar opacity", "choice", "1",
@@ -937,7 +937,7 @@ def gtk_css_import():
 
 
 def icon_theme(v):
-    """mbp-mono (Papirus's folder and file icons in the desktop's colours, made
+    """mbp-mono (flat folder and file icons in the desktop's colours, made
     by mbp-icons, which does nothing when they are made already), or Adwaita."""
     if on(v, "MONO_ICONS"):
         t = theme(v)
