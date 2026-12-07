@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""External drives (USB sticks, SD cards, USB disks) in the bar: an icon while
+one is plugged in (custom/drives, in waybar/tabs.jsonc).
+
+  mbp-drives watch   for the bar: a line of JSON whenever drives come or go,
+                     get mounted or unmounted (udisksctl monitor)
+  mbp-drives open    click: opens the drive in Thunar, mounting it if needed
+  mbp-drives eject   right-click: unmounts the drive and powers it off, so it
+                     can be pulled out
+With several drives (or a drive with several partitions) a menu asks which.
+udiskie (mbp-session-start) mounts what's plugged in and says so."""
+import json
+import os
+import re
+import select
+import subprocess
+import sys
+
+ICON = "\U000f0553"          # Nerd Font: USB flash drive
+MENU_CONFIG = "/usr/local/share/mbp/fuzzel-menu.ini"
+
+
+def run(*cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def drives():
+    """[(disk, [partition, ...])] of the removable or hot-plugged disks; each
+    is lsblk's dict (path, label, size, mountpoint, ...)."""
+    r = run("lsblk", "-J", "-o", "NAME,PATH,LABEL,MODEL,VENDOR,SIZE,MOUNTPOINT,FSTYPE,TYPE,RM,HOTPLUG")
+    try:
+        disks = json.loads(r.stdout)["blockdevices"] if r else []
+    except ValueError:
+        return []
+    found = []
+    for d in disks:
+        if d.get("type") != "disk" or not (d.get("rm") or d.get("hotplug")):
+            continue
+        parts = [p for p in [d] + (d.get("children") or []) if p.get("fstype")]
+        if parts:
+            found.append((d, parts))
+    return found
+
+
+def name(part, disk):
+    model = " ".join(filter(None, [(disk.get("vendor") or "").strip(), (disk.get("model") or "").strip()]))
+    return part.get("label") or model or os.path.basename(part["path"])
+
+
+def state():
+    found = drives()
+    if not found:
+        return {"text": ""}                                  # hidden
+    lines = []
+    for disk, parts in found:
+        for p in parts:
+            where = p.get("mountpoint") or "not mounted"
+            lines.append(f"{name(p, disk)} ({p.get('size')}): {where}")
+    count = sum(len(parts) for _, parts in found)
+    text = f"| {ICON}" + (f" {count}" if count > 1 else "")
+    tooltip = "\n".join(lines) + "\n\nClick: open in Thunar · Right-click: eject"
+    return {"text": text, "tooltip": tooltip.replace("&", "&amp;").replace("<", "&lt;")}
+
+
+def watch():
+    shown = None
+
+    def show():
+        nonlocal shown
+        now = json.dumps(state())
+        if now != shown:
+            print(now, flush=True)
+            shown = now
+
+    show()
+    mon = subprocess.Popen(["udisksctl", "monitor"], stdout=subprocess.PIPE, text=True)
+    while True:
+        if not select.select([mon.stdout], [], [], 30)[0]:
+            show()                       # now and then anyway, should an event go missing
+            continue
+        if not mon.stdout.readline():
+            return                       # udisks went away: waybar restarts this
+        # a plug-in brings a burst of events: answer once it has settled
+        while select.select([mon.stdout], [], [], 0.4)[0]:
+            if not mon.stdout.readline():
+                return
+        show()
+
+
+def choose(options, prompt):
+    """One of {label: value}: the only one, or what the menu picks (None: none)."""
+    if len(options) <= 1:
+        return next(iter(options.values()), None)
+    cmd = ["fuzzel", "--dmenu", "--prompt", prompt, "--lines", str(len(options)), "--width", "40"]
+    if os.path.isfile(MENU_CONFIG):
+        cmd.insert(1, f"--config={MENU_CONFIG}")
+    picked = subprocess.run(cmd, input="".join(k + "\n" for k in options), capture_output=True, text=True).stdout.strip()
+    return options.get(picked)
+
+
+def notify(text, urgent=False):
+    subprocess.run(["notify-send", "-a", "Drives", *(["-u", "critical"] if urgent else []), text])
+
+
+def open_drive():
+    parts = {f"{name(p, d)} ({p.get('size')})": p for d, ps in drives() for p in ps}
+    p = choose(parts, "Open: ")
+    if not p:
+        return
+    where = p.get("mountpoint")
+    if not where:
+        r = run("udisksctl", "mount", "-b", p["path"])
+        m = r and re.search(r" at (/.*?)\.?$", r.stdout.strip())
+        if not m:
+            notify(f"Couldn't mount {name(p, {})}: {(r.stderr if r else '').strip()}", urgent=True)
+            return
+        where = m.group(1)
+    subprocess.Popen(["thunar", where], start_new_session=True)
+
+
+def eject():
+    found = drives()
+    labels = {}
+    for d, ps in found:
+        label = ", ".join(name(p, d) for p in ps)
+        labels[f"{label} ({d.get('size')})"] = (d, ps)
+    picked = choose(labels, "Eject: ")
+    if not picked:
+        return
+    disk, parts = picked
+    for p in parts:
+        if p.get("mountpoint"):
+            r = run("udisksctl", "unmount", "-b", p["path"])
+            if not r or r.returncode:
+                err = (r.stderr if r else "").strip()
+                busy = "busy" in err.lower()
+                notify(f"Couldn't unmount {name(p, disk)}: "
+                       + ("a program is still using it; close it and try again" if busy else err), urgent=True)
+                return
+    r = run("udisksctl", "power-off", "-b", disk["path"])
+    what = ", ".join(name(p, disk) for p in parts)
+    if r and r.returncode == 0:
+        notify(f"{what}: safe to remove")
+    else:
+        notify(f"{what}: unmounted, safe to remove")   # some readers can't power off
+
+
+def main(argv):
+    cmd = argv[0] if argv else ""
+    if cmd == "watch":
+        watch()
+    elif cmd == "open":
+        open_drive()
+    elif cmd == "eject":
+        eject()
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

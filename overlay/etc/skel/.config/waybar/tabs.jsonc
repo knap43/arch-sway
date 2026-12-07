@@ -5,6 +5,14 @@
 // Mango's bar also takes its workspace buttons from the feed (custom/ws#1 ...
 // #9, in place of mango/workspaces), so they stay as they were in the overview.
 {
+    // External drives: an icon while one is plugged in (mbp-drives); also shared
+    "custom/drives": {
+        "exec": "mbp-drives watch",
+        "return-type": "json",
+        "restart-interval": 5,
+        "on-click": "mbp-drives open",
+        "on-click-right": "mbp-drives eject"
+    },
     "custom/tabs-feed": {
         "exec": "mbp-layout tabs-feed",
         "return-type": "json",

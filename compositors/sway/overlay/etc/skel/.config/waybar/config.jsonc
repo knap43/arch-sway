@@ -31,6 +31,7 @@
         "battery",
         "cpu",
         "memory",
+        "custom/drives",
         "custom/tray-sep",
         "tray",
         "network",

@@ -90,7 +90,7 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 | Shell | fish (starts the compositor on tty1) |
 | Audio | PipeWire + WirePlumber, pavucontrol |
 | Power | TLP, zram swap (zstd); lock at 5 min idle, screen off at 10, suspend at 15 on battery; battery warnings at 15% and 5% |
-| Devices | USB drives auto-mount (udiskie, tray icon), Bluetooth in Settings with an icon in the bar (on, off, connected; blueman handles pairing prompts and file transfers), touchpad tap-to-click, TrackPoint |
+| Devices | USB drives and SD cards auto-mount (udiskie) and show as an icon in the bar while plugged in: click opens one in Thunar, right-click ejects it (unmounts and powers it off), Bluetooth in Settings with an icon in the bar (on, off, connected; blueman handles pairing prompts and file transfers), touchpad tap-to-click, TrackPoint |
 | Apps | btop, fastfetch, nnn (terminal file manager), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin and Vimium; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it; Shift+Z, X, C, V show the playlist, library, track and search, from the search too: a patched build, `pkgbuilds/kew-mbp`), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder), Ristretto, Zathura, Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
 | Dev | git, base-devel, vim, Python + PyGObject, GTK 4, libadwaita |
 | Boot | systemd-boot on UEFI (GRUB if booted in legacy/BIOS mode) |

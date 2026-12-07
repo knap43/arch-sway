@@ -27,7 +27,9 @@ gsettings set org.gnome.desktop.interface text-scaling-factor "$(mbp-conf get TE
 bg mako
 bg /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 bg wl-paste --watch cliphist store
-bg udiskie --smart-tray
+# mounts drives as they're plugged in, and says so; no tray icon: the bar has
+# its own (custom/drives, mbp-drives)
+bg udiskie --no-tray
 # Wi-Fi and Bluetooth are icons in the bar (click: Settings), so the applets
 # draw none: nm-applet isn't started (Settings asks for Wi-Fi passwords), and
 # blueman-applet runs without its tray icon, for pairing prompts and transfers.
