@@ -2,8 +2,9 @@
 """External drives (USB sticks, SD cards, USB disks) in the bar: an icon while
 one is plugged in (custom/drives, in waybar/tabs.jsonc).
 
-  mbp-drives watch   for the bar: a line of JSON whenever drives come or go,
-                     get mounted or unmounted (udisksctl monitor)
+  mbp-drives watch   a line of JSON whenever drives come or go, get mounted or
+                     unmounted (udisksctl monitor); the bar itself has
+                     mbp-layout bar write it to a file (state(), below)
   mbp-drives open    click: opens the drive in Thunar, mounting it if needed
   mbp-drives eject   right-click: unmounts the drive and powers it off, so it
                      can be pulled out

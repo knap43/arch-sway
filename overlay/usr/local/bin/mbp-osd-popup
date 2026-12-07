@@ -5,7 +5,10 @@ bottom of the screen for a second, in the desktop's colours.
 mbp-osd writes "LEVEL KIND" lines (KIND: volume, muted, brightness,
 keyboard) into $XDG_RUNTIME_DIR/wob.sock, which mbp-session-start makes;
 this reads them. Colours: ~/.config/mbp/generated/osd.css (mbp-conf).
-Should GTK's layer shell be missing, it hands the pipe to wob instead."""
+GTK draws it in software (GSK_RENDERER=cairo): ~30 MB, against ~200 MB with
+OpenGL, for a box and a bar. On a machine with 4 GB of memory or less, or
+should GTK's layer shell be missing, it hands the pipe to wob instead (~3 MB;
+colours: ~/.config/mbp/generated/wob.ini, mbp-conf)."""
 import os
 import shutil
 import sys
@@ -14,7 +17,9 @@ import threading
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 PIPE = os.path.join(RUNTIME, "wob.sock")
 CSS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp", "generated", "osd.css")
+WOB_INI = os.path.join(os.path.dirname(CSS), "wob.ini")
 LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
+SMALL_MEMORY_KB = 4608 * 1024        # 4.5 GiB: what a 4 GB machine reports, and less
 SHOWN_MS = 1100
 # Nerd Font symbols (ttf-nerd-fonts-symbols), as in the bar
 ICONS = {"volume": "\U000f057e", "muted": "\U000f0581", "brightness": "\U000f00e0", "keyboard": "\U000f030c"}
@@ -30,10 +35,25 @@ levelbar.osd-bar block.empty { background: none; }
 
 
 def fallback():
-    """No layer shell: the old popup, wob, without the number."""
+    """wob: the bar alone, without the number."""
     if shutil.which("wob"):
-        os.execvp("sh", ["sh", "-c", f'tail -f "{PIPE}" | cut -d" " -f1 | wob'])
+        conf = f' -c "{WOB_INI}"' if os.path.isfile(WOB_INI) else ""
+        os.execvp("sh", ["sh", "-c", f'tail -f "{PIPE}" | cut -d" " -f1 | exec wob{conf}'])
     sys.exit("mbp-osd-popup: neither gtk4-layer-shell nor wob is installed")
+
+
+def small_memory():
+    try:
+        with open("/proc/meminfo") as f:
+            kb = next(int(l.split()[1]) for l in f if l.startswith("MemTotal:"))
+    except (OSError, StopIteration, ValueError):
+        return False
+    return kb < SMALL_MEMORY_KB
+
+
+if small_memory() and shutil.which("wob"):
+    fallback()
+os.environ.setdefault("GSK_RENDERER", "cairo")
 
 
 # gtk4-layer-shell has to be loaded before libwayland-client: start again with it.

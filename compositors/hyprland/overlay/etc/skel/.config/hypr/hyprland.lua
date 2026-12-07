@@ -65,7 +65,7 @@ hl.config({
         col = { border_active = "rgb(" .. setting("accent", "5e81ac") .. ")",
                 border_inactive = "rgb(" .. setting("accent_dim", "2a2a2a") .. ")" },
         -- No group bar: a tabbed workspace's tabs are on Waybar, right of its
-        -- layout (mbp-layout tabs-feed)
+        -- layout (mbp-layout bar)
         groupbar = {
             enabled = false,
             font_size = 10,

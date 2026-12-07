@@ -1,6 +1,7 @@
 """Bluetooth: power, scanning, pairing, connecting and removing devices, over
-BlueZ's D-Bus API. PIN and passkey prompts come from blueman-applet's agent
-(started with the session); the full manager is blueman-manager."""
+BlueZ's D-Bus API. PIN and passkey prompts come from blueman-applet's agent,
+which this page starts (not the session: it takes ~60 MB); the full manager is
+blueman-manager, which starts it too."""
 from gi.repository import Gio, GLib, Gtk
 
 from .common import action_row, button, group, page, status, tool_row
@@ -8,6 +9,17 @@ from .common import action_row, button, group, page, status, tool_row
 BLUEZ = "org.bluez"
 ADAPTER = "org.bluez.Adapter1"
 DEVICE = "org.bluez.Device1"
+
+
+def start_pairing_agent():
+    """blueman-applet, through D-Bus (it's a D-Bus service): nothing happens if
+    it's running already."""
+    try:
+        Gio.bus_get_sync(Gio.BusType.SESSION, None).call(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "StartServiceByName",
+            GLib.Variant("(su)", ("org.blueman.Applet", 0)), None, Gio.DBusCallFlags.NONE, -1, None, None, None)
+    except GLib.Error:
+        pass
 
 
 def prop(proxy, name, default=None):
@@ -30,6 +42,7 @@ class BluetoothPage:
             status(self.page, "bluetooth-disabled-symbolic", "Bluetooth isn't available",
                    "The Bluetooth service isn't running: sudo systemctl enable --now bluetooth")
             return
+        start_pairing_agent()
         self.power = Gtk.Switch(valign=Gtk.Align.CENTER)
         self.power.connect("notify::active", self.toggle_power)
         self.scan_button = button("Search", css=(), on_click=self.toggle_scan)

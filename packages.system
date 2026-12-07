@@ -49,6 +49,7 @@ brightnessctl
 playerctl
 # the volume/brightness popup (mbp-osd-popup)
 gtk4-layer-shell
+wob                     # its stand-in on machines with 4 GB or less
 wlsunset
 xdg-desktop-portal-wlr
 xdg-desktop-portal-gtk

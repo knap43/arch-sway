@@ -37,10 +37,12 @@
         "bluetooth"
     ],
     "custom/layout": {
-        // the workspace's layout: TILE, TABS or FLOAT; click: the next one (mbp-layout)
-        "exec": "mbp-layout watch",
+        // the workspace's layout: TILE, TABS or FLOAT; click: the next one (the
+        // file: mbp-layout bar, see tabs.jsonc)
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/layout\" 2>/dev/null",
         "return-type": "json",
-        "restart-interval": 2,
+        "interval": "once",
+        "signal": 9,
         "on-click": "mbp-layout cycle"
     },
     "hyprland/workspaces": {

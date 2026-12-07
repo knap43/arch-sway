@@ -11,9 +11,11 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout toggle     tabbed ⇄ tiled; floating → tiled
   mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
   mbp-layout tiled | tabbed | floating
-  mbp-layout watch      for the bar (Waybar's custom/layout): a JSON line per change
-  mbp-layout tabs-feed  for the bar (custom/tabs-feed): the workspace's windows
-                        (tabbed: its tabs), for its custom/tab#0 ... modules (see below)
+  mbp-layout bar        for the bars, one per session (Waybar's custom/tabs-feed,
+                        under flock): keeps every display's files up to date (each
+                        workspace's windows, Mango's workspace buttons, the layout,
+                        external drives), which the bar's modules read (see below)
+  mbp-layout watch      the layout alone, a JSON line per change (older bar configs)
   mbp-layout tab-focus N [DISPLAY]   clicking tab N on the bar focuses its window
   mbp-layout ws-view N [DISPLAY]     Mango: clicking workspace N on the bar goes there
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
@@ -538,10 +540,12 @@ def watch():
 # one's tabs, in place of the compositor's own tab strip (turned off, or in
 # sway, where it can't be, made a thin line), and in the other layouts every
 # window there. One Waybar module per window (custom/tab#0 ...),
-# so each can be clicked. Each bar runs `mbp-layout tabs-feed` (hidden), which
-# writes the tabs of its own display's workspace to
+# so each can be clicked. One process, `mbp-layout bar` (hidden, under flock:
+# each display's bar starts one, the first runs and the others wait), writes
+# for every display the tabs of its workspace to
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
-# window), then signals that bar to read them again (cat, no Python).
+# window), and mbp-tabs/layout and mbp-tabs/drives, then signals Waybar to
+# read them again (cat, no Python): one Python process for every bar.
 TAB_SLOTS = 8
 TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9
 TAB_TITLE = 28                      # characters of a title shown
@@ -719,40 +723,104 @@ def ws_view(n, output=""):
     mmsg_dispatch(f"view,{n}")
 
 
-def tabs_feed():
-    """Run by each bar (custom/tabs-feed): keeps its display's tab files, and
-    workspace buttons (Mango) up to date."""
-    output = os.environ.get("WAYBAR_OUTPUT_NAME", "")
-    wm, bar = compositor(), waybar_pid()
-    if not output or not wm:
+def write_file(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        f.write(data)
+    os.replace(path + ".tmp", path)
+
+
+def outputs():
+    """The displays' names."""
+    wm = compositor()
+    if wm == "sway":
+        return [o["name"] for o in load(out("swaymsg", "-t", "get_outputs"), []) if o.get("active")]
+    if wm == "hyprland":
+        return [m["name"] for m in hyprctl_json("monitors") if m.get("name")]
+    if wm == "mango":
+        return [m["name"] for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+                if m.get("name")]
+    return []
+
+
+def drives_module():
+    """mbp-drives (beside this script), for the bar's drive icon; None if missing."""
+    import importlib.machinery, importlib.util
+    path = os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), "mbp-drives")
+    if not os.path.isfile(path):
+        return None
+    try:
+        loader = importlib.machinery.SourceFileLoader("mbp_drives", path)
+        module = importlib.util.module_from_spec(importlib.util.spec_from_loader("mbp_drives", loader))
+        loader.exec_module(module)
+        return module
+    except Exception:
+        return None
+
+
+def bar():
+    """Every display's bar files (see above), from one process."""
+    wm, waybar = compositor(), waybar_pid()
+    if not wm:
         return
     print(json.dumps({"text": ""}), flush=True)          # the module itself shows nothing
-    folder, seen_focus, shown = tabs_dir(output), {}, None
+    top = os.path.join(RUNTIME, "mbp-tabs")
     streams = tab_streams()
+    drives = drives_module()
+    udisks = stream("udisksctl", "monitor") if drives else None
+    if udisks:
+        streams.append(udisks)
+    seen_focus, shown, drives_due = {}, {}, bool(drives)
     while True:
-        tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
-                else mango_tabs(output, seen_focus))
-        spaces = mango_workspaces(output) if wm == "mango" else None
-        if (tabs, spaces) != shown:
-            if spaces is not None and spaces != (shown or (None, None))[1]:
-                write_workspaces(folder, spaces)
-            if tabs != (shown or (None, None))[0]:
-                write_tabs(folder, tabs)
-            shown = (tabs, spaces)
-            if bar:
-                try:
-                    os.kill(bar, signal.SIGRTMIN + TAB_SIGNAL)
-                except OSError:
-                    return
-        # wait for an event, or a second (floating mode switched on an empty workspace)
+        changed = False
+        for output in outputs():
+            tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
+                    else mango_tabs(output, seen_focus))
+            spaces = mango_workspaces(output) if wm == "mango" else None
+            before = shown.get(output, (None, None))
+            if (tabs, spaces) != before:
+                folder = tabs_dir(output)
+                if spaces is not None and spaces != before[1]:
+                    write_workspaces(folder, spaces)
+                if tabs != before[0]:
+                    write_tabs(folder, tabs)
+                shown[output], changed = (tabs, spaces), True
+        mode = current() or "tiled"
+        if shown.get("layout") != mode:
+            write_file(os.path.join(top, "layout"), json.dumps(
+                {"text": TEXT[mode], "class": mode, "alt": mode,
+                 "tooltip": TOOLTIP[mode] + "\nClick: tiled → tabbed → floating"}) + "\n")
+            shown["layout"], changed = mode, True
+        if drives_due:
+            state = drives.state()
+            if shown.get("drives") != state:
+                write_file(os.path.join(top, "drives"), json.dumps(state) + "\n" if state.get("text") else "")
+                shown["drives"], changed = state, True
+            drives_due = False
+        if changed and waybar:
+            try:
+                os.kill(waybar, signal.SIGRTMIN + TAB_SIGNAL)
+            except OSError:
+                return
+        # wait for an event, or a second (floating mode switched on an empty
+        # workspace makes none); gone with the bar that started it
         before = stamp()
         while True:
             ready = select.select(streams, [], [], 1.0)[0] if streams else (time.sleep(1) or [])
             for s in ready:
                 s.read()
-                while not s.eof and select.select([s], [], [], 0.03)[0]:
+                while not s.eof and select.select([s], [], [], 0.03)[0]:   # the rest of a burst
                     s.read()
-                if s.eof:
+                if s is udisks:
+                    drives_due = True
+                    if s.eof:
+                        streams.remove(s)
+                elif s.eof:
+                    return
+            if waybar:
+                try:
+                    os.kill(waybar, 0)
+                except OSError:
                     return
             if ready or stamp() != before:
                 break
@@ -1116,8 +1184,8 @@ def main(argv):
         menu()
     elif cmd == "watch":
         watch()
-    elif cmd == "tabs-feed":
-        tabs_feed()
+    elif cmd in ("bar", "tabs-feed"):         # tabs-feed: older bar configs
+        bar()
     elif cmd == "tab-focus" and len(argv) > 1 and argv[1].isdigit():
         tab_focus(int(argv[1]), argv[2] if len(argv) > 2 else "")
     elif cmd == "ws-view" and len(argv) > 1 and argv[1].isdigit():

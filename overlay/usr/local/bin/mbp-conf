@@ -668,6 +668,16 @@ def waybar_jsonc(v):
     return f"// {HEADER}\n{{ \"margin-bottom\": {-shadow_room(v)} }}\n"
 
 
+def wob_ini(v):
+    """The popup on machines with little memory (wob, see mbp-osd-popup): as
+    the GTK one, at the bottom, in the theme's colours and the accent."""
+    t, (acc, _) = theme(v), accent(v)
+    return (f"# {HEADER}\n"
+            "anchor = bottom\nmargin = 90\nwidth = 300\nheight = 32\n"
+            "border_size = 2\nborder_offset = 0\nbar_padding = 6\n"
+            f"border_color = {acc}ff\nbackground_color = {t['background']}ff\nbar_color = {acc}ff\n")
+
+
 OSD_SHADOW_ROOM = 32                  # px around the popup for its shadow
 OSD_SHADOW = "0 8px 20px alpha(black, 0.65)"
 
@@ -1066,7 +1076,7 @@ def generate(v=None):
                        ("waybar.css", waybar_css(v)), ("waybar-islands.css", waybar_islands_css(v)),
                        ("waybar.jsonc", waybar_jsonc(v)), ("mako.conf", mako_conf(v)),
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
-                       ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)),
+                       ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)), ("wob.ini", wob_ini(v)),
                        ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
                        ("menus.css", menus_css(v)), ("vim-keys.css", vim_keys_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))

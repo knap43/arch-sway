@@ -1,20 +1,25 @@
 // The workspace's windows, right of its layout (a tabbed one's tabs, in place
 // of the compositor's tab strip); shared by the flavours' config.jsonc (include).
 // custom/tabs-feed (shows nothing) keeps the files these read up to date and
-// signals the bar; see mbp-layout. Click a tab to focus its window.
+// signals the bar: one process (mbp-layout bar) for every display's bar, as
+// flock lets only the first run (the others wait, should it go). The layout
+// (custom/layout) and the drive icon read their files the same way, so the
+// bars run no Python of their own. Click a tab to focus its window.
 // Mango's bar also takes its workspace buttons from the feed (custom/ws#1 ...
 // #9, in place of mango/workspaces), so they stay as they were in the overview.
 {
     // External drives: an icon while one is plugged in (mbp-drives); also shared
     "custom/drives": {
-        "exec": "mbp-drives watch",
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/drives\" 2>/dev/null",
         "return-type": "json",
-        "restart-interval": 5,
+        "interval": "once",
+        "signal": 9,
         "on-click": "mbp-drives open",
         "on-click-right": "mbp-drives eject"
     },
     "custom/tabs-feed": {
-        "exec": "mbp-layout tabs-feed",
+        // -o: the lock goes with flock, not with mbp-layout, should only flock be stopped
+        "exec": "flock -o \"$XDG_RUNTIME_DIR/mbp-bar.lock\" mbp-layout bar",
         "return-type": "json",
         "restart-interval": 2
     },

@@ -14,7 +14,7 @@ include ~/.config/mbp/generated/sway-vars.conf
 
 # ---- Look: no gaps, thin borders, nothing that animates ----------------------
 # Tabbed workspaces' tabs are on Waybar, right of the layout (mbp-layout
-# tabs-feed); sway can't hide its own tab titles, so a tiny font makes them a
+# bar); sway can't hide its own tab titles, so a tiny font makes them a
 # thin line (title bars show nowhere else: borders are pixel only).
 font pango:Noto Sans 1
 titlebar_padding 1 0

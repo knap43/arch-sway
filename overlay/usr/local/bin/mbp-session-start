@@ -32,17 +32,17 @@ bg wl-paste --watch cliphist store
 bg udiskie --no-tray
 # Wi-Fi and Bluetooth are icons in the bar (click: Settings), so the applets
 # draw none: nm-applet isn't started (Settings asks for Wi-Fi passwords), and
-# blueman-applet runs without its tray icon, for pairing prompts and transfers.
-# (StatusIcon itself can't be turned off; StatusNotifierItem is what puts it
-# in the tray.)
+# blueman-applet (pairing prompts, file transfers; ~60 MB) starts only when
+# Settings' Bluetooth page or blueman-manager is opened, through D-Bus, without
+# its tray icon. (StatusIcon itself can't be turned off; StatusNotifierItem is
+# what puts it in the tray.)
 gsettings set org.blueman.general plugin-list "['!StatusNotifierItem']" 2>/dev/null
-bg blueman-applet
 bg mbp-battery-watch
 bg mbp-nightlight start
 
 # Volume/brightness popup (bar and per cent): mbp-osd writes levels into this pipe.
 sock="${XDG_RUNTIME_DIR:-/tmp}/wob.sock"
-rm -f "$sock" && mkfifo "$sock" && bg mbp-osd-popup
+rm -f "$sock" && mkfifo "$sock" && bg mbp-osd-popup     # (wob on machines with 4 GB or less)
 
 # Lock, screen off and suspend when idle (times from the desktop settings)
 bg mbp-idle
