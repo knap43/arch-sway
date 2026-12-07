@@ -556,7 +556,7 @@ def markup(text):
 
 
 def sway_tabs(output):
-    """[(window id, title, shown)] of the workspace on this display: a tabbed
+    """[(window id, title, program, shown)] of the workspace on this display: a tabbed
     one's tabs (shown: the visible one); in other layouts every window, tiled
     and floating (shown: the one focused there last)."""
     ws_name = next((o.get("current_workspace") for o in load(out("swaymsg", "-t", "get_outputs"), [])
@@ -566,7 +566,7 @@ def sway_tabs(output):
         return []
     if not is_floating(ws["name"]) and sway_tabbed(ws):
         box = ws if ws.get("layout") in STACKS else ws["nodes"][0]
-        return [(w["id"], w.get("name") or sway_app(w), bool(w.get("visible")))
+        return [(w["id"], w.get("name") or "", sway_app(w), bool(w.get("visible")))
                 for w in leaves(box) if w.get("type") == "con"]
     wins = [w for w in sway_tiled(ws) if w.get("type") == "con"] + \
         [w for f in ws.get("floating_nodes", []) for w in leaves(f)]
@@ -577,7 +577,7 @@ def sway_tabs(output):
         if node and not node.get("nodes") and not node.get("floating_nodes"):
             last = node["id"]
             break
-    return [(w["id"], w.get("name") or sway_app(w), w["id"] == last) for w in wins if "pid" in w]
+    return [(w["id"], w.get("name") or "", sway_app(w), w["id"] == last) for w in wins if "pid" in w]
 
 
 def hypr_tabs(output):
@@ -592,14 +592,14 @@ def hypr_tabs(output):
     group = (clients[0].get("grouped") or []) if clients else []
     if not is_floating(str(wid)) and group and all(c.get("address") in group for c in clients):
         by_addr = {c["address"]: c for c in clients}
-        return [(a, by_addr[a].get("title") or by_addr[a].get("class") or "", not by_addr[a].get("hidden"))
+        return [(a, by_addr[a].get("title") or "", by_addr[a].get("class") or "", not by_addr[a].get("hidden"))
                 for a in group if a in by_addr]
     last = min(every, key=lambda c: c.get("focusHistoryID", 1 << 30))["address"] if every else None
-    return [(c["address"], c.get("title") or c.get("class") or "", c["address"] == last) for c in every]
+    return [(c["address"], c.get("title") or "", c.get("class") or "", c["address"] == last) for c in every]
 
 
 def mango_tabs(output, seen_focus):
-    """[(window id, title, shown)]: a tabbed workspace's tabs, or else every
+    """[(window id, title, program, shown)]: a tabbed workspace's tabs, or else every
     window on it. seen_focus: workspace -> the window last focused there (an
     unfocused display's current tab isn't reported otherwise)."""
     mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
@@ -616,7 +616,7 @@ def mango_tabs(output, seen_focus):
     shown = seen_focus.get(key)
     if shown not in {c["id"] for c in wins}:
         shown = wins[0]["id"] if wins else None
-    return [(c["id"], c.get("title") or c.get("appid") or "", c["id"] == shown) for c in wins]
+    return [(c["id"], c.get("title") or "", c.get("appid") or "", c["id"] == shown) for c in wins]
 
 
 def tab_streams():
@@ -642,13 +642,11 @@ def waybar_pid():
     return None
 
 
-def bar_title(title):
-    """Thunar's title is its folder's full path (for mbp-terminal): the bar
-    shows only the folder's name, the tooltip all of it."""
-    if title.endswith(" - Thunar") and title.startswith("/"):
-        path = title[:-len(" - Thunar")].rstrip("/")
-        return (os.path.basename(path) or "/") + " - Thunar"
-    return title
+def program_name(app, title):
+    """The bar's name for a window: its program, from the app id's last part,
+    capitalised (org.pwmt.zathura: Zathura, foot: Foot); the title if it has none."""
+    name = app.rsplit(".", 1)[-1]
+    return name[:1].upper() + name[1:] if name else title
 
 
 def write_tabs(folder, tabs):
@@ -657,8 +655,8 @@ def write_tabs(folder, tabs):
     for n in range(TAB_SLOTS):
         text, ident = "", ""
         if n < len(tabs) and not (more > 0 and n == TAB_SLOTS - 1):
-            wid, title, shown = tabs[n]
-            short = bar_title(title)
+            wid, title, app, shown = tabs[n]
+            short = program_name(app, title)
             short = short if len(short) <= TAB_TITLE else short[:TAB_TITLE - 1].rstrip() + "…"
             text = json.dumps({"text": markup(short), "tooltip": markup(title),
                                "class": "shown" if shown else "tab"})
@@ -666,7 +664,7 @@ def write_tabs(folder, tabs):
         elif more > 0 and n == TAB_SLOTS - 1:
             rest = tabs[n:]
             text = json.dumps({"text": f"+{len(rest)}", "class": "more",
-                               "tooltip": markup("\n".join(t for _, t, _ in rest))})
+                               "tooltip": markup("\n".join(t for _, t, _, _ in rest))})
         for name, data in ((str(n), text + "\n" if text else ""), (f"{n}.id", ident)):
             path = os.path.join(folder, name)
             with open(path + ".tmp", "w") as f:
