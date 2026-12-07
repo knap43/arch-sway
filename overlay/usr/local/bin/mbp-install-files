@@ -123,7 +123,7 @@ if (( ${#GAMES[@]} )); then
     files_in games usr/share/applications 644 -name 'tiny-games-*.desktop'
 fi
 
-# Zen's extensions (uBlock Origin, Vimium) and the policy installing them.
+# Zen's extensions (uBlock Origin, Vimium, Dark Reader) and the policy installing them.
 # (On a new install they come with the Flatpak image instead.)
 if [[ -d $SRC/var/lib/flatpak/extension && ! -f $SRC/usr/local/share/mbp/flatpak.sfs ]]; then
     for d in "$SRC"/var/lib/flatpak/extension/*.systemconfig/*/*; do

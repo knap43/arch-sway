@@ -289,7 +289,7 @@ done
 # without Zen. ZEN_APP=... picks another Flathub app id.
 ZEN_APP=${ZEN_APP:-app.zen_browser.zen}
 FP="$HERE/cache/flatpak"
-ZEN_EXTENSIONS=${ZEN_EXTENSIONS:-ublock-origin vimium-ff}
+ZEN_EXTENSIONS=${ZEN_EXTENSIONS:-ublock-origin vimium-ff darkreader}
 
 # Extensions, through Zen's system-config extension point (mounted in the
 # sandbox at /app/etc/zen): the .xpi files and a policies.json that installs
