@@ -561,10 +561,15 @@ def mango_conf(v):
               f"blur_params_radius={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][0]}",
               f"blur_params_num_passes={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][1]}",
               f"shadows={1 if on(v, 'SHADOWS') else 0}",
-              # and under menus and the volume popup (Mango leaves out the bar: it
+              # and under menus (Mango leaves out the bar: it
               # doesn't shadow what reserves screen space; notifications: none)
               f"layer_shadows={1 if on(v, 'SHADOWS') else 0}",
               "layer_rule=layer_name:^notifications$,no_shadow:1",   # but not mako's
+              # nor the popup's: it draws its own (osd.css), around its box; and no
+              # blur, which would fill that room too (as in Hyprland, which doesn't
+              # blur it), nor behind an opaque one
+              "layer_rule=layer_name:^osd$,no_shadow:1" +
+              (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
               # An opaque bar needs no blur behind it, and Mango would blur its
               # whole surface: the room around the islands (and their shadow) too
               *(["layer_rule=layer_name:^waybar$,no_blur:1,no_shadow:1"] if v["TERMINAL_OPACITY"] == "1"
@@ -663,13 +668,21 @@ def waybar_jsonc(v):
     return f"// {HEADER}\n{{ \"margin-bottom\": {-shadow_room(v)} }}\n"
 
 
+OSD_SHADOW_ROOM = 32                  # px around the popup for its shadow
+OSD_SHADOW = "0 8px 20px alpha(black, 0.65)"
+
+
 def osd_css(v):
     """The volume and brightness popup (mbp-osd-popup): the bar's colours and
-    see-through background, the level in the accent colour, its border too."""
+    see-through background, the level in the accent colour, its border too;
+    with Shadows on (Hyprland, Mango), a shadow GTK draws, with room for it
+    around the box."""
     t, (acc, _) = theme(v), accent(v)
+    shadow = (f" margin: {OSD_SHADOW_ROOM}px; box-shadow: {OSD_SHADOW};"
+              if on(v, "SHADOWS") and flavour() in ("hyprland", "mango") else "")
     return (f"/* {HEADER} */\n"
             f".osd-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
-            f"color: #{t['foreground']}; border: 2px solid #{acc}; }}\n"
+            f"color: #{t['foreground']}; border: 2px solid #{acc};{shadow} }}\n"
             f"levelbar.osd-bar trough {{ background-color: #{t['raised']}; }}\n"
             f"levelbar.osd-bar block.filled {{ background-color: #{acc}; }}\n")
 
