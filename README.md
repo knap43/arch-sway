@@ -139,7 +139,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
 | ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter); Mango: ⌘ Esc only |
-| ⌘ T | switch theme: Default or Everforest (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
+| ⌘ T | switch theme: Gruvbox (the default), Everforest or Classic (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
 | ⌘ N | night light on / off (on by default, 4000 K) |
 | ⌘ P / ⌘ ; / ⌘ ' | play-pause / previous / next, for any player |
 | ⌘ = / ⌘ - / ⌘ 0 | volume up / down / mute (with the popup bar) |
@@ -193,14 +193,15 @@ These are the same in every flavour:
 Focus follows the mouse pointer, displays 1080p or taller are scaled 1.5× and brightness is set to
 100% at every login; all of that can be changed in *Settings* (below). Screenshots go to `~/Pictures/Screenshots`.
 Helper scripts live in `/usr/local/bin/mbp-*`. The default wallpaper is
-`/usr/share/backgrounds/mbp/wallpaper.jpg`.
+`/usr/share/backgrounds/mbp/gruvbox-lain.jpg` (the Gruvbox theme's).
 
 **Themes** (⌘ T, or *Settings* → Appearance → Theme) set the colours of the terminal, the menus (fuzzel)
-and the bar, the accent colour and the wallpaper together: *Default* is the look described here; *Everforest* uses the
-[Everforest](https://github.com/sainnhe/everforest) dark palette in the terminal, its green as the
-accent and a foggy forest (`/usr/share/backgrounds/mbp/everforest.jpg`); *Gruvbox* the
+and the bar, the accent colour and the wallpaper together: *Gruvbox*, the default, uses the
 [Gruvbox](https://github.com/morhetz/gruvbox) dark palette, a warm sand (`cdbf9c`) as the accent and a
-sepia, dithered Lain (`gruvbox-lain.jpg`; the hazy mountain lake, `gruvbox.jpg`, stays in Settings → Wallpaper). Menus and the bar change at once;
+sepia, dithered Lain (`gruvbox-lain.jpg`; the hazy mountain lake, `gruvbox.jpg`, stays in Settings → Wallpaper);
+*Classic* is grey with a blue accent and `wallpaper.jpg`; *Everforest* uses the
+[Everforest](https://github.com/sainnhe/everforest) dark palette in the terminal, its green as the
+accent and a foggy forest (`/usr/share/backgrounds/mbp/everforest.jpg`). Menus and the bar change at once;
 terminals opened afterwards get the new colours; the accent and wallpaper can still be changed on their own. `mbp-conf theme NAME`
 does it from a shell. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in
 `~/.config/fish/functions/fish_prompt.fish`.

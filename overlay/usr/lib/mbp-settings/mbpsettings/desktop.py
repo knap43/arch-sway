@@ -116,16 +116,16 @@ def wallpaper(win, conf):
     return p
 
 
-THEME_LABELS = {"default": "Default", "everforest": "Everforest", "gruvbox": "Gruvbox"}
+THEME_LABELS = {"default": "Classic", "everforest": "Everforest", "gruvbox": "Gruvbox"}
 
 
 def theme_row(win, conf):
     """Terminal colours, accent and wallpaper at once, as Mod+T does (mbp-conf theme)."""
-    names = conf.spec("COLOUR_THEME").get("choices") or ["default"]
+    names = conf.spec("COLOUR_THEME").get("choices") or ["gruvbox"]
     row = Adw.ComboRow(title="Theme")
     row.set_subtitle("Terminal colours, accent colour and wallpaper together (also ⌘T)")
     row.set_model(Gtk.StringList.new([THEME_LABELS.get(n, n.capitalize()) for n in names]))
-    current = conf.get("COLOUR_THEME", "default")
+    current = conf.get("COLOUR_THEME", "gruvbox")
     row.set_selected(names.index(current) if current in names else 0)
 
     def done(result):

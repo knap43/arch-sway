@@ -51,13 +51,12 @@ WALLPAPERS = "/usr/share/backgrounds/mbp"
 # and the wallpaper together; the accent and wallpaper can still be changed
 # afterwards in Settings. Terminal colours: foot's [colors-dark], 0-7 then 8-15.
 THEMES = {
-    "default": {
-        "label": "Default", "accent": "blue", "wallpaper": f"{WALLPAPERS}/wallpaper.jpg",
-        "background": "1e1e1e", "foreground": "d8d8d8", "dim": "8a8a8a", "match": "81a1c1",
-        # the bar: its text, a raised background (other screens' workspaces), separators
-        "bar_text": "cccccc", "raised": "3b3b3b", "line": "444444", "warn": "ebcb8b", "urgent": "bf616a",
-        "colours": ["2a2a2a", "bf616a", "a3be8c", "ebcb8b", "5e81ac", "b48ead", "88c0d0", "d8d8d8",
-                    "4c4c4c", "d08770", "b5d19c", "f0d399", "81a1c1", "c895bf", "8fbcbb", "ffffff"],
+    "gruvbox": {             # Gruvbox dark, medium (github.com/morhetz/gruvbox)
+        "label": "Gruvbox", "accent": "gruvbox", "wallpaper": f"{WALLPAPERS}/gruvbox-lain.jpg",
+        "background": "282828", "foreground": "ebdbb2", "dim": "928374", "match": "fabd2f",
+        "bar_text": "ebdbb2", "raised": "3c3836", "line": "504945", "warn": "fabd2f", "urgent": "fb4934",
+        "colours": ["3c3836", "cc241d", "98971a", "d79921", "458588", "b16286", "689d6a", "a89984",
+                    "928374", "fb4934", "b8bb26", "fabd2f", "83a598", "d3869b", "8ec07c", "ebdbb2"],
     },
     "everforest": {          # Everforest dark, medium (github.com/sainnhe/everforest)
         "label": "Everforest", "accent": "everforest", "wallpaper": f"{WALLPAPERS}/everforest.jpg",
@@ -66,12 +65,13 @@ THEMES = {
         "colours": ["475258", "e67e80", "a7c080", "dbbc7f", "7fbbb3", "d699b6", "83c092", "d3c6aa",
                     "859289", "e67e80", "a7c080", "dbbc7f", "7fbbb3", "d699b6", "83c092", "f2efdf"],
     },
-    "gruvbox": {             # Gruvbox dark, medium (github.com/morhetz/gruvbox)
-        "label": "Gruvbox", "accent": "gruvbox", "wallpaper": f"{WALLPAPERS}/gruvbox-lain.jpg",
-        "background": "282828", "foreground": "ebdbb2", "dim": "928374", "match": "fabd2f",
-        "bar_text": "ebdbb2", "raised": "3c3836", "line": "504945", "warn": "fabd2f", "urgent": "fb4934",
-        "colours": ["3c3836", "cc241d", "98971a", "d79921", "458588", "b16286", "689d6a", "a89984",
-                    "928374", "fb4934", "b8bb26", "fabd2f", "83a598", "d3869b", "8ec07c", "ebdbb2"],
+    "default": {
+        "label": "Classic", "accent": "blue", "wallpaper": f"{WALLPAPERS}/wallpaper.jpg",
+        "background": "1e1e1e", "foreground": "d8d8d8", "dim": "8a8a8a", "match": "81a1c1",
+        # the bar: its text, a raised background (other screens' workspaces), separators
+        "bar_text": "cccccc", "raised": "3b3b3b", "line": "444444", "warn": "ebcb8b", "urgent": "bf616a",
+        "colours": ["2a2a2a", "bf616a", "a3be8c", "ebcb8b", "5e81ac", "b48ead", "88c0d0", "d8d8d8",
+                    "4c4c4c", "d08770", "b5d19c", "f0d399", "81a1c1", "c895bf", "8fbcbb", "ffffff"],
     },
 }
 FX = "Hyprland and Mango only (sway has no such effects). Costs GPU time on older laptops."
@@ -91,7 +91,7 @@ SCHEMA = [
     ("NIGHTLIGHT_TEMP", "Display", "Night light temperature (K)", "int", "4000", (1900, 6500), ""),
     ("BRIGHTNESS", "Display", "Brightness at login", "choice", "100", ["keep", "30", "50", "70", "100"],
      "keep: leave it where it was."),
-    ("WALLPAPER", "Look & behaviour", "Wallpaper", "path", "/usr/share/backgrounds/mbp/wallpaper.jpg", None,
+    ("WALLPAPER", "Look & behaviour", "Wallpaper", "path", "/usr/share/backgrounds/mbp/gruvbox-lain.jpg", None,
      "An image file."),
     ("WALLPAPER_DIRS", "Look & behaviour", "Wallpaper folders", "json", '["/usr/share/backgrounds/mbp"]', None,
      "Folders whose pictures Settings offers as wallpapers (a JSON list of paths)."),
@@ -109,9 +109,9 @@ SCHEMA = [
     ("THEME", "Appearance", "Application style", "choice", "dark", ["dark", "light"],
      "GTK applications; the desktop itself stays dark."),
     ("TEXT_SCALE", "Appearance", "Text size", "choice", "1", ["0.9", "1", "1.1", "1.25", "1.5"], "GTK applications."),
-    ("COLOUR_THEME", "Appearance", "Theme", "choice", "default", list(THEMES),
+    ("COLOUR_THEME", "Appearance", "Theme", "choice", "gruvbox", list(THEMES),
      "Terminal colours, accent colour and wallpaper together (Mod+T switches)."),
-    ("ACCENT", "Appearance", "Accent colour", "text", "blue",
+    ("ACCENT", "Appearance", "Accent colour", "text", "gruvbox",
      "^(" + "|".join(ACCENTS) + "|[0-9a-fA-F]{6})$",
      "Focused window borders, the active tab, the bar's current workspace and menus' selection: "
      "one of " + ", ".join(ACCENTS) + ", or a colour as rrggbb."),

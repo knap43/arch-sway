@@ -66,7 +66,7 @@ def set_colours(*_):
 def install_style():
     """The desktop's look for every window of the app."""
     from .common import run
-    accent = run("mbp-conf", "get", "ACCENT").stdout.strip() or "blue"
+    accent = run("mbp-conf", "get", "ACCENT").stdout.strip() or "gruvbox"
     set_colours()
     display = Gdk.Display.get_default()
     Gtk.StyleContext.add_provider_for_display(display, _base_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
