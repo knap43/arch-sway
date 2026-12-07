@@ -663,6 +663,8 @@ local ACTIONS = {
     close           = hl.dsp.window.close(),
     next_window     = function() tab_or_window(true) end, -- the next window here (or tab)
     layout_menu     = run("mbp-layout menu"),            -- pick tiled, tabbed or floating
+    other_monitor   = run("mbp-layout monitor"),
+    to_other_monitor = run("mbp-layout monitor move"),
     layout_floating = function() mbp_layout("floating") end,
     layout_tabbed   = function() mbp_layout("tabbed") end,
     layout_tiled    = function() mbp_layout("tiled") end,
@@ -710,6 +712,8 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "F", action = "fullscreen" },
     { mod = true, mods = "SHIFT", key = "F", action = "float" },
     { mod = true, mods = "", key = "G", action = "layout_menu" },
+    { mod = true, mods = "", key = "O", action = "other_monitor" },
+    { mod = true, mods = "SHIFT", key = "O", action = "to_other_monitor" },
     { mod = true, mods = "", key = "Z", action = "layout_floating" },
     { mod = true, mods = "", key = "X", action = "layout_tabbed" },
     { mod = true, mods = "", key = "C", action = "layout_tiled" },

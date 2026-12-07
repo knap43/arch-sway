@@ -16,6 +16,8 @@ it, until it's switched back to tabbed or tiled.
                         workspace's windows, Mango's workspace buttons, the layout,
                         external drives), which the bar's modules read (see below)
   mbp-layout watch      the layout alone, a JSON line per change (older bar configs)
+  mbp-layout monitor [move]   focus the next display (left to right, round
+                        again; Mod+O), or move the window there and follow it (Mod+Shift+O)
   mbp-layout tab-focus N [DISPLAY]   clicking tab N on the bar focuses its window
   mbp-layout ws-view N [DISPLAY]     Mango: clicking workspace N on the bar goes there
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
@@ -826,6 +828,41 @@ def bar():
                 break
 
 
+def monitors():
+    """[(name, focused)] of the displays, left to right."""
+    wm = compositor()
+    if wm == "sway":
+        mons = [(o["rect"]["x"], o["rect"]["y"], o["name"], bool(o.get("focused")))
+                for o in load(out("swaymsg", "-t", "get_outputs"), []) if o.get("active")]
+    elif wm == "hyprland":
+        mons = [(m.get("x", 0), m.get("y", 0), m["name"], bool(m.get("focused"))) for m in hyprctl_json("monitors")]
+    elif wm == "mango":
+        mons = [(m.get("x", 0), m.get("y", 0), m["name"], bool(m.get("active")))
+                for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol") if m.get("name")]
+    else:
+        mons = []
+    return [(name, focused) for _, _, name, focused in sorted(mons)]
+
+
+def other_monitor(move=False):
+    """Mod+O: the next display gets the focus; Mod+Shift+O: the window goes
+    there, and the focus with it."""
+    mons = monitors()
+    if len(mons) < 2:
+        return
+    here = next((i for i, (_, focused) in enumerate(mons) if focused), 0)
+    name = mons[(here + 1) % len(mons)][0]
+    wm = compositor()
+    if wm == "sway":
+        swaymsg(*([f"move container to output {name}"] if move else []), f"focus output {name}")
+    elif wm == "hyprland":
+        out("hyprctl", "dispatch", "movewindow" if move else "focusmonitor", f"mon:{name}" if move else name)
+    elif wm == "mango":
+        if move:
+            mmsg_dispatch(f"tagmon,{name}")
+        mmsg_dispatch(f"focusmon,{name}")
+
+
 def pointer_output():
     """The display the pointer is on (a click on a bar is on its display);
     sway and Hyprland: the focused one."""
@@ -1182,6 +1219,8 @@ def main(argv):
         set_mode(cmd)
     elif cmd == "menu":
         menu()
+    elif cmd == "monitor":
+        other_monitor(move=argv[1:2] == ["move"])
     elif cmd == "watch":
         watch()
     elif cmd in ("bar", "tabs-feed"):         # tabs-feed: older bar configs

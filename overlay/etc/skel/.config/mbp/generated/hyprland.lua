@@ -39,6 +39,8 @@ return {
         { mod = true, mods = "", key = "W", action = "close" },
         { mod = true, mods = "", key = "Tab", action = "next_window" },
         { mod = true, mods = "", key = "G", action = "layout_menu" },
+        { mod = true, mods = "", key = "O", action = "other_monitor" },
+        { mod = true, mods = "SHIFT", key = "O", action = "to_other_monitor" },
         { mod = true, mods = "", key = "Z", action = "layout_floating" },
         { mod = true, mods = "", key = "X", action = "layout_tabbed" },
         { mod = true, mods = "", key = "C", action = "layout_tiled" },
