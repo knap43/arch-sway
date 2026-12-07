@@ -10,6 +10,8 @@ pkgver=4.4.3
 pkgrel=1
 pkgdesc="Music for the Shell (view keys work in the search)"
 url="https://codeberg.org/ravachol/kew"
+# The source from kew's GitHub mirror (the same files): Codeberg is often unreachable
+_github="https://github.com/ravachol/kew"
 arch=('x86_64')
 license=('GPL-2.0-or-later')
 depends=('glibc' 'libstdc++' 'libatomic' 'libgcc' 'zlib' 'fftw' 'chafa' 'glib2' 'opus' 'opusfile' 'libvorbis' 'taglib' 'libogg' 'faad2' 'hicolor-icon-theme')
@@ -18,23 +20,23 @@ optdepends=("kew-data: Artist information database")
 provides=("kew=${pkgver}")
 conflicts=('kew')
 options=('!debug')
-source=("${_name}-${pkgver}.tar.gz::${url}/archive/v${pkgver}.tar.gz"
+source=("${_name}-${pkgver}.tar.gz::${_github}/archive/refs/tags/v${pkgver}.tar.gz"
         "search-view-keys.patch")
-sha512sums=('d078d6ae71cd829766280c62985ab1d0d9a9e8eec1e6f80af11edda4d8687cc69b02d7827718a8824b242fead7b3551b515805916fd950d543193d20a7c94fe9'
+sha512sums=('03067ebb994af1bcc2d9d0263696b7190847719150ee4228038dc003db83c929cdfb60db13e004c13f60f8ba668f0547306cc1231a5a91ad3c64c9ec901f7761'
             '15fc5010faacef2f68398eab6af537bd918b09d2b7dd177c1c7267af7bdbfb4737829eb4e8b17c6c6604c933bc82114983d238388e49d2f19b6034937b12bbe5')
 
 prepare() {
-	cd "${_name}"
+	cd "${_name}-${pkgver}"
 	patch -Np1 -i "${srcdir}/search-view-keys.patch"
 	make clean
 }
 
 build() {
-	cd "${_name}"
+	cd "${_name}-${pkgver}"
 	make
 }
 
 package() {
-	cd "${_name}"
+	cd "${_name}-${pkgver}"
 	make PREFIX=/usr DESTDIR="${pkgdir}" install
 }
