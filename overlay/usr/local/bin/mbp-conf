@@ -777,7 +777,10 @@ window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op});
 }}
 .thunar toolbar button:hover, .thunar .path-bar button:hover {{ background-color: alpha(#{raised}, {op}); }}
 .thunar .path-bar button:checked {{ background-color: alpha(#{raised}, {op}); box-shadow: inset 0 -2px #{acc}; }}
-.thunar entry {{ background-color: alpha(#{raised}, {op}); color: #{fg}; border-color: #{line}; box-shadow: none; }}
+.thunar entry {{ background-color: alpha(#{raised}, {op}); color: #{fg}; border-color: #{line}; box-shadow: none; border-radius: 0; }}
+/* The address bar square, like the rest of the desktop: its entry, and the
+   path buttons when it shows those */
+.thunar .path-bar button, .thunar .path-bar-button, .thunar toolbar entry {{ border-radius: 0; }}
 .thunar entry:focus {{ border-color: #{acc}; }}
 /* Thunar paints the selection itself, with these theme colours (rounded, as the
    file highlighting is on), so they are set here; GTK 3 programs that ask for
