@@ -205,7 +205,7 @@ sepia, dithered Lain (`gruvbox-lain.jpg`; the hazy mountain lake, `gruvbox.jpg`,
 [Everforest](https://github.com/sainnhe/everforest) dark palette in the terminal, its green as the
 accent and a foggy forest (`/usr/share/backgrounds/mbp/everforest.jpg`). Menus and the bar change at once;
 terminals opened afterwards get the new colours; the accent and wallpaper can still be changed on their own. `mbp-conf theme NAME`
-does it from a shell. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in
+does it from a shell. Each theme has a light version, used when Settings → Appearance is Light. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in
 `~/.config/fish/functions/fish_prompt.fish`.
 
 Configs live in `~/.config/`: `sway`, `hypr/hyprland.lua` or `mango/config.conf`, and `waybar`; plus `foot`, `fuzzel`, `mako` and `fish` in every flavour.
@@ -225,7 +225,7 @@ desktop's square, dark style. It works the same in all three flavours and change
 | Keyboard | layouts, Alt ⇄ Win swap, Caps Lock ⇄ Escape, key repeat; every shortcut for this flavour |
 | Keyboard shortcuts | change the keys of the main actions (apps, closing, fullscreen, floating, layouts, scratchpad, screenshots, power menu, lock, cheat sheet...): press the new keys, add a second one or turn one off; it warns when a key is taken and can take it over. Add your own shortcuts that run any command. Moving, resizing and workspace keys stay fixed |
 | Mouse & touchpad | pointer speed, left-handed, focus follows mouse, hiding the pointer when idle (3 s) and while typing, tap to click, natural scrolling, ignore while typing, three-finger swipe between workspaces |
-| Appearance | theme, dark or light apps, text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), borders, gaps (one setting for every layout: between windows, at the screen's edges and around the bar's islands; 10 px by default); in Hyprland and Mango also rounded corners, animations, shadows (the bar's islands too), blur; flat folder and file icons (on by default: plain silhouettes in the theme's colours, the file type cut out as a label: PDF, MP3, ZIP); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
+| Appearance | theme, light or dark (Light switches to the theme's light version too: Gruvbox light, Everforest light, a light Classic; terminal, bar, menus, notifications, Thunar, the popup), text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), borders, gaps (one setting for every layout: between windows, at the screen's edges and around the bar's islands; 10 px by default); in Hyprland and Mango also rounded corners, animations, shadows (the bar's islands too), blur; flat folder and file icons (on by default: plain silhouettes in the theme's colours, the file type cut out as a label: PDF, MP3, ZIP); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
 | Wallpaper | thumbnails from the folders you pick (several at once), or any image; on the lock screen blurred or dimmed |
 | Windows | whether new workspaces open tabbed or tiled |
 | Notifications | do not disturb, how long they stay, where they appear, show the last one again |

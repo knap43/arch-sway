@@ -10,6 +10,8 @@ ACCENTS = {"blue": ("#5e81ac", "#ffffff"), "teal": ("#88c0d0", "#1e1e1e"), "gree
            "yellow": ("#ebcb8b", "#1e1e1e"), "orange": ("#d08770", "#1e1e1e"), "red": ("#bf616a", "#ffffff"),
            "purple": ("#b48ead", "#1e1e1e"), "grey": ("#6b6b6b", "#ffffff"),
            "everforest": ("#a7c080", "#2d353b"), "gruvbox": ("#cdbf9c", "#282828")}
+# A theme's own accent in its light version; mbp-conf has the same
+LIGHT_ACCENTS = {"gruvbox": ("#7c6f64", "#fbf1c7"), "everforest": ("#8da101", "#1e1e1e")}
 
 # Each theme names libadwaita's colours plus the few of our own (mbp_*) that
 # the rules below use, so the two themes differ only here.
@@ -86,11 +88,12 @@ tabbar tab:selected, viewswitcher button:checked { border-color: @mbp_border; ba
 
 
 def colours(theme, desktop=None):
-    """The colours for the theme: light, or dark, which, given the desktop's
-    (background, text, opacity), follows those: the terminal's and the bar's."""
-    if theme == "light":
-        return LIGHT_COLOURS
-    return desktop_colours(*desktop) if desktop else DARK_COLOURS
+    """The colours for the theme, light or dark: given the desktop's
+    (background, text, opacity), those (the terminal's and the bar's, the
+    theme's light version in light mode); else plain light or dark ones."""
+    if desktop:
+        return desktop_colours(*desktop)
+    return LIGHT_COLOURS if theme == "light" else DARK_COLOURS
 
 
 def desktop_colours(bg, fg, opacity):
@@ -124,8 +127,10 @@ def desktop_colours(bg, fg, opacity):
     return "".join(f"@define-color {k} {v};\n" for k, v in named.items()) + f":root {{ {variables}}}\n"
 
 
-def accent_pair(name):
+def accent_pair(name, theme="dark"):
     """(colour, text on it) for an accent name, or a colour as rrggbb (picked in Settings)."""
+    if theme == "light" and name in LIGHT_ACCENTS:
+        return LIGHT_ACCENTS[name]
     if name in ACCENTS:
         return ACCENTS[name]
     h = (name or "").lstrip("#")
@@ -137,10 +142,10 @@ def accent_pair(name):
     return ACCENTS["blue"]
 
 
-def accent_css(name):
-    bg, fg = accent_pair(name)
+def accent_css(name, theme="dark"):
+    bg, fg = accent_pair(name, theme)
     return f"@define-color accent_bg_color {bg}; @define-color accent_fg_color {fg}; @define-color accent_color {bg};\n"
 
 
 def tether_css(theme, accent, desktop=None):
-    return colours(theme, desktop) + accent_css(accent) + BASE_CSS + TETHER_CSS
+    return colours(theme, desktop) + accent_css(accent, theme) + BASE_CSS + TETHER_CSS

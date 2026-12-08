@@ -45,11 +45,16 @@ ACCENTS = {
     "purple": ("b48ead", "1e1e1e"), "grey": ("6b6b6b", "ffffff"),
     "everforest": ("a7c080", "2d353b"), "gruvbox": ("cdbf9c", "282828"),
 }
+# A theme's own accent in its light version (Settings → Appearance → Light):
+# the dark one's pale colour wouldn't stand out on a light background
+LIGHT_ACCENTS = {"gruvbox": ("7c6f64", "fbf1c7"), "everforest": ("8da101", "1e1e1e")}
 WALLPAPERS = "/usr/share/backgrounds/mbp"
 
 # Themes (Mod+T, mbp-theme): each sets the terminal colours, the accent colour
 # and the wallpaper together; the accent and wallpaper can still be changed
 # afterwards in Settings. Terminal colours: foot's [colors-dark], 0-7 then 8-15.
+# "light": the theme's light version, in place of those colours when
+# Settings → Appearance is Light (the wallpaper stays).
 THEMES = {
     "gruvbox": {             # Gruvbox dark, medium (github.com/morhetz/gruvbox)
         "label": "Gruvbox", "accent": "gruvbox", "wallpaper": f"{WALLPAPERS}/gruvbox-lain.jpg",
@@ -57,6 +62,12 @@ THEMES = {
         "bar_text": "ebdbb2", "raised": "3c3836", "line": "504945", "warn": "fabd2f", "urgent": "fb4934",
         "colours": ["3c3836", "cc241d", "98971a", "d79921", "458588", "b16286", "689d6a", "a89984",
                     "928374", "fb4934", "b8bb26", "fabd2f", "83a598", "d3869b", "8ec07c", "ebdbb2"],
+        "light": {           # Gruvbox light, medium
+            "background": "fbf1c7", "foreground": "3c3836", "dim": "7c6f64", "match": "b57614",
+            "bar_text": "3c3836", "raised": "ebdbb2", "line": "d5c4a1", "warn": "b57614", "urgent": "9d0006",
+            "colours": ["fbf1c7", "cc241d", "98971a", "d79921", "458588", "b16286", "689d6a", "7c6f64",
+                        "928374", "9d0006", "79740e", "b57614", "076678", "8f3f71", "427b58", "3c3836"],
+        },
     },
     "everforest": {          # Everforest dark, medium (github.com/sainnhe/everforest)
         "label": "Everforest", "accent": "everforest", "wallpaper": f"{WALLPAPERS}/everforest.jpg",
@@ -64,6 +75,12 @@ THEMES = {
         "bar_text": "d3c6aa", "raised": "475258", "line": "475258", "warn": "dbbc7f", "urgent": "e67e80",
         "colours": ["475258", "e67e80", "a7c080", "dbbc7f", "7fbbb3", "d699b6", "83c092", "d3c6aa",
                     "859289", "e67e80", "a7c080", "dbbc7f", "7fbbb3", "d699b6", "83c092", "f2efdf"],
+        "light": {           # Everforest light, medium
+            "background": "fdf6e3", "foreground": "5c6a72", "dim": "829181", "match": "f57d26",
+            "bar_text": "5c6a72", "raised": "e6e2cc", "line": "d8d3ba", "warn": "dfa000", "urgent": "f85552",
+            "colours": ["5c6a72", "f85552", "8da101", "dfa000", "3a94c5", "df69ba", "35a77c", "939f91",
+                        "a6b0a0", "f85552", "8da101", "dfa000", "3a94c5", "df69ba", "35a77c", "374247"],
+        },
     },
     "default": {
         "label": "Classic", "accent": "blue", "wallpaper": f"{WALLPAPERS}/wallpaper.jpg",
@@ -72,6 +89,12 @@ THEMES = {
         "bar_text": "cccccc", "raised": "3b3b3b", "line": "444444", "warn": "ebcb8b", "urgent": "bf616a",
         "colours": ["2a2a2a", "bf616a", "a3be8c", "ebcb8b", "5e81ac", "b48ead", "88c0d0", "d8d8d8",
                     "4c4c4c", "d08770", "b5d19c", "f0d399", "81a1c1", "c895bf", "8fbcbb", "ffffff"],
+        "light": {
+            "background": "f4f4f4", "foreground": "2a2a2a", "dim": "707070", "match": "5e81ac",
+            "bar_text": "2a2a2a", "raised": "e2e2e2", "line": "cfcfcf", "warn": "b58900", "urgent": "bf616a",
+            "colours": ["2a2a2a", "bf616a", "5f8a3e", "b58900", "5e81ac", "9a5f8f", "3e8f8f", "707070",
+                        "8a8a8a", "d08770", "6fa04a", "c99a00", "81a1c1", "b48ead", "4c9e9e", "1e1e1e"],
+        },
     },
 }
 FX = "Hyprland and Mango only (sway has no such effects). Costs GPU time on older laptops."
@@ -106,8 +129,8 @@ SCHEMA = [
     ("SWIPE_WORKSPACES", "Mouse & touchpad", "Three-finger swipe switches workspaces", "bool", "on", None, ""),
     ("NATURAL_SCROLL", "Look & behaviour", "Natural scrolling (touchpad)", "bool", "on", None, ""),
     ("TAP_TO_CLICK", "Look & behaviour", "Tap to click (touchpad)", "bool", "on", None, ""),
-    ("THEME", "Appearance", "Application style", "choice", "dark", ["dark", "light"],
-     "GTK applications; the desktop itself stays dark."),
+    ("THEME", "Appearance", "Light or dark", "choice", "dark", ["dark", "light"],
+     "Applications, and the theme's own light or dark version: terminal, bar, menus, Thunar."),
     ("TEXT_SCALE", "Appearance", "Text size", "choice", "1", ["0.9", "1", "1.1", "1.25", "1.5"], "GTK applications."),
     ("COLOUR_THEME", "Appearance", "Theme", "choice", "gruvbox", list(THEMES),
      "Terminal colours, accent colour and wallpaper together (Mod+T switches)."),
@@ -307,6 +330,8 @@ def text_on(hexv):
 def accent(v):
     """(colour, text on it): one of ACCENTS, or a colour picked in Settings."""
     a = v["ACCENT"]
+    if v.get("THEME") == "light" and a in LIGHT_ACCENTS:
+        return LIGHT_ACCENTS[a]
     if a in ACCENTS:
         return ACCENTS[a]
     if len(a) == 6:
@@ -325,6 +350,8 @@ def theme(v):
     Settings (BG_COLOUR, FG_COLOUR) in place of its own; the bar's dimmed
     text and separators follow them."""
     t = dict(THEMES[v["COLOUR_THEME"]])
+    if v.get("THEME") == "light":
+        t.update(t.get("light", {}))
     bg, fg = v.get("BG_COLOUR", "").lower(), v.get("FG_COLOUR", "").lower()
     if bg:
         t["background"] = bg
@@ -699,7 +726,9 @@ def osd_css(v):
 
 def mako_conf(v):
     timeout = int(v["NOTIFY_TIMEOUT"]) * 1000
+    t = theme(v)
     return "\n".join([f"# {HEADER}", f"default-timeout={timeout}", f"anchor={v['NOTIFY_POSITION']}",
+                      f"background-color=#{t['background']}", f"text-color=#{t['foreground']}",
                       f"border-color=#{accent(v)[0]}", "", "[mode=do-not-disturb]", "invisible=1"]) + "\n"
 
 

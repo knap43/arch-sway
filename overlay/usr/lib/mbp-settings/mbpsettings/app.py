@@ -74,8 +74,13 @@ def install_style():
     set_accent(accent)
 
 
-def set_accent(name):
-    _accent_provider.load_from_string(accent_css(name))
+def set_accent(name=None):
+    """The accent (name, or the one set), in its light version in light mode."""
+    from .common import run
+    if name is None:
+        name = run("mbp-conf", "get", "ACCENT").stdout.strip() or "gruvbox"
+    theme = run("mbp-conf", "get", "THEME").stdout.strip() or "dark"
+    _accent_provider.load_from_string(accent_css(name, theme))
 
 
 class Window(Adw.ApplicationWindow):
@@ -86,6 +91,7 @@ class Window(Adw.ApplicationWindow):
         self.built = {}
         for key in ("THEME", "COLOUR_THEME", "BG_COLOUR", "FG_COLOUR", "TERMINAL_OPACITY"):
             self.conf.on_change(key, set_colours)
+        self.conf.on_change("THEME", lambda *_: set_accent())
 
         self.toasts = Adw.ToastOverlay()
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
