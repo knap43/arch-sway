@@ -1143,7 +1143,7 @@ def compositor():
         return "sway"
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         return "hyprland"
-    if subprocess.run(["pgrep", "-x", "mango"], capture_output=True).returncode == 0:
+    if subprocess.run(["pgrep", "-x", proc("mango")], capture_output=True).returncode == 0:
         return "mango"
     return None
 
@@ -1153,13 +1153,22 @@ def detach(*cmd):
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+def proc(name):
+    """pgrep/pkill -x pattern for a program, also under NixOS's wrapper
+    (.waybar-wrapped; the name cut to 15 characters)."""
+    return rf"\.?{name}(-wrap.*)?"
+
+
 def quiet(*cmd):
-    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:                    # not installed: the rest still applies
+        pass
 
 
 def wallpaper(v=None):
     v = v or load()
-    quiet("pkill", "-x", "swaybg")
+    quiet("pkill", "-x", proc("swaybg"))
     detach("swaybg", "-i", v["WALLPAPER"], "-m", "fill", "-c", "1e1e1e")
 
 
@@ -1167,13 +1176,13 @@ def restart_waybar():
     """Stop Waybar and start it again. Its in-place reload (SIGUSR2) can crash
     it, which left the bar gone after changing the accent colour."""
     import time
-    quiet("pkill", "-x", "waybar")
+    quiet("pkill", "-x", proc("waybar"))
     for _ in range(40):                                # up to 2 s for it to exit
-        if subprocess.run(["pgrep", "-x", "waybar"], capture_output=True).returncode != 0:
+        if subprocess.run(["pgrep", "-x", proc("waybar")], capture_output=True).returncode != 0:
             break
         time.sleep(0.05)
     else:
-        quiet("pkill", "-KILL", "-x", "waybar")
+        quiet("pkill", "-KILL", "-x", proc("waybar"))
     detach("waybar")
 
 
@@ -1197,7 +1206,7 @@ def apply():
     if wm:
         gsettings(v)
         quiet("makoctl", "reload")
-        quiet("pkill", "-x", "wlsunset")
+        quiet("pkill", "-x", proc("wlsunset"))
         detach("mbp-nightlight", "start")
         detach("mbp-idle")
     return wm

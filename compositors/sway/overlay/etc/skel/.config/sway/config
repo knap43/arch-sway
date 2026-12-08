@@ -17,8 +17,9 @@ include ~/.config/mbp/generated/sway-vars.conf
 # bar); sway can't hide its own tab titles, so a tiny font makes them a
 # thin line (title bars show nowhere else: borders are pixel only).
 font pango:Noto Sans 1
-titlebar_padding 1 0
+# (the border first: the padding can't be less than it)
 titlebar_border_thickness 0
+titlebar_padding 1 0
 default_border pixel $border
 default_floating_border pixel $border
 gaps inner $gaps_inner

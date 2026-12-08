@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# mbp-update (NixOS): brings the system up to date: the desktop (the arch-sway
+# repo, the flake input "mbp") and NixOS itself (nixpkgs), as listed in the
+# system's flake in /etc/nixos (MBP_FLAKE=...).
+#
+#   mbp-update            fetch, show what's new, ask, then update
+#   mbp-update --check    only show what's new
+#   mbp-update --yes      don't ask
+#
+# It updates the flake's lock file, rebuilds the system (nixos-rebuild switch),
+# then updates your own config files in ~/.config (mbp-home-update: ones you
+# haven't changed are replaced, missing ones added, where you have changed one
+# yours stays and the new version is put next to it as FILE.new), and
+# regenerates the desktop from your Settings. If something goes wrong, the
+# previous system is still in the boot menu. Run it as yourself, not as root.
+set -euo pipefail
+FLAKE=${MBP_FLAKE:-/etc/nixos}
+SKEL=/run/current-system/sw/share/mbp/skel
+
+bold=$'\e[1m' green=$'\e[32m' yellow=$'\e[33m' red=$'\e[31m' off=$'\e[0m'
+[[ -t 1 ]] || bold= green= yellow= red= off=
+say()  { printf '%s::%s %s\n' "$bold$green" "$off$bold" "$*$off"; }
+note() { printf '   %s\n' "$*"; }
+die()  { printf '%s!!%s %s\n' "$bold$red" "$off" "$*" >&2; exit 1; }
+
+check=0 yes=0
+for a in "$@"; do
+    case $a in
+        --check) check=1 ;;
+        --yes) yes=1 ;;
+        --force) ;;
+        *) die "Unknown option $a (see the top of $0)" ;;
+    esac
+done
+(( EUID )) || die "Run it as yourself, not as root: it asks for your password where it needs to."
+[[ -f $FLAKE/flake.nix ]] || die "No flake.nix in $FLAKE: this system wasn't installed with the mbp installer."
+export NIX_CONFIG="experimental-features = nix-command flakes"
+
+revs() {   # input: short revision, last change, from a lock file
+    python3 -c '
+import json, sys, time
+nodes = json.load(open(sys.argv[1]))["nodes"]
+for name in sorted(nodes["root"]["inputs"]):
+    n = nodes[nodes["root"]["inputs"][name]] if isinstance(nodes["root"]["inputs"][name], str) else None
+    if n and "locked" in n:
+        l = n["locked"]
+        print(f"{name}\t{l.get(\"rev\", \"?\")[:7]}\t{time.strftime(\"%Y-%m-%d\", time.gmtime(l.get(\"lastModified\", 0)))}")
+' "$1"
+}
+
+say "Checking for updates"
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cp "$FLAKE/flake.nix" "$FLAKE/flake.lock" "$work/" 2>/dev/null || cp "$FLAKE/flake.nix" "$work/"
+nix flake update --flake "path:$work" >/dev/null 2>"$work/log" || { cat "$work/log" >&2; die "Couldn't fetch the updates (offline?)"; }
+changed=0
+while IFS=$'\t' read -r name rev date; do
+    old=$( [[ -f $FLAKE/flake.lock ]] && revs "$FLAKE/flake.lock" | awk -F'\t' -v n="$name" '$1 == n { print $2 }')
+    label=$name; [[ $name == mbp ]] && label="desktop (mbp)"; [[ $name == nixpkgs ]] && label="NixOS (nixpkgs)"
+    if [[ $old == "$rev" ]]; then
+        note "$label: $rev ($date), up to date"
+    else
+        note "$label: ${old:-none} → $rev ($date)"
+        changed=1
+    fi
+done < <(revs "$work/flake.lock")
+(( check )) && exit 0
+if (( ! changed )); then
+    say "Already up to date."
+else
+    if (( ! yes )); then
+        read -r -p "   Update now? [Y/n] " ans
+        [[ ${ans,,} == n* ]] && exit 0
+    fi
+    old_skel=$(readlink -f "$SKEL")
+    say "Rebuilding the system (this can take a while)"
+    sudo install -m644 "$work/flake.lock" "$FLAKE/flake.lock"
+    sudo nixos-rebuild switch --flake "$FLAKE" || die "The rebuild failed; nothing has changed. The lock file's update is kept in $FLAKE (git diff there)."
+    say "Updating your config files"
+    mbp-home-update "$old_skel"
+fi
+
+say "Applying your settings"
+mbp-conf generate
+note "$(mbp-conf apply 2>&1 || true)"
+echo
+note "Some changes (new services, the keyboard layout) apply from your next login."

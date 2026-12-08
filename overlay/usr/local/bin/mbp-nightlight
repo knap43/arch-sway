@@ -8,6 +8,6 @@ temp=$(mbp-conf get NIGHTLIGHT_TEMP 2>/dev/null); temp=${temp:-4000}
 run() { exec wlsunset -t "$temp" -T $((temp + 1)) -S 06:00 -s 18:00; }
 case ${1:-start} in
     start)  [[ $(mbp-conf get NIGHTLIGHT 2>/dev/null) == off ]] && exit 0
-            pgrep -x wlsunset >/dev/null || run ;;
-    toggle) pkill -x wlsunset || run ;;
+            pgrep -x '\.?wlsunset(-wrap.*)?' >/dev/null || run ;;
+    toggle) pkill -x '\.?wlsunset(-wrap.*)?' || run ;;
 esac

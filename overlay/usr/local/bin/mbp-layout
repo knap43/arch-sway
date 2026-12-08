@@ -640,7 +640,8 @@ def waybar_pid():
     pid = os.getppid()
     while pid > 1:
         try:
-            if open(f"/proc/{pid}/comm").read().strip() == "waybar":
+            # NixOS runs it through a wrapper: .waybar-wrapped
+            if open(f"/proc/{pid}/comm").read().strip() in ("waybar", ".waybar-wrapped"):
                 return pid
             pid = int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[1])
         except (OSError, ValueError, IndexError):

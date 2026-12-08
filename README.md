@@ -5,6 +5,7 @@ that puts the same system on the internal disk. Made for the 2011 MacBook Pro 13
 (A1278 / MacBookPro8,1) and the ThinkPad T460s, and fine on most Intel laptops.
 
 There are three flavours. Each has the same apps, keys and look; only the compositor differs.
+The desktop also comes for NixOS, as a module in this repo's flake (see [NixOS](#nixos)).
 
 | Flavour | Compositor | New workspaces open | Bar |
 |---|---|---|---|
@@ -79,6 +80,62 @@ it's installed:
 ```fish
 git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway/overlay/usr/local/bin/mbp-update
 ```
+
+## NixOS
+
+The same desktop for NixOS: `flake.nix` at the top of the repo, with a NixOS module
+(`nix/module.nix`) that sets up what the Arch installer does: the packages, the desktop's own
+files (scripts, Settings, launcher entries, wallpapers, default configs), and the services:
+NetworkManager, Bluetooth, PipeWire, TLP, zram, udisks, Flatpak, the lock screen.
+Add it to your system's flake (`/etc/nixos/flake.nix`):
+
+```nix
+{
+  inputs.mbp.url = "github:knap43/arch-sway";
+  inputs.nixpkgs.follows = "mbp/nixpkgs";
+  outputs = { nixpkgs, mbp, ... }: {
+    nixosConfigurations.mymac = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        mbp.nixosModules.default
+        ./configuration.nix
+        { mbp.flavour = "mango"; }
+      ];
+    };
+  };
+}
+```
+
+Then `sudo nixos-rebuild switch --flake /etc/nixos`, and log in on the console (tty1). The
+first login puts the default configs in your home folder (on Arch the installer copies them
+from `/etc/skel`), and the desktop starts, as on Arch.
+
+| Option | Default | |
+|---|---|---|
+| `mbp.flavour` | `"sway"` | `"sway"`, `"hyprland"` or `"mango"` |
+| `mbp.broadcomWifi` | `false` | Broadcom's `wl` driver, for older MacBooks' Wi-Fi (BCM4331 and the like) |
+| `mbp.enable` | `true` | |
+
+kew is built with the same patch as on Arch (`nix/kew.nix`); Mango, sway and Hyprland come from nixpkgs.
+
+**Updates.** `mbp-update` (also Settings → About → *Update the desktop*) updates the flake's
+lock file, desktop and NixOS together, rebuilds the system (`nixos-rebuild switch`), then
+updates your config files the same way as on Arch: ones you haven't changed are replaced;
+where you have changed one, the new version goes next to it as `FILE.new`. `mbp-update --check`
+only shows what's new. The previous system stays in the boot menu.
+
+**Try it in a VM**, from this repo (user `test`, password `test`):
+
+```
+nix build .#nixosConfigurations.vm-mango.config.system.build.vm
+./result/bin/run-mbp-vm-vm
+```
+
+It draws in software, which suits sway and Mango; Hyprland needs QEMU's 3D
+(`QEMU_OPTS="-device virtio-vga-gl -display gtk,gl=on"`).
+
+Not in the NixOS version yet: an install ISO, and the bundled apps (Tether, RetroHub,
+toofan, the emulators, tiny-games, Zen Browser).
 
 ## What's in it
 
@@ -335,4 +392,12 @@ overlay/                 files copied onto every flavour's root filesystem
 compositors/<flavour>/
   packages               the compositor and its bar
   overlay/               its config, fish autostart and (sway) workspace/window helpers
+flake.nix                NixOS: the module, the packages, test VMs (vm-sway, vm-hyprland, vm-mango)
+nix/
+  module.nix             the desktop as a NixOS module (mbp.flavour, mbp.broadcomWifi)
+  desktop.nix            the desktop's own files as a package, paths moved to the system profile
+  kew.nix                kew with our patch
+  mbp-update             updates on NixOS: flake lock, nixos-rebuild, your configs
+  mbp-home-update        puts the default configs in your home (first login, and mbp-update)
+  vm.nix                 the test VMs
 ```

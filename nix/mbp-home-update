@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# mbp-home-update (NixOS): brings ~ up to date with the desktop's default
+# configs (share/mbp/skel; on Arch, /etc/skel), as mbp-update does on Arch:
+# missing files are added; ones you haven't changed are replaced; where you
+# have changed one, yours stays and the new version is put next to it as
+# FILE.new; files the defaults no longer have go, if you never changed them.
+#   mbp-home-update [OLD_SKEL]   OLD_SKEL: the defaults your files came from
+# On the first login (no ~/.config/mbp yet) the shell runs it to set up ~.
+set -euo pipefail
+SKEL=$(readlink -f /run/current-system/sw/share/mbp/skel)
+OLD=${1:-}
+quiet=0; [[ ${MBP_QUIET:-} ]] && quiet=1
+note() { (( quiet )) || printf '   %s\n' "$*"; }
+
+skip() {   # written by mbp-conf from your Settings, not defaults
+    case $1 in .config/mbp/settings.conf|.config/mbp/generated/*) return 0 ;; esac
+    return 1
+}
+same() {   # mbp-conf writes the dark-mode and icon lines into settings.ini
+    case $3 in
+        .config/gtk-3.0/settings.ini)
+            cmp -s <(grep -Ev '^gtk-(application-prefer-dark-theme|icon-theme-name)=' "$1") \
+                   <(grep -Ev '^gtk-(application-prefer-dark-theme|icon-theme-name)=' "$2") ;;
+        *) cmp -s "$1" "$2" ;;
+    esac
+}
+put() {    # store files are read-only: yours aren't
+    install -D -m "$(stat -c %a "$1")" "$1" "$2"
+    chmod u+w "$2"
+}
+
+added=() updated=() kept=() removed=()
+first=0; [[ -e $HOME/.config/mbp ]] || first=1
+while IFS= read -r -d '' f; do
+    r=${f#"$SKEL/"}
+    mine=$HOME/$r
+    # the first time, everything; later, Settings' own files stay yours
+    (( first )) || ! skip "$r" || continue
+    if [[ ! -e $mine ]]; then
+        put "$f" "$mine"
+        added+=("$r")
+    elif same "$f" "$mine" "$r"; then
+        rm -f "$mine.new"
+    elif [[ -n $OLD && -f $OLD/$r ]] && same "$OLD/$r" "$mine" "$r"; then
+        put "$f" "$mine"
+        rm -f "$mine.new"
+        updated+=("$r")
+    else
+        put "$f" "$mine.new"
+        kept+=("$r")
+    fi
+done < <(find "$SKEL" -type f -print0 | sort -z)
+if [[ -n $OLD && -d $OLD ]]; then
+    while IFS= read -r -d '' f; do
+        r=${f#"$OLD/"}
+        skip "$r" && continue
+        [[ -e $SKEL/$r ]] && continue
+        mine=$HOME/$r
+        if [[ -f $mine ]] && same "$f" "$mine" "$r"; then
+            rm -f "$mine"
+            removed+=("$r")
+        fi
+    done < <(find "$OLD" -type f -print0 | sort -z)
+fi
+(( first )) && exit 0
+for r in "${updated[@]}"; do note "updated  ~/$r"; done
+for r in "${added[@]}";   do note "added    ~/$r"; done
+for r in "${removed[@]}"; do note "removed  ~/$r"; done
+(( ${#updated[@]} + ${#added[@]} + ${#removed[@]} + ${#kept[@]} )) || note "Nothing changed."
+if (( ${#kept[@]} )); then
+    note ""
+    note "You have changed these, so yours were kept and the new defaults saved next to them as .new:"
+    for r in "${kept[@]}"; do note "~/$r"; done
+    note "Compare with e.g.  diff ~/${kept[0]} ~/${kept[0]}.new"
+fi

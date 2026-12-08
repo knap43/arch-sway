@@ -29,7 +29,7 @@ def flavour():
         return "sway"
     if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
         return "hyprland"
-    if subprocess.run(["pgrep", "-x", "mango"], capture_output=True).returncode == 0:
+    if subprocess.run(["pgrep", "-x", r"\.?mango(-wrap.*)?"], capture_output=True).returncode == 0:
         return "mango"
     try:
         return open("/etc/mbp-live").read().strip() or "sway"

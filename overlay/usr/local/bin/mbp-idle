@@ -2,7 +2,7 @@
 # (Re)starts swayidle with the times from the desktop settings (mbp-settings,
 # "Power & idle"): lock, screen off and suspend, each 0 = never. Suspend can
 # happen always, only on battery (mbp-suspend-if-battery) or never.
-pkill -x swayidle
+pkill -x '\.?swayidle(-wrap.*)?'
 
 get() { mbp-conf get "$1" 2>/dev/null; }
 lock=$(get LOCK_MIN) off=$(get SCREEN_OFF_MIN) susp=$(get SUSPEND_MIN) when=$(get SUSPEND_WHEN)

@@ -71,7 +71,7 @@ def appearance(win, conf):
 
     g = group(p, "Style")
     g.add(combo_row(conf, "THEME", {"dark": "Dark", "light": "Light"}, "Light or dark",
-                    "Applications, and the theme's own light or dark version: terminal, bar, menus, Thunar"))
+                    "Applications, and the light or dark version of the theme: terminal, bar, menus, Thunar"))
     g.add(combo_row(conf, "TEXT_SCALE", {"0.9": "Smaller", "1": "Normal", "1.1": "Larger",
                                          "1.25": "Large", "1.5": "Largest"}, "Text size",
                     "GTK applications"))
