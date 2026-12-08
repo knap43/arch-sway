@@ -81,6 +81,7 @@ in
       # first login it puts the default configs in place (on Arch, /etc/skel).
       programs.fish.enable = true;
       users.defaultUserShell = pkgs.fish;
+      programs.fish.interactiveShellInit = "set -g fish_greeting";   # no "Welcome to fish"
       programs.fish.loginShellInit = ''
         if test (tty) = /dev/tty1; and test -z "$WAYLAND_DISPLAY"; and not test -e ~/.config/mbp
             MBP_QUIET=1 mbp-home-update

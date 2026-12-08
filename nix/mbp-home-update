@@ -24,6 +24,12 @@ same() {   # mbp-conf writes the dark-mode and icon lines into settings.ini
         *) cmp -s "$1" "$2" ;;
     esac
 }
+stock() {  # empty, or a program's own starter file: fish writes a config.fish
+           # (an empty "if status is-interactive" block) on its first start,
+           # before this runs on the first login
+    [[ ! -s $1 ]] && return 0
+    [[ $(grep -vE '^\s*(#|$)' "$1" | tr -d ' \t' | tr '\n' ' ') == "ifstatusis-interactive end " ]]
+}
 put() {    # store files are read-only: yours aren't
     install -D -m "$(stat -c %a "$1")" "$1" "$2"
     chmod u+w "$2"
@@ -40,6 +46,9 @@ while IFS= read -r -d '' f; do
         put "$f" "$mine"
         added+=("$r")
     elif same "$f" "$mine" "$r"; then
+        rm -f "$mine.new"
+    elif (( first )) && stock "$mine"; then
+        put "$f" "$mine"
         rm -f "$mine.new"
     elif [[ -n $OLD && -f $OLD/$r ]] && same "$OLD/$r" "$mine" "$r"; then
         put "$f" "$mine"

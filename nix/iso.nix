@@ -36,7 +36,8 @@ in
   image.baseName = lib.mkForce "mbp-${flavour}-nixos-${config.system.nixos.label}";
   isoImage.appendToMenuLabel = " (mbp-${flavour})";
   networking.hostName = "mbp-live";
-  networking.wireless.enable = lib.mkForce false;   # NetworkManager instead
+  # (no networking.wireless override: NetworkManager runs wpa_supplicant
+  # through it, and without it finds no Wi-Fi networks)
 
   users.users.live = {
     isNormalUser = true;
