@@ -584,9 +584,9 @@ local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 bind("SHIFT + space", focus_mode_toggle)
 
 -- Mod+H J K L resize (narrower, taller, shorter, wider; hold to repeat), Mod+arrows
--- focus, and Shift with either moves the window
-for key, dir in pairs({ H = "l", J = "d", K = "u", L = "r",
-                        left = "l", down = "d", up = "u", right = "r" }) do
+-- focus, and Shift with J K or an arrow moves the window (left and right also
+-- on Mod+Shift+Z / X, and ; / ': Settings, move_left / move_right)
+for key, dir in pairs({ J = "d", K = "u", left = "l", down = "d", up = "u", right = "r" }) do
     if #key > 1 then bind(key, hl.dsp.focus({ direction = dir })) end
     bind("SHIFT + " .. key, hl.dsp.window.move({ direction = dir }))
 end
@@ -648,6 +648,8 @@ local ACTIONS = {
     next_window     = function() tab_or_window(true) end, -- the next window here (or tab)
     prev_tab        = function() tab_or_window(false) end, -- the previous window (or tab)
     next_tab        = function() tab_or_window(true) end,
+    move_left       = function() hl.dispatch(hl.dsp.window.move({ direction = "l" })) end,
+    move_right      = function() hl.dispatch(hl.dsp.window.move({ direction = "r" })) end,
     layout_menu     = run("mbp-layout menu"),            -- pick tiled, tabbed or floating
     layout_cycle    = function() mbp_layout("cycle") end, -- tiled → tabbed → floating
     other_monitor   = run("mbp-layout monitor"),
@@ -700,6 +702,10 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "semicolon", action = "prev_tab" },
     { mod = true, mods = "", key = "X", action = "next_tab" },
     { mod = true, mods = "", key = "apostrophe", action = "next_tab" },
+    { mod = true, mods = "SHIFT", key = "Z", action = "move_left" },
+    { mod = true, mods = "SHIFT", key = "semicolon", action = "move_left" },
+    { mod = true, mods = "SHIFT", key = "X", action = "move_right" },
+    { mod = true, mods = "SHIFT", key = "apostrophe", action = "move_right" },
     { mod = true, mods = "SHIFT", key = "C", action = "layout_menu" },
     { mod = true, mods = "", key = "C", action = "layout_cycle" },
     { mod = true, mods = "", key = "O", action = "other_monitor" },

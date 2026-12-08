@@ -54,6 +54,11 @@ ACTIONS = [
     # the previous / next tab when tabbed
     Action("prev_tab", "Windows", "Previous window or tab", ["Mod+z", "Mod+semicolon"], "focus prev", "focusstack,prev"),
     Action("next_tab", "Windows", "Next window or tab", ["Mod+x", "Mod+apostrophe"], "focus next", "focusstack,next"),
+    # swaps places with the neighbour (in the scroller: moves along the row)
+    Action("move_left", "Windows", "Move the window left", ["Mod+Shift+z", "Mod+Shift+semicolon"],
+           "move left", "move_client,left"),
+    Action("move_right", "Windows", "Move the window right", ["Mod+Shift+x", "Mod+Shift+apostrophe"],
+           "move right", "move_client,right"),
     Action("layout_menu", "Windows", "Choose the layout: tiled, tabbed, floating (Mango: scrolling)", ["Mod+Shift+c"],
            "exec mbp-layout menu", "spawn,mbp-layout menu"),
     Action("layout_cycle", "Windows", "Next layout for this workspace", ["Mod+c"],
@@ -117,7 +122,7 @@ _dirs = [("h", "Left"), ("j", "Down"), ("k", "Up"), ("l", "Right")]
 FIXED = [
     ("Resize the window", [f"Mod+{k}" for k, _ in _dirs]),
     ("Focus", [f"Mod+{a}" for _, a in _dirs]),
-    ("Move the window", [f"Mod+Shift+{k}" for pair in _dirs for k in pair]),
+    ("Move the window", ["Mod+Shift+j", "Mod+Shift+k"] + [f"Mod+Shift+{a}" for _, a in _dirs]),
     ("Workspaces", [f"Mod+{n}" for n in "123456789"] + [f"Mod+Shift+{n}" for n in "1234567890"]),
     ("Workspace left / right", ["Mod+a", "Mod+s", "Mod+Shift+a", "Mod+Shift+s"]),
     ("Layouts", ["Mod+backslash"]),
