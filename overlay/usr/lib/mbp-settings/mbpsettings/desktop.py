@@ -417,6 +417,31 @@ def windows(win, conf):
     choices = {"tabbed": "Tabbed", "tiled": "Tiled"} | ({"scrolling": "Scrolling"} if mango else {}) \
         | {"floating": "Floating"}
     g.add(combo_row(conf, "DEFAULT_LAYOUT", choices, "New workspaces open"))
+
+    # Which layouts the menu offers and the cycle goes through (LAYOUT_MENU);
+    # one is always left on
+    order = ["tiled", "scrolling", "tabbed", "floating"]
+    shown = [m for m in order if m != "scrolling" or mango]
+    m = group(p, "In the menu", "The layouts ⌘ Z offers and ⌘ ⇧ Z goes through.")
+    rows = {}
+
+    def changed(row, _):
+        picked = set((conf.get("LAYOUT_MENU") or ",".join(order)).split(","))
+        for name, r in rows.items():
+            (picked.add if r.get_active() else picked.discard)(name)
+        if not picked & set(shown):
+            row.set_active(True)                     # not the last one
+            return
+        conf.set("LAYOUT_MENU", ",".join(x for x in order if x in picked), apply=False)
+
+    on = (conf.get("LAYOUT_MENU") or ",".join(order)).split(",")
+    for name in shown:
+        r = Adw.SwitchRow(title=name.capitalize())
+        r.set_active(name in on)
+        rows[name] = r
+        m.add(r)
+    for r in rows.values():
+        r.connect("notify::active", changed)
     return p
 
 

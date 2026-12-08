@@ -193,7 +193,7 @@ def combo_row(conf, key, labels=None, title=None, subtitle=None):
     labels = labels or {}
     row = Adw.ComboRow(title=title or spec["label"])
     if subtitle or spec.get("help"):
-        row.set_subtitle(GLib.markup_escape_text(subtitle or spec["help"]))
+        row.set_subtitle(subtitle or spec["help"])     # a ComboRow shows it as plain text
     row.set_model(Gtk.StringList.new([labels.get(c, c) for c in choices]))
     if conf.get(key) in choices:
         row.set_selected(choices.index(conf.get(key)))

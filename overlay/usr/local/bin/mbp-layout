@@ -49,11 +49,7 @@ TEXT = {"tiled": "TILE", "tabbed": "TABS", "floating": "FLOAT", "scrolling": "SC
 TOOLTIP = {"tiled": "Tiled: windows side by side", "tabbed": "Tabbed: one window at a time, with tabs",
            "floating": "Floating: every window floats, new ones too",
            "scrolling": "Scrolling: windows in a row that slides along"}
-NEXT = {"tiled": "tabbed", "tabbed": "floating", "floating": "tiled", "scrolling": "tabbed"}
-MANGO_NEXT = {"tiled": "scrolling", "scrolling": "tabbed", "tabbed": "floating", "floating": "tiled"}
-MENU = {"Tiled": "tiled", "Tabbed": "tabbed", "Floating": "floating"}   # in the menu's order
-CYCLE_HINT = {False: "tiled → tabbed → floating", True: "tiled → scrolling → tabbed → floating"}
-MANGO_MENU = {"Tiled": "tiled", "Scrolling": "scrolling", "Tabbed": "tabbed", "Floating": "floating"}
+LAYOUTS = ["tiled", "scrolling", "tabbed", "floating"]      # the menu's and the cycle's order
 MENU_CONFIG = "/usr/local/share/mbp/fuzzel-menu.ini"
 
 
@@ -77,6 +73,31 @@ def setting(key, default):
     except OSError:
         pass
     return value
+
+
+def offered(wm=None):
+    """The layouts the menu (Mod+Z) offers and the cycle (Mod+Shift+Z, a click
+    on the bar) goes through: Settings' LAYOUT_MENU, in LAYOUTS' order.
+    Scrolling is Mango's only; with none left, every one."""
+    wm = wm or compositor()
+    here = [m for m in LAYOUTS if m != "scrolling" or wm == "mango"]
+    picked = setting("LAYOUT_MENU", ",".join(LAYOUTS)).split(",")
+    return [m for m in here if m in picked] or here
+
+
+def next_layout(mode, wm=None):
+    """The offered layout after mode (or mode itself, if it's the only one)."""
+    ring = offered(wm)
+    i = LAYOUTS.index(mode) if mode in LAYOUTS else 0
+    for step in range(1, len(LAYOUTS) + 1):
+        m = LAYOUTS[(i + step) % len(LAYOUTS)]
+        if m in ring:
+            return m
+    return mode
+
+
+def cycle_hint():
+    return " → ".join(offered())
 
 
 def default_mode():
@@ -450,7 +471,7 @@ def set_mode(target):
                 if mode != "floating":
                     ensure_daemon()
             return
-        target = (MANGO_NEXT if wm == "mango" else NEXT)[mode] if target == "cycle" else ("tiled" if mode == "floating" else "floating")
+        target = next_layout(mode, wm) if target == "cycle" else ("tiled" if mode == "floating" else "floating")
     if target == "floating":
         ensure_daemon()
     if wm == "sway":
@@ -525,7 +546,7 @@ def watch():
         if mode != shown:
             shown = mode
             print(json.dumps({"text": TEXT[mode], "class": mode, "alt": mode,
-                              "tooltip": TOOLTIP[mode] + "\nClick: " + CYCLE_HINT[compositor() == "mango"]}), flush=True)
+                              "tooltip": TOOLTIP[mode] + "\nClick: " + cycle_hint()}), flush=True)
         # Wait for an event from the compositor, or for floating mode to be
         # switched (on an empty workspace that makes no event), checked each second.
         before = stamp()
@@ -843,7 +864,7 @@ def bar():
         if shown.get("layout") != mode:
             write_file(os.path.join(top, "layout"), json.dumps(
                 {"text": TEXT[mode], "class": mode, "alt": mode,
-                 "tooltip": TOOLTIP[mode] + "\nClick: " + CYCLE_HINT[compositor() == "mango"]}) + "\n")
+                 "tooltip": TOOLTIP[mode] + "\nClick: " + cycle_hint()}) + "\n")
             shown["layout"], changed = mode, True
         if drives_due:
             state = drives.state()
@@ -1250,12 +1271,13 @@ def mango_daemon():
 
 
 def menu():
-    """Mod+Z: the layouts in fuzzel (j / k or the arrow keys, Enter), the
-    workspace's current one selected. Mango also has a scrolling one."""
+    """Mod+Z: the offered layouts in fuzzel (j / k or the arrow keys, Enter),
+    the workspace's current one selected."""
     mode = current() or "tiled"
-    menu = MANGO_MENU if compositor() == "mango" else MENU
-    cmd = ["fuzzel", "--dmenu", "--prompt", "Layout: ", "--lines", str(len(menu)), "--width", "20",
-           "--select", next(k for k, v in menu.items() if v == mode)]
+    menu = {m.capitalize(): m for m in offered()}
+    cmd = ["fuzzel", "--dmenu", "--prompt", "Layout: ", "--lines", str(len(menu)), "--width", "20"]
+    if mode in menu.values():
+        cmd += ["--select", mode.capitalize()]
     if os.path.isfile(MENU_CONFIG):
         cmd.insert(1, f"--config={MENU_CONFIG}")
     picked = subprocess.run(cmd, input="".join(k + "\n" for k in menu), capture_output=True, text=True).stdout.strip()
