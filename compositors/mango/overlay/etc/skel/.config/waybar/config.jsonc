@@ -106,7 +106,8 @@
     // (so one that's hidden takes its "|" along); the tray shows only icons, so
     // this module stands in for its "|", there only while the tray has any.
     "custom/tray-sep": {
-        "exec": "n=$(busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>/dev/null | cut -d' ' -f2); [ \"${n:-0}\" -gt 0 ] && echo '|' || echo ''",
+        // "|" before the tray while it shows an icon; skip: the tray's ignore-list
+        "exec": "skip='Happ'; n=0; for i in $(busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>/dev/null | grep -o '\"[^\"]*\"' | tr -d '\"'); do s=${i%%/*}; case $i in */*) p=/${i#*/} ;; *) p=/StatusNotifierItem ;; esac; t=$(busctl --user get-property \"$s\" \"$p\" org.kde.StatusNotifierItem Id 2>/dev/null; busctl --user get-property \"$s\" \"$p\" org.kde.StatusNotifierItem Title 2>/dev/null); case $t in *\"$skip\"*) ;; *) n=1 ;; esac; done; [ $n = 1 ] && echo '|' || echo ''",
         "interval": 3,
         "tooltip": false
     },
