@@ -22,6 +22,10 @@ theme=$(mbp-conf get THEME 2>/dev/null)
 [[ $theme == light ]] && scheme=default || scheme=prefer-dark
 gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null
 gsettings set org.gnome.desktop.interface gtk-theme Adwaita 2>/dev/null
+# the icon theme mbp-conf chose (flat mbp-mono, or Adwaita): GTK apps read it
+# from here, not from settings.ini, and a new home has nothing here yet
+icons=$(sed -n 's/^gtk-icon-theme-name=//p' ~/.config/gtk-3.0/settings.ini 2>/dev/null)
+[[ -n $icons ]] && gsettings set org.gnome.desktop.interface icon-theme "$icons" 2>/dev/null
 gsettings set org.gnome.desktop.interface text-scaling-factor "$(mbp-conf get TEXT_SCALE 2>/dev/null || echo 1)" 2>/dev/null
 
 bg mako
