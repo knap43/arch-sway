@@ -412,8 +412,8 @@ def wallpaper_chooser(win, conf):
 def windows(win, conf):
     p = page("Windows", "view-grid-symbolic")
     mango = compositor() == "mango"
-    g = group(p, "Layout", "⌘ Z picks the current workspace's layout: tiled, "
-              + ("scrolling, " if mango else "") + "tabbed or floating; ⌘ ⇧ Z goes to the next one.")
+    g = group(p, "Layout", "⌘ Z goes to the workspace's next layout; ⌘ ⇧ Z picks one from a menu: tiled, "
+              + ("scrolling, " if mango else "") + "tabbed or floating.")
     choices = {"tabbed": "Tabbed", "tiled": "Tiled"} | ({"scrolling": "Scrolling"} if mango else {}) \
         | {"floating": "Floating"}
     g.add(combo_row(conf, "DEFAULT_LAYOUT", choices, "New workspaces open"))
@@ -422,19 +422,29 @@ def windows(win, conf):
     # one is always left on
     order = ["tiled", "scrolling", "tabbed", "floating"]
     shown = [m for m in order if m != "scrolling" or mango]
-    m = group(p, "In the menu", "The layouts ⌘ Z offers and ⌘ ⇧ Z goes through.")
+    m = group(p, "In the menu", "The layouts ⌘ Z goes through and ⌘ ⇧ Z offers.")
     rows = {}
 
+    default = "scrolling,floating"
+
+    def chosen():
+        picked = set((conf.get("LAYOUT_MENU") or default).split(","))
+        if not mango and "scrolling" in picked:          # outside Mango it stands for tiled
+            picked.add("tiled")
+        return picked
+
     def changed(row, _):
-        picked = set((conf.get("LAYOUT_MENU") or ",".join(order)).split(","))
+        picked = chosen()
         for name, r in rows.items():
             (picked.add if r.get_active() else picked.discard)(name)
+        if not mango:
+            picked.discard("scrolling")
         if not picked & set(shown):
             row.set_active(True)                     # not the last one
             return
         conf.set("LAYOUT_MENU", ",".join(x for x in order if x in picked), apply=False)
 
-    on = (conf.get("LAYOUT_MENU") or ",".join(order)).split(",")
+    on = chosen()
     for name in shown:
         r = Adw.SwitchRow(title=name.capitalize())
         r.set_active(name in on)

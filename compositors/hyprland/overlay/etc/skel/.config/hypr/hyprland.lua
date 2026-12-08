@@ -269,7 +269,7 @@ end
 
 -- ---- Floating mode -----------------------------------------------------------
 -- None of the three compositors has a floating layout, so this is one: picking
--- Floating from the Mod+Z menu (or clicking the layout in the bar) floats every
+-- Floating from the Mod+Shift+Z menu (or clicking the layout in the bar) floats every
 -- window on the workspace, and windows opened on it, or moved to it, float too,
 -- until another layout is picked, or Mod+, (tabbed) or Mod+. (tiled). Kept in $XDG_RUNTIME_DIR/mbp-floating
 -- (workspace ids), so it lasts across reloads and mbp-layout can show it in
@@ -712,8 +712,8 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "Tab", action = "next_window" },
     { mod = true, mods = "", key = "F", action = "fullscreen" },
     { mod = true, mods = "SHIFT", key = "F", action = "float" },
-    { mod = true, mods = "", key = "Z", action = "layout_menu" },
-    { mod = true, mods = "SHIFT", key = "Z", action = "layout_cycle" },
+    { mod = true, mods = "SHIFT", key = "Z", action = "layout_menu" },
+    { mod = true, mods = "", key = "Z", action = "layout_cycle" },
     { mod = true, mods = "", key = "O", action = "other_monitor" },
     { mod = true, mods = "SHIFT", key = "O", action = "to_other_monitor" },
     { mod = true, mods = "", key = "X", action = "layout_tabbed" },

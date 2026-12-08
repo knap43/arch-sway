@@ -5,9 +5,10 @@ window on the workspace floats, and so do windows opened on it or moved to
 it, until it's switched back to tabbed or tiled.
 
   mbp-layout get        print the focused workspace's: tiled, tabbed or floating
-  mbp-layout menu       pick tiled, tabbed or floating (Mango: scrolling too) from a menu (Mod+Z)
+  mbp-layout menu       pick tiled, tabbed or floating (Mango: scrolling too) from a menu (Mod+Shift+Z)
   mbp-layout cycle      tiled → tabbed → floating → tiled; on Mango tiled → scrolling →
-                        tabbed → floating (Mod+Shift+Z, clicking it in the bar)
+                        tabbed → floating (Mod+Z, clicking it in the bar); only the
+                        layouts Settings offers (LAYOUT_MENU)
   mbp-layout float      floating mode on, or off again (back to tiled)
   mbp-layout toggle     tabbed ⇄ tiled; floating → tiled
   mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
@@ -76,12 +77,15 @@ def setting(key, default):
 
 
 def offered(wm=None):
-    """The layouts the menu (Mod+Z) offers and the cycle (Mod+Shift+Z, a click
+    """The layouts the menu (Mod+Shift+Z) offers and the cycle (Mod+Z, a click
     on the bar) goes through: Settings' LAYOUT_MENU, in LAYOUTS' order.
-    Scrolling is Mango's only; with none left, every one."""
+    Scrolling is Mango's only: elsewhere it stands for tiled. With none left,
+    every one."""
     wm = wm or compositor()
     here = [m for m in LAYOUTS if m != "scrolling" or wm == "mango"]
-    picked = setting("LAYOUT_MENU", ",".join(LAYOUTS)).split(",")
+    picked = setting("LAYOUT_MENU", "scrolling,floating").split(",")
+    if wm != "mango" and "scrolling" in picked:
+        picked.append("tiled")
     return [m for m in here if m in picked] or here
 
 
@@ -1271,7 +1275,7 @@ def mango_daemon():
 
 
 def menu():
-    """Mod+Z: the offered layouts in fuzzel (j / k or the arrow keys, Enter),
+    """Mod+Shift+Z: the offered layouts in fuzzel (j / k or the arrow keys, Enter),
     the workspace's current one selected."""
     mode = current() or "tiled"
     menu = {m.capitalize(): m for m in offered()}

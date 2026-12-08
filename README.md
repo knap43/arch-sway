@@ -218,10 +218,10 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ W | close window |
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
-| ⌘ Z | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
+| ⌘ ⇧ Z | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
 | ⌘ O / ⌘ ⇧ O | focus the other display / move the window there (with three or more: the next, left to right) |
-| ⌘ ⇧ Z | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ Z and ⌘ ⇧ Z offer |
-| ⌘ X / ⌘ C | this workspace's layout: tabbed / tiled (as in the ⌘ Z menu) |
+| ⌘ Z | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ Z and ⌘ ⇧ Z offer: at first scrolling and floating (outside Mango, tiled and floating) |
+| ⌘ X / ⌘ C | this workspace's layout: tabbed / tiled (as in the ⌘ ⇧ Z menu) |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
 | ⌘ ⇧ Q | Mango: overview of every window (pick one, Enter for the focused one, or Esc or ⌘ ⇧ Q to leave; the bar stays as it was) |

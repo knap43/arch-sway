@@ -50,9 +50,9 @@ ACTIONS = [
 
     Action("close", "Windows", "Close window", ["Mod+w"], "kill", "killclient"),
     Action("next_window", "Windows", "Next window on this workspace", ["Mod+Tab"], "focus next", "focusstack,next"),
-    Action("layout_menu", "Windows", "Choose the layout: tiled, tabbed, floating (Mango: scrolling)", ["Mod+z"],
+    Action("layout_menu", "Windows", "Choose the layout: tiled, tabbed, floating (Mango: scrolling)", ["Mod+Shift+z"],
            "exec mbp-layout menu", "spawn,mbp-layout menu"),
-    Action("layout_cycle", "Windows", "Next layout for this workspace", ["Mod+Shift+z"],
+    Action("layout_cycle", "Windows", "Next layout for this workspace", ["Mod+z"],
            "exec mbp-layout cycle", "spawn,mbp-layout cycle"),
     Action("other_monitor", "Windows", "Focus the other display", ["Mod+o"],
            "exec mbp-layout monitor", "spawn,mbp-layout monitor"),
