@@ -74,6 +74,9 @@ scale trough, scale highlight { border-radius: 0; }
 scale slider { border-radius: 9999px; }
 toast { border-radius: 0; background-color: @popover_bg_color; border: 1px solid @accent_bg_color; }
 dialog-host > dialog, dialog .dialog-contents, window.dialog, alertdialog sheet, sheet { border-radius: 0; }
+/* A dialog paints its own, solid surface: the rule above that clears
+   ".background" inside the window would otherwise leave it see-through */
+window dialog sheet, window dialog sheet.background, window dialog .dialog-contents { background-color: @dialog_bg_color; }
 popover contents, popover > arrow { border-radius: 0; }
 """
 

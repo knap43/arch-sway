@@ -56,12 +56,18 @@ class Capture:
     meanwhile. done(shortcut) or done(None) when cancelled."""
 
     def __init__(self, owner, flavour, done):
-        self.flavour, self.done, self.active = flavour, done, False
-        ctrl = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        ctrl.connect("key-pressed", self.on_key)
-        owner.add_controller(ctrl)
+        self.owner, self.flavour, self.done, self.active = owner, flavour, done, False
+        self.ctrl = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+        self.ctrl.connect("key-pressed", self.on_key)
+        self.root = None
 
     def start(self):
+        # On the whole window, not the dialog: when the button that started it
+        # turns insensitive, the keyboard focus can leave the dialog, and then
+        # no key would reach it (the compositor's own being off meanwhile)
+        self.root = self.owner.get_root() or self.owner
+        if self.ctrl.get_widget() is None:
+            self.root.add_controller(self.ctrl)
         self.active = True
         self._mode(True)
 
@@ -69,6 +75,13 @@ class Capture:
         if self.active:
             self.active = False
             self._mode(False)
+        GLib.idle_add(self._detach)          # not inside its own key handler
+
+    def _detach(self):
+        w = self.ctrl.get_widget()
+        if w is not None and not self.active:
+            w.remove_controller(self.ctrl)
+        return False
 
     def _mode(self, on):
         cmd = sc.capture_mode(self.flavour, on)
