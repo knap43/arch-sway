@@ -42,7 +42,8 @@ ZEN = "flatpak run app.zen_browser.zen"
 ACTIONS = [
     # in the folder Thunar shows, when it's focused (mbp-terminal)
     Action("terminal", "Apps", "Terminal", ["Mod+d"], "exec mbp-terminal", "spawn,mbp-terminal"),
-    Action("launcher", "Apps", "App launcher", ["Mod+space", "Mod+q"], "exec $menu", "spawn,fuzzel"),
+    Action("launcher", "Apps", "App launcher", ["Mod+space", "Mod+q"], "exec $menu", "spawn,fuzzel",
+           defaults={"mango": ["Mod+q"]}),                    # Mango: Mod+Space is the overview
     Action("files", "Apps", "Files", ["Mod+e"], "exec thunar", "spawn,thunar"),
     Action("browser", "Apps", "Web browser", ["Mod+b"], f"exec {ZEN}", f"spawn,{ZEN}"),
     Action("clipboard", "Apps", "Clipboard history", ["Mod+v"], f"exec {CLIP}", f"spawn_shell,{CLIP}"),
@@ -50,9 +51,12 @@ ACTIONS = [
 
     Action("close", "Windows", "Close window", ["Mod+w"], "kill", "killclient"),
     Action("next_window", "Windows", "Next window on this workspace", ["Mod+Tab"], "focus next", "focusstack,next"),
-    Action("layout_menu", "Windows", "Choose the layout: tiled, tabbed, floating (Mango: scrolling)", ["Mod+Shift+z"],
+    # the same as Mod+[ and Mod+] (fixed): the previous / next tab when tabbed
+    Action("prev_tab", "Windows", "Previous window or tab", ["Mod+z"], "focus prev", "focusstack,prev"),
+    Action("next_tab", "Windows", "Next window or tab", ["Mod+x"], "focus next", "focusstack,next"),
+    Action("layout_menu", "Windows", "Choose the layout: tiled, tabbed, floating (Mango: scrolling)", ["Mod+Shift+c"],
            "exec mbp-layout menu", "spawn,mbp-layout menu"),
-    Action("layout_cycle", "Windows", "Next layout for this workspace", ["Mod+z"],
+    Action("layout_cycle", "Windows", "Next layout for this workspace", ["Mod+c"],
            "exec mbp-layout cycle", "spawn,mbp-layout cycle"),
     Action("other_monitor", "Windows", "Focus the other display", ["Mod+o"],
            "exec mbp-layout monitor", "spawn,mbp-layout monitor"),
@@ -60,9 +64,9 @@ ACTIONS = [
            "exec mbp-layout monitor move", "spawn,mbp-layout monitor move"),
     Action("layout_floating", "Windows", "Floating layout for this workspace", [],
            "exec mbp-layout floating", "spawn,mbp-layout floating"),
-    Action("layout_tabbed", "Windows", "Tabbed layout for this workspace", ["Mod+x"],
+    Action("layout_tabbed", "Windows", "Tabbed layout for this workspace", [],
            "exec mbp-layout tabbed", "spawn,mbp-layout tabbed"),
-    Action("layout_tiled", "Windows", "Tiled layout for this workspace", ["Mod+c"],
+    Action("layout_tiled", "Windows", "Tiled layout for this workspace", [],
            "exec mbp-layout tiled", "spawn,mbp-layout tiled"),
     Action("layout_scrolling", "Windows", "Scrolling layout for this workspace", [],
            None, "spawn,mbp-layout scrolling", hyprland=False),
@@ -75,7 +79,10 @@ ACTIONS = [
     Action("left_half", "Windows", "Window to the left half", ["Mod+Return"], "exec sway-layout left-half", "zoom"),
     Action("cycle_windows", "Windows", "Cycle through every window", ["Mod+Shift+Tab"],
            "exec sway-cycle-windows", None),
-    Action("overview", "Windows", "Overview", ["Mod+Shift+q"], None, "toggleoverview", hyprland=False),
+    Action("overview", "Windows", "Overview of the workspaces", ["Mod+space"], None, "toggleworkspaceoverview",
+           hyprland=False),
+    Action("window_overview", "Windows", "Overview of this workspace's windows", [], None, "toggleoverview",
+           hyprland=False),
     Action("scratchpad_move", "Windows", "Stash the window (scratchpad)", ["Mod+Shift+grave"],
            "move scratchpad", "minimized"),
     Action("scratchpad_show", "Windows", "Show stashed windows", ["Mod+grave"], "scratchpad show", "toggle_scratchpad"),
@@ -95,12 +102,12 @@ ACTIONS = [
     Action("screenshot_full", "System", "Screenshot of the screen", ["Mod+Ctrl+Shift+s"],
            "exec mbp-screenshot --full", "spawn,mbp-screenshot --full"),
     Action("power_menu", "System", "Power menu", ["Mod+Escape", "Mod+Shift+q"],
-           "exec mbp-power-menu", "spawn,mbp-power-menu", defaults={"mango": ["Mod+Escape"]}),
+           "exec mbp-power-menu", "spawn,mbp-power-menu"),
     Action("lock", "System", "Lock the screen", [], "exec mbp-lock", "spawn,mbp-lock"),
     Action("theme", "System", "Switch theme", ["Mod+t"], "exec mbp-theme", "spawn,mbp-theme"),
     Action("nightlight", "System", "Night light on or off", ["Mod+n"],
            "exec mbp-nightlight toggle", "spawn,mbp-nightlight toggle"),
-    Action("reload", "System", "Reload the desktop", ["Mod+Shift+c"], "reload", "reload_config"),
+    Action("reload", "System", "Reload the desktop", ["Mod+Shift+r"], "reload", "reload_config"),
 ]
 BY_ID = {a.id: a for a in ACTIONS}
 

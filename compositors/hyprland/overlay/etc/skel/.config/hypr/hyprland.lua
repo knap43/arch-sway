@@ -269,7 +269,7 @@ end
 
 -- ---- Floating mode -----------------------------------------------------------
 -- None of the three compositors has a floating layout, so this is one: picking
--- Floating from the Mod+Shift+Z menu (or clicking the layout in the bar) floats every
+-- Floating from the Mod+Shift+C menu (or clicking the layout in the bar) floats every
 -- window on the workspace, and windows opened on it, or moved to it, float too,
 -- until another layout is picked, or Mod+, (tabbed) or Mod+. (tiled). Kept in $XDG_RUNTIME_DIR/mbp-floating
 -- (workspace ids), so it lasts across reloads and mbp-layout can show it in
@@ -662,6 +662,8 @@ local ACTIONS = {
     settings        = run("mbp-settings"),
     close           = hl.dsp.window.close(),
     next_window     = function() tab_or_window(true) end, -- the next window here (or tab)
+    prev_tab        = function() tab_or_window(false) end, -- as Mod+[ and Mod+]
+    next_tab        = function() tab_or_window(true) end,
     layout_menu     = run("mbp-layout menu"),            -- pick tiled, tabbed or floating
     layout_cycle    = function() mbp_layout("cycle") end, -- tiled → tabbed → floating
     other_monitor   = run("mbp-layout monitor"),
@@ -710,14 +712,14 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "V", action = "clipboard" },
     { mod = true, mods = "", key = "W", action = "close" },
     { mod = true, mods = "", key = "Tab", action = "next_window" },
-    { mod = true, mods = "", key = "F", action = "fullscreen" },
-    { mod = true, mods = "SHIFT", key = "F", action = "float" },
-    { mod = true, mods = "SHIFT", key = "Z", action = "layout_menu" },
-    { mod = true, mods = "", key = "Z", action = "layout_cycle" },
+    { mod = true, mods = "", key = "Z", action = "prev_tab" },
+    { mod = true, mods = "", key = "X", action = "next_tab" },
+    { mod = true, mods = "SHIFT", key = "C", action = "layout_menu" },
+    { mod = true, mods = "", key = "C", action = "layout_cycle" },
     { mod = true, mods = "", key = "O", action = "other_monitor" },
     { mod = true, mods = "SHIFT", key = "O", action = "to_other_monitor" },
-    { mod = true, mods = "", key = "X", action = "layout_tabbed" },
-    { mod = true, mods = "", key = "C", action = "layout_tiled" },
+    { mod = true, mods = "", key = "F", action = "fullscreen" },
+    { mod = true, mods = "SHIFT", key = "F", action = "float" },
     { mod = true, mods = "", key = "Return", action = "left_half" },
     { mod = true, mods = "SHIFT", key = "Tab", action = "cycle_windows" },
     { mod = true, mods = "SHIFT", key = "grave", action = "scratchpad_move" },
@@ -736,7 +738,7 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "SHIFT", key = "Q", action = "power_menu" },
     { mod = true, mods = "", key = "T", action = "theme" },
     { mod = true, mods = "", key = "N", action = "nightlight" },
-    { mod = true, mods = "SHIFT", key = "C", action = "reload" },
+    { mod = true, mods = "SHIFT", key = "R", action = "reload" },
 }
 for _, s in ipairs(setting("shortcuts", DEFAULT_SHORTCUTS)) do
     if ACTIONS[s.action] then hl.bind(combo(s), ACTIONS[s.action]) end

@@ -212,29 +212,29 @@ sheet always shows the keys as they are now. The defaults:
 | Keys | Action |
 |---|---|
 | ⌘ D | terminal (with Thunar focused: in the folder it shows) |
-| ⌘ Space / ⌘ Q | app launcher |
+| ⌘ Space / ⌘ Q | app launcher (Mango: ⌘ Q; ⌘ Space is the overview) |
 | ⌘ E / ⌘ B | Thunar / Zen Browser |
 | ⌘ V | clipboard history |
 | ⌘ W | close window |
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |
+| ⌘ Z / ⌘ X | previous / next window or tab (as ⌘ [ / ⌘ ]) |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
-| ⌘ ⇧ Z | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
+| ⌘ ⇧ C | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
 | ⌘ O / ⌘ ⇧ O | focus the other display / move the window there (with three or more: the next, left to right) |
-| ⌘ Z | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ Z and ⌘ ⇧ Z offer: at first scrolling and floating (outside Mango, tiled and floating) |
-| ⌘ X / ⌘ C | this workspace's layout: tabbed / tiled (as in the ⌘ ⇧ Z menu) |
+| ⌘ C | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ C and ⌘ ⇧ C offer: at first scrolling and floating (outside Mango, tiled and floating) |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
-| ⌘ ⇧ Q | Mango: overview of every window (pick one, Enter for the focused one, or Esc or ⌘ ⇧ Q to leave; the bar stays as it was) |
+| ⌘ Space | Mango: overview of the workspaces, all nine at once (click one, or Esc or ⌘ Space to leave). The older overview of one workspace's windows has no key at first (Settings → Keyboard shortcuts) |
 | ⌘ \` / ⌘ ⇧ \` | show / stash scratchpad |
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
-| ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter); Mango: ⌘ Esc only |
+| ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter) |
 | ⌘ T | switch theme: Gruvbox (the default), Everforest or Classic (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
 | ⌘ N | night light on / off (on by default, 4000 K) |
 | ⌘ P / ⌘ ; / ⌘ ' | play-pause / previous / next, for any player |
 | ⌘ = / ⌘ - / ⌘ 0 | volume up / down / mute (with the popup bar) |
-| ⌘ ⇧ C | reload the config |
+| ⌘ ⇧ R | reload the config |
 
 ### Fixed
 
@@ -316,7 +316,7 @@ desktop's square, dark style. It works the same in all three flavours and change
 | Mouse & touchpad | pointer speed, left-handed, focus follows mouse, hiding the pointer when idle (3 s) and while typing, tap to click, natural scrolling, ignore while typing, three-finger swipe between workspaces |
 | Appearance | theme, light or dark (Light switches to the theme's light version too: Gruvbox light, Everforest light, a light Classic; terminal, bar, menus, notifications, Thunar, the popup), text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), borders, gaps (one setting for every layout: between windows, at the screen's edges and around the bar's islands; 10 px by default); in Hyprland and Mango also rounded corners, animations, shadows (the bar's islands too), blur; flat folder and file icons (on by default: plain silhouettes in the theme's colours, the file type cut out as a label: PDF, MP3, ZIP); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
 | Wallpaper | thumbnails from the folders you pick (several at once), or any image; on the lock screen blurred or dimmed |
-| Windows | whether new workspaces open tabbed, tiled, scrolling (Mango) or floating; the layouts ⌘ Z and ⌘ ⇧ Z offer |
+| Windows | whether new workspaces open tabbed, tiled, scrolling (Mango) or floating; the layouts ⌘ C and ⌘ ⇧ C offer |
 | Notifications | do not disturb, how long they stay, where they appear, show the last one again |
 | Power | battery charge, health and power draw; lock / screen off / suspend times; what closing the lid does |
 | Date & time | automatic time, time zone, setting the time by hand |

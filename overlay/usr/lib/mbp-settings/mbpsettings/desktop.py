@@ -412,7 +412,7 @@ def wallpaper_chooser(win, conf):
 def windows(win, conf):
     p = page("Windows", "view-grid-symbolic")
     mango = compositor() == "mango"
-    g = group(p, "Layout", "⌘ Z goes to the workspace's next layout; ⌘ ⇧ Z picks one from a menu: tiled, "
+    g = group(p, "Layout", "⌘ C goes to the workspace's next layout; ⌘ ⇧ C picks one from a menu: tiled, "
               + ("scrolling, " if mango else "") + "tabbed or floating.")
     choices = {"tabbed": "Tabbed", "tiled": "Tiled"} | ({"scrolling": "Scrolling"} if mango else {}) \
         | {"floating": "Floating"}
@@ -422,7 +422,7 @@ def windows(win, conf):
     # one is always left on
     order = ["tiled", "scrolling", "tabbed", "floating"]
     shown = [m for m in order if m != "scrolling" or mango]
-    m = group(p, "In the menu", "The layouts ⌘ Z goes through and ⌘ ⇧ Z offers.")
+    m = group(p, "In the menu", "The layouts ⌘ C goes through and ⌘ ⇧ C offers.")
     rows = {}
 
     default = "scrolling,floating"
