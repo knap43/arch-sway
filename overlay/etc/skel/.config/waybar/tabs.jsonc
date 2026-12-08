@@ -17,6 +17,13 @@
         "on-click": "mbp-drives open",
         "on-click-right": "mbp-drives eject"
     },
+    // VPN on or off (Happ's core, or a tun/WireGuard/PPP interface up): mbp-layout bar
+    "custom/vpn": {
+        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/vpn\" 2>/dev/null",
+        "return-type": "json",
+        "interval": "once",
+        "signal": 9
+    },
     "custom/tabs-feed": {
         // -o: the lock goes with flock, not with mbp-layout, should only flock be stopped
         "exec": "flock -o \"$XDG_RUNTIME_DIR/mbp-bar.lock\" mbp-layout bar",

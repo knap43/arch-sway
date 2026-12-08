@@ -30,6 +30,7 @@
         "battery",
         "cpu",
         "memory",
+        "custom/vpn",
         "custom/drives",
         "custom/tray-sep",
         "tray",

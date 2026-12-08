@@ -546,7 +546,7 @@ def watch():
 # each display's bar starts one, the first runs and the others wait), writes
 # for every display the tabs of its workspace to
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
-# window), and mbp-tabs/layout and mbp-tabs/drives, then signals Waybar to
+# window), and mbp-tabs/layout, mbp-tabs/drives and mbp-tabs/vpn, then signals Waybar to
 # read them again (cat, no Python): one Python process for every bar.
 TAB_SLOTS = 8
 TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9
@@ -761,6 +761,49 @@ def drives_module():
         return None
 
 
+VPN_CHECK = 3                       # seconds between looks at the VPN
+VPN_CORES = ("/opt/happ/",)         # VPN apps whose core runs while connected (Happ: xray, sing-box)
+VPN_LINKS = ("tun", "tap", "wg", "ppp")
+
+
+def vpn_state():
+    """(on, what): a VPN app's core running (Happ), or a VPN interface up
+    (tun, tap, WireGuard, PPP: OpenVPN, NetworkManager's VPNs and the like)."""
+    what = []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                exe = f.read(200).split(b"\0", 1)[0].decode(errors="replace")
+        except OSError:
+            continue
+        if exe.startswith(VPN_CORES) and "/core/" in exe:
+            what.append(f"{exe.split('/')[2].capitalize()} ({os.path.basename(exe)})")
+            break
+    try:
+        links = os.listdir("/sys/class/net")
+    except OSError:
+        links = []
+    for link in sorted(links):
+        if not link.startswith(VPN_LINKS) and not os.path.exists(f"/sys/class/net/{link}/wireguard"):
+            continue
+        try:
+            up = int(open(f"/sys/class/net/{link}/flags").read(), 16) & 1
+        except (OSError, ValueError):
+            continue
+        if up:
+            what.append(link)
+    return bool(what), " · ".join(what)
+
+
+def vpn_json(state):
+    on, what = state
+    return json.dumps({"text": f"| VPN: {'on' if on else 'off'}", "class": "on" if on else "off",
+                       "alt": "on" if on else "off",
+                       "tooltip": f"VPN on: {what}" if on else "VPN off"}) + "\n"
+
+
 def bar():
     """Every display's bar files (see above), from one process."""
     wm, waybar = compositor(), waybar_pid()
@@ -774,6 +817,7 @@ def bar():
     if udisks:
         streams.append(udisks)
     seen_focus, shown, drives_due = {}, {}, bool(drives)
+    vpn, vpn_at = vpn_state(), time.monotonic()
     while True:
         changed = False
         for output in outputs():
@@ -800,6 +844,9 @@ def bar():
                 write_file(os.path.join(top, "drives"), json.dumps(state) + "\n" if state.get("text") else "")
                 shown["drives"], changed = state, True
             drives_due = False
+        if shown.get("vpn") != vpn:
+            write_file(os.path.join(top, "vpn"), vpn_json(vpn))
+            shown["vpn"], changed = vpn, True
         if changed and waybar:
             try:
                 os.kill(waybar, signal.SIGRTMIN + TAB_SIGNAL)
@@ -825,7 +872,9 @@ def bar():
                     os.kill(waybar, 0)
                 except OSError:
                     return
-            if ready or stamp() != before:
+            if time.monotonic() - vpn_at >= VPN_CHECK:
+                vpn, vpn_at = vpn_state(), time.monotonic()
+            if ready or stamp() != before or vpn != shown.get("vpn"):
                 break
 
 
