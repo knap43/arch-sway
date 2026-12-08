@@ -37,15 +37,23 @@ done
 export NIX_CONFIG="experimental-features = nix-command flakes"
 
 revs() {   # input: short revision, last change, from a lock file
-    python3 -c '
+    python3 - "$1" <<'PY'
 import json, sys, time
 nodes = json.load(open(sys.argv[1]))["nodes"]
-for name in sorted(nodes["root"]["inputs"]):
-    n = nodes[nodes["root"]["inputs"][name]] if isinstance(nodes["root"]["inputs"][name], str) else None
-    if n and "locked" in n:
-        l = n["locked"]
-        print(f"{name}\t{l.get(\"rev\", \"?\")[:7]}\t{time.strftime(\"%Y-%m-%d\", time.gmtime(l.get(\"lastModified\", 0)))}")
-' "$1"
+def node(ref):        # an input's node; ["mbp", "nixpkgs"]: the one it follows
+    if isinstance(ref, str):
+        return ref
+    n = "root"
+    for part in ref:
+        n = node(nodes[n]["inputs"][part])
+    return n
+for name, ref in sorted(nodes["root"]["inputs"].items()):
+    ref = node(ref)
+    if "locked" in nodes[ref]:
+        l = nodes[ref]["locked"]
+        when = time.strftime("%Y-%m-%d", time.gmtime(l.get("lastModified", 0)))
+        print(f"{name}\t{l.get('rev', '?')[:7]}\t{when}")
+PY
 }
 
 say "Checking for updates"

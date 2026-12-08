@@ -44,6 +44,8 @@ in
   };
   services.getty.autologinUser = lib.mkForce "live";
   security.sudo.wheelNeedsPassword = false;
+  # The lock screen (after 5 idle minutes) opens with an empty password, as on Arch
+  security.pam.services.gtklock.allowNullPassword = true;
 
   environment.etc."mbp-live".text = flavour;      # marks the live session (as on Arch)
   environment.etc."mbp/source".text = "${self}";  # the desktop's source, on the stick

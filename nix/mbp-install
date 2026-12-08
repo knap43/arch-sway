@@ -93,11 +93,12 @@ fi
 partprobe "$DISK"; udevadm settle
 
 info "Formatting"
+modprobe -a ext4 vfat 2>/dev/null || true    # the live system doesn't load them by itself
 mkfs.ext4 -F -L root "$ROOT"
-mount "$ROOT" "$MNT"
+mount -t ext4 "$ROOT" "$MNT"
 if [[ $MODE == uefi ]]; then
     mkfs.fat -F32 -n EFI "$ESP"
-    mount --mkdir -o umask=077 "$ESP" "$MNT/boot"
+    mount --mkdir -t vfat -o umask=077 "$ESP" "$MNT/boot"
 fi
 
 # ---- The configuration ------------------------------------------------------
