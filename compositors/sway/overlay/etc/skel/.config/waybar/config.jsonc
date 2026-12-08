@@ -112,6 +112,9 @@
         "tooltip": false
     },
     "tray": {
-        "spacing": 6
+        "spacing": 6,
+        // tray icons not shown (a substring of the item's id, title or icon):
+        // Happ, whose state the VPN module shows
+        "ignore-list": ["Happ"]
     }
 }
