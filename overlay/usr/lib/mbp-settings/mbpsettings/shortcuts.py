@@ -52,8 +52,8 @@ ACTIONS = [
     Action("close", "Windows", "Close window", ["Mod+w"], "kill", "killclient"),
     Action("next_window", "Windows", "Next window on this workspace", ["Mod+Tab"], "focus next", "focusstack,next"),
     # the previous / next tab when tabbed
-    Action("prev_tab", "Windows", "Previous window or tab", ["Mod+z"], "focus prev", "focusstack,prev"),
-    Action("next_tab", "Windows", "Next window or tab", ["Mod+x"], "focus next", "focusstack,next"),
+    Action("prev_tab", "Windows", "Previous window or tab", ["Mod+z", "Mod+semicolon"], "focus prev", "focusstack,prev"),
+    Action("next_tab", "Windows", "Next window or tab", ["Mod+x", "Mod+apostrophe"], "focus next", "focusstack,next"),
     Action("layout_menu", "Windows", "Choose the layout: tiled, tabbed, floating (Mango: scrolling)", ["Mod+Shift+c"],
            "exec mbp-layout menu", "spawn,mbp-layout menu"),
     Action("layout_cycle", "Windows", "Next layout for this workspace", ["Mod+c"],

@@ -217,7 +217,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ V | clipboard history |
 | ⌘ W | close window |
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |
-| ⌘ Z / ⌘ X | previous / next window or tab |
+| ⌘ Z / ⌘ X or ⌘ ; / ⌘ ' | previous / next window or tab |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
 | ⌘ ⇧ C | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked). J / K or the arrows, then Enter |
 | ⌘ O / ⌘ ⇧ O | focus the other display / move the window there (with three or more: the next, left to right) |
