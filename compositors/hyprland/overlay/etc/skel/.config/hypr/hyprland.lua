@@ -269,7 +269,7 @@ end
 
 -- ---- Floating mode -----------------------------------------------------------
 -- None of the three compositors has a floating layout, so this is one: picking
--- Floating from the Mod+G menu (or clicking the layout in the bar) floats every
+-- Floating from the Mod+Z menu (or clicking the layout in the bar) floats every
 -- window on the workspace, and windows opened on it, or moved to it, float too,
 -- until another layout is picked, or Mod+, (tabbed) or Mod+. (tiled). Kept in $XDG_RUNTIME_DIR/mbp-floating
 -- (workspace ids), so it lasts across reloads and mbp-layout can show it in
@@ -663,6 +663,7 @@ local ACTIONS = {
     close           = hl.dsp.window.close(),
     next_window     = function() tab_or_window(true) end, -- the next window here (or tab)
     layout_menu     = run("mbp-layout menu"),            -- pick tiled, tabbed or floating
+    layout_cycle    = function() mbp_layout("cycle") end, -- tiled → tabbed → floating
     other_monitor   = run("mbp-layout monitor"),
     to_other_monitor = run("mbp-layout monitor move"),
     layout_floating = function() mbp_layout("floating") end,
@@ -711,10 +712,10 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "Tab", action = "next_window" },
     { mod = true, mods = "", key = "F", action = "fullscreen" },
     { mod = true, mods = "SHIFT", key = "F", action = "float" },
-    { mod = true, mods = "", key = "G", action = "layout_menu" },
+    { mod = true, mods = "", key = "Z", action = "layout_menu" },
+    { mod = true, mods = "SHIFT", key = "Z", action = "layout_cycle" },
     { mod = true, mods = "", key = "O", action = "other_monitor" },
     { mod = true, mods = "SHIFT", key = "O", action = "to_other_monitor" },
-    { mod = true, mods = "", key = "Z", action = "layout_floating" },
     { mod = true, mods = "", key = "X", action = "layout_tabbed" },
     { mod = true, mods = "", key = "C", action = "layout_tiled" },
     { mod = true, mods = "", key = "Return", action = "left_half" },

@@ -118,8 +118,8 @@ SCHEMA = [
      "An image file."),
     ("WALLPAPER_DIRS", "Look & behaviour", "Wallpaper folders", "json", '["/usr/share/backgrounds/mbp"]', None,
      "Folders whose pictures Settings offers as wallpapers (a JSON list of paths)."),
-    ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled", "floating"],
-     "Mod+G still switches each workspace."),
+    ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled", "scrolling", "floating"],
+     "Mod+Z still switches each workspace. Scrolling is Mango's; elsewhere it's tiled."),
     ("FOCUS_FOLLOWS_MOUSE", "Look & behaviour", "Focus follows the mouse", "bool", "on", None, ""),
     ("POINTER_SPEED", "Mouse & touchpad", "Pointer speed", "int", "0", (-100, 100), "-100 slowest, 100 fastest."),
     ("LEFT_HANDED", "Mouse & touchpad", "Left-handed buttons", "bool", "off", None, ""),
@@ -545,7 +545,7 @@ def mango_floating_marks():
 
 
 def mango_tag_rules(v, layout):
-    """The tags' layouts, and floating mode (Mod+G, mbp-layout) done the way
+    """The tags' layouts, and floating mode (Mod+Z, mbp-layout) done the way
     Mango itself can: open_as_floating, so a new window there floats from the
     start. Rules for one monitor's tag come after the ones for every monitor,
     and repeat the layout, so the tag keeps the layout it has now."""
@@ -561,7 +561,7 @@ def mango_tag_rules(v, layout):
 
 
 def mango_conf(v):
-    layout = "monocle" if v["DEFAULT_LAYOUT"] == "tabbed" else "tile"
+    layout = {"tabbed": "monocle", "scrolling": "scroller"}.get(v["DEFAULT_LAYOUT"], "tile")
     lines = [f"# {HEADER}",
              f"xkb_rules_layout={v['LAYOUTS']}",
              f"xkb_rules_options={xkb_options(v)}",

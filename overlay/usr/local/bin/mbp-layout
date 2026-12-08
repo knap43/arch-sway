@@ -5,8 +5,9 @@ window on the workspace floats, and so do windows opened on it or moved to
 it, until it's switched back to tabbed or tiled.
 
   mbp-layout get        print the focused workspace's: tiled, tabbed or floating
-  mbp-layout menu       pick tiled, tabbed or floating from a menu (Mod+G)
-  mbp-layout cycle      tiled → tabbed → floating → tiled (clicking it in the bar)
+  mbp-layout menu       pick tiled, tabbed or floating (Mango: scrolling too) from a menu (Mod+Z)
+  mbp-layout cycle      tiled → tabbed → floating → tiled; on Mango tiled → scrolling →
+                        tabbed → floating (Mod+Shift+Z, clicking it in the bar)
   mbp-layout float      floating mode on, or off again (back to tiled)
   mbp-layout toggle     tabbed ⇄ tiled; floating → tiled
   mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
@@ -44,11 +45,15 @@ import fcntl, json, os, select, signal, socket, subprocess, sys, time, traceback
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/mbp-{os.getuid()}"
 STATE = os.path.join(RUNTIME, "mbp-floating")
 SETTINGS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp", "settings.conf")
-TEXT = {"tiled": "TILE", "tabbed": "TABS", "floating": "FLOAT"}
+TEXT = {"tiled": "TILE", "tabbed": "TABS", "floating": "FLOAT", "scrolling": "SCROLL"}
 TOOLTIP = {"tiled": "Tiled: windows side by side", "tabbed": "Tabbed: one window at a time, with tabs",
-           "floating": "Floating: every window floats, new ones too"}
-NEXT = {"tiled": "tabbed", "tabbed": "floating", "floating": "tiled"}
+           "floating": "Floating: every window floats, new ones too",
+           "scrolling": "Scrolling: windows in a row that slides along"}
+NEXT = {"tiled": "tabbed", "tabbed": "floating", "floating": "tiled", "scrolling": "tabbed"}
+MANGO_NEXT = {"tiled": "scrolling", "scrolling": "tabbed", "tabbed": "floating", "floating": "tiled"}
 MENU = {"Tiled": "tiled", "Tabbed": "tabbed", "Floating": "floating"}   # in the menu's order
+CYCLE_HINT = {False: "tiled → tabbed → floating", True: "tiled → scrolling → tabbed → floating"}
+MANGO_MENU = {"Tiled": "tiled", "Scrolling": "scrolling", "Tabbed": "tabbed", "Floating": "floating"}
 MENU_CONFIG = "/usr/local/share/mbp/fuzzel-menu.ini"
 
 
@@ -77,7 +82,8 @@ def setting(key, default):
 def default_mode():
     """How an empty workspace's new windows are arranged when not floating
     (with new workspaces floating, it's tiled once switched out of it)."""
-    return "tabbed" if setting("DEFAULT_LAYOUT", "tabbed") == "tabbed" else "tiled"
+    d = setting("DEFAULT_LAYOUT", "tabbed")
+    return d if d == "tabbed" or (d == "scrolling" and compositor() == "mango") else "tiled"
 
 
 def floating_by_default():
@@ -322,7 +328,8 @@ def mango_mode(mon=None):
     key = mango_key(mon)
     if key and is_floating(key):
         return "floating"
-    return "tabbed" if mon.get("layout_symbol") == "M" else "tiled"
+    sym = mon.get("layout_symbol")
+    return "tabbed" if sym == "M" else "scrolling" if sym in ("S", "VS") else "tiled"
 
 
 def mango_clients(mon, clients=None):
@@ -356,7 +363,7 @@ def mango_set(target):
         for c in mango_clients(mon):
             if c.get("is_floating"):
                 mmsg_dispatch("togglefloating", f"client,{c['id']}")
-    mmsg_dispatch("setlayout,monocle" if target == "tabbed" else "setlayout,tile")
+    mmsg_dispatch("setlayout," + {"tabbed": "monocle", "scrolling": "scroller"}.get(target, "tile"))
 
 
 # ---- the same commands everywhere ------------------------------------------------------
@@ -433,7 +440,7 @@ def set_mode(target):
     if mode is None:
         return
     if target == "toggle":
-        target = "tabbed" if mode == "tiled" else "tiled"
+        target = "tiled" if mode == "tabbed" else "tabbed"
     if target in ("cycle", "float"):
         if wm != "hyprland" and not windows_here():
             # An empty workspace: nothing to arrange, only floating mode to switch.
@@ -443,7 +450,7 @@ def set_mode(target):
                 if mode != "floating":
                     ensure_daemon()
             return
-        target = NEXT[mode] if target == "cycle" else ("tiled" if mode == "floating" else "floating")
+        target = (MANGO_NEXT if wm == "mango" else NEXT)[mode] if target == "cycle" else ("tiled" if mode == "floating" else "floating")
     if target == "floating":
         ensure_daemon()
     if wm == "sway":
@@ -518,7 +525,7 @@ def watch():
         if mode != shown:
             shown = mode
             print(json.dumps({"text": TEXT[mode], "class": mode, "alt": mode,
-                              "tooltip": TOOLTIP[mode] + "\nClick: tiled → tabbed → floating"}), flush=True)
+                              "tooltip": TOOLTIP[mode] + "\nClick: " + CYCLE_HINT[compositor() == "mango"]}), flush=True)
         # Wait for an event from the compositor, or for floating mode to be
         # switched (on an empty workspace that makes no event), checked each second.
         before = stamp()
@@ -836,7 +843,7 @@ def bar():
         if shown.get("layout") != mode:
             write_file(os.path.join(top, "layout"), json.dumps(
                 {"text": TEXT[mode], "class": mode, "alt": mode,
-                 "tooltip": TOOLTIP[mode] + "\nClick: tiled → tabbed → floating"}) + "\n")
+                 "tooltip": TOOLTIP[mode] + "\nClick: " + CYCLE_HINT[compositor() == "mango"]}) + "\n")
             shown["layout"], changed = mode, True
         if drives_due:
             state = drives.state()
@@ -1243,16 +1250,17 @@ def mango_daemon():
 
 
 def menu():
-    """Mod+G: the three layouts in fuzzel (j / k or the arrow keys, Enter),
-    the workspace's current one selected."""
+    """Mod+Z: the layouts in fuzzel (j / k or the arrow keys, Enter), the
+    workspace's current one selected. Mango also has a scrolling one."""
     mode = current() or "tiled"
-    cmd = ["fuzzel", "--dmenu", "--prompt", "Layout: ", "--lines", str(len(MENU)), "--width", "20",
-           "--select", next(k for k, v in MENU.items() if v == mode)]
+    menu = MANGO_MENU if compositor() == "mango" else MENU
+    cmd = ["fuzzel", "--dmenu", "--prompt", "Layout: ", "--lines", str(len(menu)), "--width", "20",
+           "--select", next(k for k, v in menu.items() if v == mode)]
     if os.path.isfile(MENU_CONFIG):
         cmd.insert(1, f"--config={MENU_CONFIG}")
-    picked = subprocess.run(cmd, input="".join(k + "\n" for k in MENU), capture_output=True, text=True).stdout.strip()
-    if picked in MENU:
-        set_mode(MENU[picked])
+    picked = subprocess.run(cmd, input="".join(k + "\n" for k in menu), capture_output=True, text=True).stdout.strip()
+    if picked in menu:
+        set_mode(menu[picked])
 
 
 def main(argv):
@@ -1265,7 +1273,7 @@ def main(argv):
             set_mode("tiled")
         elif wm == "mango":
             mmsg_dispatch("switch_layout")
-    elif cmd in ("cycle", "float", "toggle", "tiled", "tabbed", "floating"):
+    elif cmd in ("cycle", "float", "toggle", "tiled", "tabbed", "floating", "scrolling"):
         set_mode(cmd)
     elif cmd == "menu":
         menu()

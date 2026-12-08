@@ -5,7 +5,7 @@ import os
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
-from .common import (action_row, button, combo_row, entry_row, group, page, run, run_async,
+from .common import (action_row, button, combo_row, compositor, entry_row, group, page, run, run_async,
                      scale_row, spawn, spin_row, switch_row)
 
 FX_NOTE = "Hyprland and Mango only; sway has no such effects."
@@ -411,8 +411,12 @@ def wallpaper_chooser(win, conf):
 # ---- Windows -----------------------------------------------------------------
 def windows(win, conf):
     p = page("Windows", "view-grid-symbolic")
-    g = group(p, "Layout", "⌘ G picks the current workspace's layout: tiled, tabbed or floating.")
-    g.add(combo_row(conf, "DEFAULT_LAYOUT", {"tabbed": "Tabbed", "tiled": "Tiled", "floating": "Floating"}, "New workspaces open"))
+    mango = compositor() == "mango"
+    g = group(p, "Layout", "⌘ Z picks the current workspace's layout: tiled, "
+              + ("scrolling, " if mango else "") + "tabbed or floating; ⌘ ⇧ Z goes to the next one.")
+    choices = {"tabbed": "Tabbed", "tiled": "Tiled"} | ({"scrolling": "Scrolling"} if mango else {}) \
+        | {"floating": "Floating"}
+    g.add(combo_row(conf, "DEFAULT_LAYOUT", choices, "New workspaces open"))
     return p
 
 

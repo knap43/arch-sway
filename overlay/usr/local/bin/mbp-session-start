@@ -51,7 +51,7 @@ rm -f "$sock" && mkfifo "$sock" && bg mbp-osd-popup     # (wob on machines with 
 # Lock, screen off and suspend when idle (times from the desktop settings)
 bg mbp-idle
 
-# Floating mode (Mod+G) for new windows too; in sway also gaps only in tiled
+# Floating mode (Mod+Z) for new windows too; in sway also gaps only in tiled
 # mode (Hyprland's config does both itself; there it exits at once)
 bg mbp-layout daemon
 # Mango floats new windows on tags in floating mode itself: its config must
