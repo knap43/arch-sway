@@ -229,7 +229,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
-| ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter) |
+| ⌘ Esc | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter) |
 | ⌘ T | switch theme: Gruvbox (the default), Everforest or Classic (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
 | ⌘ N | night light on / off (on by default, 4000 K) |
 | ⌘ P / ⌘ [ / ⌘ ] | play-pause / previous / next, for any player |

@@ -101,7 +101,7 @@ ACTIONS = [
     Action("screenshot", "System", "Screenshot of an area", ["Mod+Ctrl+s"], "exec mbp-screenshot", "spawn,mbp-screenshot"),
     Action("screenshot_full", "System", "Screenshot of the screen", ["Mod+Ctrl+Shift+s"],
            "exec mbp-screenshot --full", "spawn,mbp-screenshot --full"),
-    Action("power_menu", "System", "Power menu", ["Mod+Escape", "Mod+Shift+q"],
+    Action("power_menu", "System", "Power menu", ["Mod+Escape"],
            "exec mbp-power-menu", "spawn,mbp-power-menu"),
     Action("lock", "System", "Lock the screen", [], "exec mbp-lock", "spawn,mbp-lock"),
     Action("theme", "System", "Switch theme", ["Mod+t"], "exec mbp-theme", "spawn,mbp-theme"),

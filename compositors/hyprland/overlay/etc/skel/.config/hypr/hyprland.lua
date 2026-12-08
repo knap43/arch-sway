@@ -719,7 +719,6 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "CTRL", key = "S", action = "screenshot" },
     { mod = true, mods = "CTRL + SHIFT", key = "S", action = "screenshot_full" },
     { mod = true, mods = "", key = "Escape", action = "power_menu" },
-    { mod = true, mods = "SHIFT", key = "Q", action = "power_menu" },
     { mod = true, mods = "", key = "T", action = "theme" },
     { mod = true, mods = "", key = "N", action = "nightlight" },
     { mod = true, mods = "SHIFT", key = "R", action = "reload" },
