@@ -7,7 +7,8 @@
 #   mbp-update --check    only show what's new
 #   mbp-update --yes      don't ask
 #
-# It updates the flake's lock file, rebuilds the system (nixos-rebuild switch),
+# It updates the flake's lock file (the desktop's apps too: Tether, RetroHub,
+# tiny-games, each to its newest, not only what the desktop pins), rebuilds the system (nixos-rebuild switch),
 # then updates your own config files in ~/.config (mbp-home-update: ones you
 # haven't changed are replaced, missing ones added, where you have changed one
 # yours stays and the new version is put next to it as FILE.new), and
@@ -47,12 +48,29 @@ def node(ref):        # an input's node; ["mbp", "nixpkgs"]: the one it follows
     for part in ref:
         n = node(nodes[n]["inputs"][part])
     return n
-for name, ref in sorted(nodes["root"]["inputs"].items()):
-    ref = node(ref)
+def show(name, ref):
     if "locked" in nodes[ref]:
         l = nodes[ref]["locked"]
         when = time.strftime("%Y-%m-%d", time.gmtime(l.get("lastModified", 0)))
         print(f"{name}\t{l.get('rev', '?')[:7]}\t{when}")
+for name, ref in sorted(nodes["root"]["inputs"].items()):
+    show(name, node(ref))
+    if name == "mbp" and isinstance(ref, str):       # the desktop's apps
+        for app, aref in sorted(nodes[ref].get("inputs", {}).items()):
+            if app != "nixpkgs" and isinstance(aref, str):
+                show(app, aref)
+PY
+}
+
+apps() {   # the desktop's own inputs (its apps) as mbp/NAME, from a lock file
+    python3 - "$1" <<'PY'
+import json, sys
+nodes = json.load(open(sys.argv[1]))["nodes"]
+ref = nodes["root"]["inputs"].get("mbp")
+if isinstance(ref, str):
+    for app in sorted(nodes[ref].get("inputs", {})):
+        if app != "nixpkgs":
+            print(f"mbp/{app}")
 PY
 }
 
@@ -61,6 +79,13 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp "$FLAKE/flake.nix" "$FLAKE/flake.lock" "$work/" 2>/dev/null || cp "$FLAKE/flake.nix" "$work/"
 nix flake update --flake "path:$work" >/dev/null 2>"$work/log" || { cat "$work/log" >&2; die "Couldn't fetch the updates (offline?)"; }
+# The apps to their newest too: the desktop's own lock pins them only as of
+# its last change
+mapfile -t app_inputs < <(apps "$work/flake.lock")
+if (( ${#app_inputs[@]} )); then
+    nix flake update --flake "path:$work" "${app_inputs[@]}" >/dev/null 2>"$work/log" \
+        || { cat "$work/log" >&2; die "Couldn't fetch the apps' updates (offline?)"; }
+fi
 changed=0
 while IFS=$'\t' read -r name rev date; do
     old=$( [[ -f $FLAKE/flake.lock ]] && revs "$FLAKE/flake.lock" | awk -F'\t' -v n="$name" '$1 == n { print $2 }')

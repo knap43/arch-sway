@@ -43,11 +43,11 @@
     "tether": {
       "flake": false,
       "locked": {
-        "lastModified": 1796766115,
-        "narHash": "sha256-3BsRyEaBmjEu0iSXXmjmxDzNO2LLGkX8oU0GjyrDr04=",
+        "lastModified": 1796770122,
+        "narHash": "sha256-/56KByMbu2DYpmT0fNtLhtgvUHTzz38+DbR8HDj+QgA=",
         "owner": "knap43",
         "repo": "tether",
-        "rev": "4b4a5cf23b56628f225f407be8ac19d818cefca8",
+        "rev": "663ab68855f847d249f0bbe4489d1ca19053fd8e",
         "type": "github"
       },
       "original": {
