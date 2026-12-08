@@ -16,9 +16,60 @@
         "type": "github"
       }
     },
+    "retrohub": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795731434,
+        "narHash": "sha256-lAAnmHFn3Uc8txGqyFkM1wOcX2o7abOVRf7XEkdckQ4=",
+        "owner": "knap43",
+        "repo": "retrohub",
+        "rev": "54d523b2d49123c18ae767d92bec8a0da2320b1a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "knap43",
+        "repo": "retrohub",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "retrohub": "retrohub",
+        "tether": "tether",
+        "tiny-games": "tiny-games"
+      }
+    },
+    "tether": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795715144,
+        "narHash": "sha256-YeHd1IQq9wucgVu1I0gFXemFHWihBnLmu+ABs3Itx/c=",
+        "owner": "knap43",
+        "repo": "tether",
+        "rev": "428834e573e442189d2a417edd4cf2ee42397ea3",
+        "type": "github"
+      },
+      "original": {
+        "owner": "knap43",
+        "repo": "tether",
+        "type": "github"
+      }
+    },
+    "tiny-games": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1795368854,
+        "narHash": "sha256-Zdo+ioYTd0hIPc7g7ohLaEftXbQd9jk4MM3dGXbPZkU=",
+        "owner": "knap43",
+        "repo": "tiny-games",
+        "rev": "b044145dc02ab5f0d0923843b08f8ce9212ef8e5",
+        "type": "github"
+      },
+      "original": {
+        "owner": "knap43",
+        "repo": "tiny-games",
+        "type": "github"
       }
     }
   },

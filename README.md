@@ -83,7 +83,28 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 
 ## NixOS
 
-The same desktop for NixOS: `flake.nix` at the top of the repo, with a NixOS module
+The same desktop for NixOS, as an ISO like the Arch one or as a module for a NixOS you
+already have.
+
+**The ISO.** On any machine with Nix (flakes on):
+
+```
+nix build .#iso-mango          # or .#iso-sway, .#iso-hyprland; ~3 GB, in result/iso/
+```
+
+Write it to a USB stick as above. It boots into the live desktop, as user `live` with no
+password; the welcome window (Enter), or `sudo mbp-install`, installs it. It asks what the
+Arch installer asks and partitions the disk the same way, then writes the system's
+configuration to `/etc/nixos`:
+- `flake.nix`: this desktop, pinned to the ISO's revision;
+- `configuration.nix`: the flavour, boot loader, hostname, timezone, language and user;
+- `hardware-configuration.nix`: what NixOS found.
+
+Broadcom Wi-Fi and Intel early KMS are switched on when the hardware has them. Then it runs
+`nixos-install`. It needs the internet: what the stick doesn't hold is downloaded. Saved
+Wi-Fi networks are carried over.
+
+**The module.** `flake.nix` at the top of the repo has a NixOS module
 (`nix/module.nix`) that sets up what the Arch installer does: the packages, the desktop's own
 files (scripts, Settings, launcher entries, wallpapers, default configs), and the services:
 NetworkManager, Bluetooth, PipeWire, TLP, zram, udisks, Flatpak, the lock screen.
@@ -114,9 +135,18 @@ from `/etc/skel`), and the desktop starts, as on Arch.
 |---|---|---|
 | `mbp.flavour` | `"sway"` | `"sway"`, `"hyprland"` or `"mango"` |
 | `mbp.broadcomWifi` | `false` | Broadcom's `wl` driver, for older MacBooks' Wi-Fi (BCM4331 and the like) |
+| `mbp.flatpakApps` | `true` | Zen Browser and DuckStation from Flathub (below) |
 | `mbp.enable` | `true` | |
 
-kew is built with the same patch as on Arch (`nix/kew.nix`); Mango, sway and Hyprland come from nixpkgs.
+Where things come from:
+- **Mango, sway, Hyprland, PCSX2, toofan:** nixpkgs.
+- **kew:** built with the same patch as on Arch (`nix/kew.nix`).
+- **Tether, RetroHub and the five tiny games:** their repos, pinned in `flake.lock`
+  (`nix/apps.nix`).
+- **Zen Browser** (with uBlock Origin, Vimium and Dark Reader, as on Arch) **and DuckStation:**
+  Flathub, where the Arch ISO gets them too. On the installed system, `mbp-flatpak-apps`
+  installs them at the first boot with internet (about 2 GB), then Flatpak keeps them up to
+  date. The live ISO goes without them. `duckstation` runs the Flatpak, so RetroHub finds it.
 
 **Updates.** `mbp-update` (also Settings → About → *Update the desktop*) updates the flake's
 lock file, desktop and NixOS together, rebuilds the system (`nixos-rebuild switch`), then
@@ -134,8 +164,8 @@ nix build .#nixosConfigurations.vm-mango.config.system.build.vm
 It draws in software, which suits sway and Mango; Hyprland needs QEMU's 3D
 (`QEMU_OPTS="-device virtio-vga-gl -display gtk,gl=on"`).
 
-Not in the NixOS version yet: an install ISO, and the bundled apps (Tether, RetroHub,
-toofan, the emulators, tiny-games, Zen Browser).
+The desktop and the apps move with this repo's `flake.lock`: `mbp-update` takes the newest
+commit, and with it the nixpkgs and app revisions it pins.
 
 ## What's in it
 
@@ -392,10 +422,14 @@ overlay/                 files copied onto every flavour's root filesystem
 compositors/<flavour>/
   packages               the compositor and its bar
   overlay/               its config, fish autostart and (sway) workspace/window helpers
-flake.nix                NixOS: the module, the packages, test VMs (vm-sway, vm-hyprland, vm-mango)
+flake.nix                NixOS: the module, packages, ISOs (iso-<flavour>), test VMs (vm-<flavour>)
 nix/
-  module.nix             the desktop as a NixOS module (mbp.flavour, mbp.broadcomWifi)
+  module.nix             the desktop as a NixOS module (mbp.flavour, mbp.broadcomWifi, mbp.flatpakApps)
   desktop.nix            the desktop's own files as a package, paths moved to the system profile
+  apps.nix               Tether, RetroHub, the tiny games, the duckstation command
+  iso.nix                the live and install ISO
+  mbp-install            its installer: partitions, writes /etc/nixos, nixos-install
+  mbp-flatpak-apps       Zen (with its extensions) and DuckStation from Flathub, at first boot
   kew.nix                kew with our patch
   mbp-update             updates on NixOS: flake lock, nixos-rebuild, your configs
   mbp-home-update        puts the default configs in your home (first login, and mbp-update)

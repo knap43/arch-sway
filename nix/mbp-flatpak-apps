@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# mbp-flatpak-apps (NixOS): the apps the Arch ISO bundles from Flathub: Zen
+# Browser, with uBlock Origin, Vimium and Dark Reader, and DuckStation. Run as
+# root by mbp-flatpak-apps.service at boot, when online, until they're in;
+# after that Flatpak updates them (flatpak update).
+#   MBP_FLATPAKS="app ..."    other apps; ZEN_EXTENSIONS="slug ..." other extensions
+set -euo pipefail
+ZEN=app.zen_browser.zen
+read -ra APPS <<< "${MBP_FLATPAKS:-$ZEN org.duckstation.DuckStation}"
+EXTENSIONS=${ZEN_EXTENSIONS:-ublock-origin vimium-ff darkreader}
+
+flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+for app in "${APPS[@]}"; do
+    flatpak info --system "$app" >/dev/null 2>&1 \
+        || flatpak install --system -y --noninteractive flathub "$app"
+done
+flatpak info --system "$ZEN" >/dev/null 2>&1 || exit 0
+
+# Intel video decoding inside the sandbox
+branch=$(flatpak info --system --show-runtime "$ZEN" | awk -F/ '{print $NF}')
+[[ -n $branch ]] && flatpak install --system -y --noninteractive flathub \
+    "org.freedesktop.Platform.VAAPI.Intel//$branch" || true
+
+# Zen's extensions, through its system-config extension point (as on Arch,
+# build.sh: zen_systemconfig): the .xpi files and a policies.json that installs
+# them once; users can remove them, and they update from addons.mozilla.org.
+branch_app=$(flatpak info --system "$ZEN" | awk -F': *' '/^ *Branch:/ {print $2; exit}')
+sys=/var/lib/flatpak/extension/$ZEN.systemconfig/x86_64/${branch_app:-stable}
+[[ -f $sys/policies/policies.json ]] && exit 0
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+install -d "$work/extensions" "$work/policies"
+xpis=()
+for slug in $EXTENSIONS; do
+    xpi="$work/extensions/$slug.xpi"
+    if curl -fsSL -o "$xpi" "https://addons.mozilla.org/firefox/downloads/latest/$slug/latest.xpi" \
+        && python3 -c 'import sys, zipfile; sys.exit(zipfile.ZipFile(sys.argv[1]).testzip() is not None)' "$xpi"; then
+        xpis+=("/app/etc/zen/extensions/$slug.xpi")
+    else
+        echo "Couldn't download the Zen extension $slug; leaving it out" >&2
+        rm -f "$xpi"
+    fi
+done
+dist=/var/lib/flatpak/app/$ZEN/current/active/files/bin/distribution/policies.json
+python3 - "$dist" "${xpis[@]}" > "$work/policies/policies.json" <<'PY'
+import json, sys
+base = {"policies": {}}
+try:
+    base = json.load(open(sys.argv[1]))
+except (OSError, ValueError):
+    pass
+ext = base.setdefault("policies", {}).setdefault("Extensions", {})
+ext["Install"] = list(dict.fromkeys(ext.get("Install", []) + sys.argv[2:]))
+json.dump(base, sys.stdout, indent=2)
+PY
+install -d "$(dirname "$sys")"
+rm -rf "$sys"
+cp -r "$work" "$sys"
+chmod -R a+rX "$sys"

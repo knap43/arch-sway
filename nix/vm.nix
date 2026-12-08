@@ -9,6 +9,7 @@
   environment.sessionVariables = { WLR_RENDERER = "pixman"; WLR_NO_HARDWARE_CURSORS = "1"; };
   virtualisation.vmVariant.virtualisation = {
     memorySize = 4096;
+    diskSize = 8192;          # MB: room for the Flathub apps
     cores = 4;
     resolution = { x = 1600; y = 900; };
     qemu.options = [ "-vga none" "-device virtio-vga" ];

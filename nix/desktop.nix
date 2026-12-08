@@ -11,7 +11,8 @@ let
   py = python3.withPackages (ps: [ ps.pygobject3 ]);
   # Installing and updating an Arch system, and the Arch live session (the
   # NixOS ISO has its own installer: iso.nix)
-  archOnly = [ "live-user-setup" "mbp-flatpak-live" "mbp-install" "mbp-install-files" "mbp-update" ];
+  archOnly = [ "live-user-setup" "mbp-flatpak-live" "mbp-install" "mbp-install-files" "mbp-update"
+               "tether" "retrohub" ];   # these two: their packages' own (apps.nix)
 in
 stdenvNoCC.mkDerivation {
   pname = "mbp-desktop-${flavour}";
@@ -19,7 +20,7 @@ stdenvNoCC.mkDerivation {
   src = lib.fileset.toSource {
     root = src;
     fileset = lib.fileset.unions [ ../overlay (src + "/compositors/${flavour}") ../README.md
-                                   ./mbp-update ./mbp-home-update ];
+                                   ./mbp-update ./mbp-home-update ./mbp-flatpak-apps ];
   };
   nativeBuildInputs = [ wrapGAppsHook4 gobject-introspection ];
   buildInputs = [ py bash gtk4 libadwaita gtk4-layer-shell networkmanager ];
@@ -32,7 +33,7 @@ stdenvNoCC.mkDerivation {
     cp -r $o/usr/local/bin/. $out/bin/
     if [ -d $f/usr/local/bin ]; then cp -r $f/usr/local/bin/. $out/bin/; fi
     for n in ${toString archOnly}; do rm $out/bin/$n; done
-    install -m755 nix/mbp-update nix/mbp-home-update $out/bin/
+    install -m755 nix/mbp-update nix/mbp-home-update nix/mbp-flatpak-apps $out/bin/
     cp -r $o/usr/lib/mbp-settings $out/lib/
     cp -r $o/usr/local/share/mbp/. $out/share/mbp/
     cp -r $o/etc/skel/. $f/etc/skel/. $out/share/mbp/skel/

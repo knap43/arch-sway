@@ -32,6 +32,7 @@ in
 
   mbp.flavour = flavour;
   mbp.broadcomWifi = true;               # older MacBooks' Wi-Fi, in the live session too
+  mbp.flatpakApps = false;               # Zen and DuckStation: on the installed system
   image.baseName = lib.mkForce "mbp-${flavour}-nixos-${config.system.nixos.label}";
   isoImage.appendToMenuLabel = " (mbp-${flavour})";
   networking.hostName = "mbp-live";

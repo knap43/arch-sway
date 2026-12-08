@@ -3,6 +3,7 @@
 { self }:
 final: prev: {
   kew = final.callPackage ./kew.nix { inherit (prev) kew; };
+  mbp-apps = final.callPackage ./apps.nix { inherit (self) inputs; };
   mbp-desktop = final.lib.genAttrs [ "sway" "hyprland" "mango" ] (flavour:
     final.callPackage ./desktop.nix {
       inherit flavour;

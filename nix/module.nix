@@ -16,6 +16,14 @@ in
       default = "sway";
       description = "The compositor the desktop runs on.";
     };
+    flatpakApps = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Zen Browser (with uBlock Origin, Vimium and Dark Reader) and DuckStation
+        from Flathub, installed at the first boot with internet (mbp-flatpak-apps).
+      '';
+    };
     broadcomWifi = lib.mkOption {
       type = lib.types.bool;
       default = false;
@@ -45,8 +53,10 @@ in
         # the console
         btop fastfetch nnn vim git man-pages less unzip dosfstools exfatprogs squashfsTools
         ethtool pciutils usbutils python3 zenity
-        # games
-        umu-launcher wineWow64Packages.stable winetricks mangohud mupen64plus
+        # games, and the apps the Arch ISO bundles (apps.nix)
+        umu-launcher wineWow64Packages.stable winetricks mangohud mupen64plus pcsx2 toofan
+        mbp-apps.tether mbp-apps.retrohub mbp-apps.tiny-games mbp-apps.duckstation
+        (runCommand "pcsx2-command" { } "mkdir -p $out/bin; ln -s ${pcsx2}/bin/pcsx2-qt $out/bin/pcsx2")   # RetroHub's name for it
         # icons, for what our own theme (mbp-icons) doesn't draw
         adwaita-icon-theme hicolor-icon-theme
       ];
@@ -106,6 +116,19 @@ in
       }];
       programs.gamemode.enable = true;
       services.flatpak.enable = true;
+      systemd.services.mbp-flatpak-apps = lib.mkIf cfg.flatpakApps {
+        description = "Zen Browser and DuckStation from Flathub";
+        wantedBy = [ "multi-user.target" ];
+        wants = [ "network-online.target" ];
+        after = [ "network-online.target" ];
+        path = with pkgs; [ flatpak curl python3 gawk coreutils ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${desktop}/bin/mbp-flatpak-apps";
+          Restart = "on-failure";        # offline: again in a while
+          RestartSec = "10min";
+        };
+      };
       security.polkit.enable = true;
       security.pam.services.gtklock = { };   # the lock screen
       # Members of wheel manage network connections without a password prompt
