@@ -107,7 +107,7 @@ def cycle_hint():
 def default_mode():
     """How an empty workspace's new windows are arranged when not floating
     (with new workspaces floating, it's tiled once switched out of it)."""
-    d = setting("DEFAULT_LAYOUT", "tabbed")
+    d = setting("DEFAULT_LAYOUT", "scrolling" if compositor() == "mango" else "tabbed")
     return d if d == "tabbed" or (d == "scrolling" and compositor() == "mango") else "tiled"
 
 

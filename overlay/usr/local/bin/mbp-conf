@@ -118,7 +118,7 @@ SCHEMA = [
      "An image file."),
     ("WALLPAPER_DIRS", "Look & behaviour", "Wallpaper folders", "json", '["/usr/share/backgrounds/mbp"]', None,
      "Folders whose pictures Settings offers as wallpapers (a JSON list of paths)."),
-    ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled", "scrolling", "floating"],
+    ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled", "scrolling", "floating"],   # Mango: scrolling (load())
      "Mod+Z and Mod+Shift+Z still switch each workspace. Scrolling is Mango's; elsewhere it's tiled."),
     ("LAYOUT_MENU", "Look & behaviour", "Layouts in the menu", "text", "scrolling,floating",
      r"(tiled|scrolling|tabbed|floating)(,(tiled|scrolling|tabbed|floating))*",
@@ -181,6 +181,8 @@ BY_KEY = {s[0]: s for s in SCHEMA}
 # ---- reading and writing ----------------------------------------------------
 def load():
     values = {key: s[4] for key, s in BY_KEY.items()}
+    if flavour() == "mango":
+        values["DEFAULT_LAYOUT"] = "scrolling"        # its own layout; the others open tabbed
     try:
         with open(SETTINGS) as f:
             for line in f:

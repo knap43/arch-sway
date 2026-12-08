@@ -11,7 +11,7 @@ The desktop also comes for NixOS, as a module in this repo's flake (see [NixOS](
 |---|---|---|---|
 | `sway` (default) | sway | tabbed | Waybar |
 | `hyprland` | Hyprland 0.57 (Lua config) | tabbed | Waybar |
-| `mango` | Mango (mangowm) 0.18 | tabbed | Waybar |
+| `mango` | Mango (mangowm) 0.18 | scrolling | Waybar |
 
 ## Build (on your Arch machine)
 
@@ -191,7 +191,7 @@ compositors has a floating layout as such, so `mbp-layout` makes one: in floatin
 on the workspace floats, and windows opened on it or moved to it float too. In every flavour
 one **gap** setting (Settings → Appearance → Gaps, 10 px by default, 5 px at least) sets the space between
 windows, at the screen's edges and around the bar, in every layout; every window keeps its border. The bar is
-three islands (left, the clock, right). New workspaces open tabbed, tiled or floating
+three islands (left, the clock, right). New workspaces open tabbed (Mango: scrolling), tiled or floating
 (Settings → Appearance → *New workspaces open*).
 
 ## Keys (⌘ = Mod)
@@ -316,7 +316,7 @@ desktop's square, dark style. It works the same in all three flavours and change
 | Mouse & touchpad | pointer speed, left-handed, focus follows mouse, hiding the pointer when idle (3 s) and while typing, tap to click, natural scrolling, ignore while typing, three-finger swipe between workspaces |
 | Appearance | theme, light or dark (Light switches to the theme's light version too: Gruvbox light, Everforest light, a light Classic; terminal, bar, menus, notifications, Thunar, the popup), text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), borders, gaps (one setting for every layout: between windows, at the screen's edges and around the bar's islands; 10 px by default); in Hyprland and Mango also rounded corners, animations, shadows (the bar's islands too), blur; flat folder and file icons (on by default: plain silhouettes in the theme's colours, the file type cut out as a label: PDF, MP3, ZIP); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
 | Wallpaper | thumbnails from the folders you pick (several at once), or any image; on the lock screen blurred or dimmed |
-| Windows | whether new workspaces open tabbed or tiled |
+| Windows | whether new workspaces open tabbed, tiled, scrolling (Mango) or floating; the layouts ⌘ Z and ⌘ ⇧ Z offer |
 | Notifications | do not disturb, how long they stay, where they appear, show the last one again |
 | Power | battery charge, health and power draw; lock / screen off / suspend times; what closing the lid does |
 | Date & time | automatic time, time zone, setting the time by hand |
