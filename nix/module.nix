@@ -57,8 +57,9 @@ in
         umu-launcher wineWow64Packages.stable winetricks mangohud mupen64plus pcsx2 toofan
         mbp-apps.tether mbp-apps.retrohub mbp-apps.tiny-games mbp-apps.duckstation
         (runCommand "pcsx2-command" { } "mkdir -p $out/bin; ln -s ${pcsx2}/bin/pcsx2-qt $out/bin/pcsx2")   # RetroHub's name for it
-        # icons, for what our own theme (mbp-icons) doesn't draw
+        # icons, for what our own theme (mbp-icons) doesn't draw; the cursor
         adwaita-icon-theme hicolor-icon-theme
+        (writeTextDir "share/icons/default/index.theme" "[Icon Theme]\nInherits=Adwaita\n")
       ];
       fonts.packages = with pkgs; [ noto-fonts noto-fonts-color-emoji jetbrains-mono nerd-fonts.symbols-only ];
 
@@ -68,7 +69,12 @@ in
                                   "/share/icons" "/share/glib-2.0" "/share/gtksourceview-4" ];
       environment.sessionVariables.XDG_DATA_DIRS = lib.mkBefore ([ "${sw}/share/mbp/xdg" ]
         # GSettings' schemas, for gsettings (mbp-conf sets the GTK theme and icons with it)
-        ++ map (p: "${p}/share/gsettings-schemas/${p.name}") [ pkgs.gsettings-desktop-schemas pkgs.gtk3 pkgs.gtk4 ]);
+        ++ map (p: "${p}/share/gsettings-schemas/${p.name}")
+               [ pkgs.gsettings-desktop-schemas pkgs.gtk3 pkgs.gtk4 pkgs.blueman ]);
+      # The cursor: Adwaita at 24 px, as on Arch (its default-cursors package);
+      # without a "default" theme the compositors draw their own, tiny one
+      environment.sessionVariables.XCURSOR_THEME = "Adwaita";
+      environment.sessionVariables.XCURSOR_SIZE = "24";
       environment.etc = {
         # mbp:swap_alt_win, for PC keyboards (libxkbcommon reads /etc/xkb)
         "xkb/rules/evdev".source = "${desktop}/share/mbp/xkb/rules/evdev";
@@ -114,6 +120,9 @@ in
         # writes the style scheme); on Arch, a GSettings override
         settings."org/xfce/mousepad/preferences/window".menubar-visible = false;
         settings."org/xfce/mousepad/preferences/view".color-scheme = "mbp";
+        # Blueman without its tray icon: the bar has its own Bluetooth icon
+        # (mbp-session-start sets it too, once gsettings finds the schema)
+        settings."org/blueman/general".plugin-list = [ "!StatusNotifierItem" ];
       }];
       programs.gamemode.enable = true;
       services.flatpak.enable = true;
