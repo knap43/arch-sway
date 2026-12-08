@@ -47,11 +47,7 @@ window#waybar {
     padding: 0 8px;
 }
 
-/* The right side's "|" separators start each entry's text: no room before
-   them, so each "|" sits midway between its neighbours. */
-#battery, #cpu, #memory, #network, #bluetooth, #custom-drives, #custom-vpn { padding-left: 0; }
 #custom-vpn.off { color: @bar_dim; }
-#custom-tray-sep { padding: 0; color: @bar_fg; }
 
 #wireplumber.muted { color: @bar_dim; }
 #network.disconnected, #network.disabled, #bluetooth.off, #bluetooth.disabled { color: @bar_dim; }

@@ -61,7 +61,7 @@ def state():
             where = p.get("mountpoint") or "not mounted"
             lines.append(f"{name(p, disk)} ({p.get('size')}): {where}")
     count = sum(len(parts) for _, parts in found)
-    text = f"| {ICON}" + (f" {count}" if count > 1 else "")
+    text = f"{ICON}" + (f" {count}" if count > 1 else "")
     tooltip = "\n".join(lines) + "\n\nClick: open in Thunar · Right-click: eject"
     return {"text": text, "tooltip": tooltip.replace("&", "&amp;").replace("<", "&lt;")}
 

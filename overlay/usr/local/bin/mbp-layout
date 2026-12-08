@@ -831,7 +831,7 @@ def vpn_state():
 
 def vpn_json(state):
     on, what = state
-    return json.dumps({"text": f"| VPN: {'on' if on else 'off'}", "class": "on" if on else "off",
+    return json.dumps({"text": f"VPN: {'on' if on else 'off'}", "class": "on" if on else "off",
                        "alt": "on" if on else "off",
                        "tooltip": f"VPN on: {what}" if on else "VPN off"}) + "\n"
 
