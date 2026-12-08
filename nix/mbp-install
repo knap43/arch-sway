@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# mbp-install (NixOS ISO) — installs NixOS with the mbp desktop to the internal disk.
+# WIPES THE WHOLE TARGET DISK. Run from the live session:  sudo mbp-install
+# Asks what the Arch installer asks, partitions the same way, then writes the
+# system's configuration to /etc/nixos (a flake: this desktop at the ISO's
+# revision, with the hardware found here) and runs nixos-install. Needs the
+# internet for what the USB stick doesn't hold.
+set -euo pipefail
+
+MNT=/mnt
+SHARE=/run/current-system/sw/share/mbp
+FLAVOUR=$(cat /etc/mbp-live 2>/dev/null || echo sway)
+
+die()  { printf '\e[31m!! %s\e[0m\n' "$*" >&2; exit 1; }
+info() { printf '\e[34m::\e[0m %s\n' "$*"; }
+ask()  { local p=$1 d=${2-} r; read -rp "$p${d:+ [$d]}: " r; printf '%s' "${r:-$d}"; }
+
+[[ $EUID -eq 0 ]] || die "Run as root: sudo mbp-install"
+info "Checking internet connection"
+curl -fsS --max-time 10 -o /dev/null https://cache.nixos.org/nix-cache-info \
+    || die "No internet. Connect with the network icon in the bar, or run: nmtui"
+
+# ---- Firmware mode ----------------------------------------------------------
+if [[ -d /sys/firmware/efi ]]; then MODE=uefi; else MODE=bios; fi
+info "Boot mode: $MODE"
+
+# ---- Pick the disk (never the USB stick we booted from) ---------------------
+LIVE_DEV=""
+if src=$(findmnt -no SOURCE /iso 2>/dev/null); then
+    LIVE_DEV=/dev/$(lsblk -no PKNAME "$src" | head -n1)
+fi
+echo
+echo "Available disks:"
+mapfile -t DISKS < <(lsblk -dpno NAME,TYPE | awk '$2=="disk"{print $1}' | grep -v "^${LIVE_DEV:-none}$" | grep -vE 'loop|zram|sr')
+((${#DISKS[@]})) || die "No suitable disk found"
+for d in "${DISKS[@]}"; do lsblk -dno NAME,SIZE,MODEL "$d" | sed 's/^/   /'; done
+echo
+DISK=$(ask "Install to which disk" "${DISKS[0]}")
+[[ -b $DISK ]] || die "$DISK is not a block device"
+[[ $DISK != "$LIVE_DEV" ]] || die "That is the USB stick you booted from"
+
+# A hostname from the firmware's model name, as on Arch ("nixos" as a last resort)
+default_hostname() {
+    local vendor product version name
+    vendor=$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null || true)
+    product=$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)
+    version=$(cat /sys/class/dmi/id/product_version 2>/dev/null || true)
+    case $vendor in
+        Apple*)  name=$product; [[ $name == MacBook* ]] && name=macbook ;;
+        LENOVO)  name=$version ;;
+        *)       name=$product ;;
+    esac
+    name=$(tr '[:upper:]' '[:lower:]' <<<"$name" | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//' | cut -c1-30)
+    [[ -z $name || $name =~ (system-product-name|to-be-filled|default-string|^none$) ]] && name=nixos
+    echo "$name"
+}
+
+# ---- Questions --------------------------------------------------------------
+HOSTNAME_=$(ask "Hostname" "$(default_hostname)")
+[[ $HOSTNAME_ =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || die "Invalid hostname"
+USERNAME=$(ask "Username" "")
+[[ $USERNAME =~ ^[a-z_][a-z0-9_-]*$ ]] || die "Invalid username"
+while :; do
+    read -rsp "Password for $USERNAME: " PASS1; echo
+    read -rsp "Repeat password: " PASS2; echo
+    [[ -n $PASS1 && $PASS1 == "$PASS2" ]] && break
+    echo "Passwords empty or different, try again."
+done
+TIMEZONE=$(ask "Timezone" "Europe/Moscow")
+[[ -f /etc/zoneinfo/$TIMEZONE ]] || die "Unknown timezone: $TIMEZONE"
+LANG_=$(ask "System language (en_US.UTF-8 or ru_RU.UTF-8)" "en_US.UTF-8")
+
+echo
+printf '\e[31mEVERYTHING on %s will be erased (macOS or Windows included).\e[0m\n' "$DISK"
+CONFIRM=$(ask "Type the disk name again to continue" "")
+[[ $CONFIRM == "$DISK" ]] || die "Aborted"
+
+# ---- Partition & format (as on Arch) ----------------------------------------
+part() { [[ $DISK =~ [0-9]$ ]] && echo "${DISK}p$1" || echo "${DISK}$1"; }
+
+info "Partitioning $DISK"
+umount -R "$MNT" 2>/dev/null || true
+swapoff -a 2>/dev/null || true
+wipefs -af "$DISK"
+sgdisk --zap-all "$DISK" >/dev/null
+if [[ $MODE == uefi ]]; then
+    sgdisk -n1:0:+512M -t1:ef00 -c1:EFI -n2:0:0 -t2:8304 -c2:root "$DISK"
+    ESP=$(part 1); ROOT=$(part 2)
+else
+    parted -s "$DISK" mklabel msdos mkpart primary ext4 1MiB 100% set 1 boot on
+    ROOT=$(part 1)
+fi
+partprobe "$DISK"; udevadm settle
+
+info "Formatting"
+mkfs.ext4 -F -L root "$ROOT"
+mount "$ROOT" "$MNT"
+if [[ $MODE == uefi ]]; then
+    mkfs.fat -F32 -n EFI "$ESP"
+    mount --mkdir -o umask=077 "$ESP" "$MNT/boot"
+fi
+
+# ---- The configuration ------------------------------------------------------
+info "Writing the configuration (/etc/nixos)"
+nixos-generate-config --root "$MNT" >/dev/null
+CONF=$MNT/etc/nixos
+# Wi-Fi: Broadcom's wl driver, when the hardware scan asked for it (older MacBooks)
+if grep -q broadcom_sta "$CONF/hardware-configuration.nix" \
+    || lspci -nd 14e4: 2>/dev/null | grep -q ' 0280: '; then BROADCOM=true; else BROADCOM=false; fi
+# Early KMS for Intel graphics (the HD 3000), as on Arch
+if lspci -nd 8086: 2>/dev/null | grep -q ' 0300: '; then INTEL='boot.initrd.kernelModules = [ "i915" ];'; else INTEL=""; fi
+if [[ $MODE == uefi ]]; then
+    # Apple firmware sometimes refuses NVRAM writes: there the boot loader goes
+    # only to the fallback path (\EFI\BOOT\BOOTX64.EFI, "EFI Boot" in the Option-key menu)
+    [[ $(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) == Apple* ]] && NVRAM=false || NVRAM=true
+    LOADER="boot.loader.systemd-boot.enable = true;
+  boot.loader.systemd-boot.configurationLimit = 10;
+  boot.loader.efi.canTouchEfiVariables = $NVRAM;"
+else
+    LOADER="boot.loader.grub = { enable = true; device = \"$DISK\"; };"
+fi
+STATE=$(nixos-version | cut -d. -f1,2)
+
+cat > "$CONF/configuration.nix" <<NIX
+# This system's own settings; the desktop comes from the mbp module (flake.nix).
+# Change something here, then: sudo nixos-rebuild switch --flake /etc/nixos
+{ config, pkgs, ... }:
+{
+  mbp.flavour = "$FLAVOUR";            # sway, hyprland or mango
+  mbp.broadcomWifi = $BROADCOM;
+
+  $LOADER
+  boot.loader.timeout = 2;
+  $INTEL
+
+  networking.hostName = "$HOSTNAME_";
+  time.timeZone = "$TIMEZONE";
+  i18n.defaultLocale = "$LANG_";
+  console.keyMap = "us";
+
+  users.users.$USERNAME = {
+    isNormalUser = true;
+    extraGroups = [ "wheel" "networkmanager" "video" "gamemode" ];
+  };
+  users.users.root.hashedPassword = "!";   # no root login: use sudo
+
+  # The NixOS release this system was installed with (don't change it)
+  system.stateVersion = "$STATE";
+}
+NIX
+
+# The desktop at the revision of this ISO, and the nixpkgs it was built with
+# (both already on the stick: nothing to download for them)
+if [[ -f /etc/mbp/flake.lock ]]; then
+    MBP_URL="github:knap43/arch-sway"
+    install -m644 /etc/mbp/flake.lock "$CONF/flake.lock"
+else
+    MBP_URL="path:$(cat /etc/mbp/source)"    # built from a changed checkout: no revision to name
+fi
+cat > "$CONF/flake.nix" <<NIX
+{
+  # This system: NixOS with the mbp desktop (github.com/knap43/arch-sway).
+  # Update it with mbp-update (Settings → About → Update the desktop).
+  inputs.mbp.url = "$MBP_URL";
+  inputs.nixpkgs.follows = "mbp/nixpkgs";
+
+  outputs = { nixpkgs, mbp, ... }: {
+    nixosConfigurations."$HOSTNAME_" = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [ mbp.nixosModules.default ./hardware-configuration.nix ./configuration.nix ];
+    };
+  };
+}
+NIX
+
+# ---- Install ----------------------------------------------------------------
+info "Installing NixOS (what the stick doesn't hold is downloaded)"
+nixos-install --root "$MNT" --flake "$CONF#$HOSTNAME_" --no-root-passwd --no-channel-copy
+
+printf '%s:%s\n' "$USERNAME" "$PASS1" | nixos-enter --root "$MNT" -c chpasswd >/dev/null
+unset PASS1 PASS2
+
+# Copies the live session's saved networks, with their Wi-Fi passwords (as on
+# Arch: a password the applet holds is asked from NetworkManager and written in;
+# lines limiting a network to the live user are dropped).
+copy_wifi_connections() {
+    local src=/etc/NetworkManager/system-connections dst="$MNT/etc/NetworkManager/system-connections"
+    local f uuid name psk live_user=${SUDO_USER:-live}
+    compgen -G "$src/*" >/dev/null || return 0
+    install -d -m700 "$dst"
+    for f in "$src"/*; do
+        uuid=$(sed -n 's/^uuid=//p' "$f" | head -n1)
+        name=$(sed -n 's/^id=//p' "$f" | head -n1)
+        if grep -q '^\[wifi-security\]' "$f" && grep -q '^key-mgmt=\(wpa-psk\|sae\)' "$f" \
+            && ! grep -q '^psk=' "$f"; then
+            psk=$(runuser -u "$live_user" -- nmcli -s -e no -g 802-11-wireless-security.psk connection show "$uuid" 2>/dev/null \
+                  || nmcli -s -e no -g 802-11-wireless-security.psk connection show "$uuid" 2>/dev/null || true)
+            if [[ -n $psk ]]; then
+                PSK=$psk awk 'BEGIN { v = ENVIRON["PSK"]
+                                      gsub(/\\/, "\\\\", v); gsub(/\t/, "\\t", v)
+                                      gsub(/\n/, "\\n", v);   gsub(/\r/, "\\r", v)
+                                      if (substr(v, 1, 1) == " ") v = "\\s" substr(v, 2) }
+                              /^psk(-flags)?=/ || /^permissions=/ { next }
+                              { print }
+                              /^\[wifi-security\]$/ { print "psk-flags=0"; print "psk=" v }' \
+                    "$f" > "$dst/${f##*/}"
+                info "Wi-Fi \"$name\": password carried over"
+            else
+                grep -v '^permissions=' "$f" > "$dst/${f##*/}"
+                printf '\e[33m!!\e[0m Wi-Fi "%s": password not found; you will be asked for it once.\n' "$name"
+            fi
+            unset psk
+        else
+            grep -v '^permissions=' "$f" > "$dst/${f##*/}"
+        fi
+    done
+    chmod 600 "$dst"/*
+}
+copy_wifi_connections
+
+info "Unmounting"
+sync
+umount -R "$MNT" 2>/dev/null || { sync; umount -R -l "$MNT"; }
+
+echo
+info "Installation complete."
+echo "   Reboot (sudo reboot). Remove the USB stick only once the screen has gone dark or"
+echo "   shows the maker's logo. Log in as '$USERNAME' on the console — the desktop starts by itself."
+echo "   The system's configuration is in /etc/nixos; updates: mbp-update."

@@ -9,8 +9,9 @@ let
   sw = "/run/current-system/sw";
   src = ../.;
   py = python3.withPackages (ps: [ ps.pygobject3 ]);
-  # Installing and updating an Arch system, and the Arch live session
-  archOnly = [ "live-user-setup" "live-welcome" "mbp-flatpak-live" "mbp-install" "mbp-install-files" "mbp-update" ];
+  # Installing and updating an Arch system, and the Arch live session (the
+  # NixOS ISO has its own installer: iso.nix)
+  archOnly = [ "live-user-setup" "mbp-flatpak-live" "mbp-install" "mbp-install-files" "mbp-update" ];
 in
 stdenvNoCC.mkDerivation {
   pname = "mbp-desktop-${flavour}";

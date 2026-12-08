@@ -21,7 +21,10 @@
 
       packages.${system} = {
         inherit (pkgs) kew;
-      } // lib.listToAttrs (map (f: lib.nameValuePair "desktop-${f}" pkgs.mbp-desktop.${f}) flavours);
+      } // lib.listToAttrs (map (f: lib.nameValuePair "desktop-${f}" pkgs.mbp-desktop.${f}) flavours)
+        # the live and install ISOs: nix build .#iso-mango
+        // lib.listToAttrs (map (f: lib.nameValuePair "iso-${f}"
+             (machine f [ (import ./nix/iso.nix { inherit self; flavour = f; }) ]).config.system.build.isoImage) flavours);
 
       nixosConfigurations = lib.listToAttrs (map (f: lib.nameValuePair "vm-${f}" (machine f [ ./nix/vm.nix ])) flavours);
     };

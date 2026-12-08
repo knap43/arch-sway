@@ -14,7 +14,8 @@ offline_install() { [[ -f /var/lib/mbp/repo/mbp.db ]]; }
 
 page() {
     clear
-    printf '%s\n\n' "${b}Welcome to mbp-$flavour${r}  ${d}— Arch Linux + $flavour${r}"
+    os=$(. /etc/os-release 2>/dev/null; echo "${NAME:-Linux}")
+    printf '%s\n\n' "${b}Welcome to mbp-$flavour${r}  ${d}— $os + $flavour${r}"
     printf '%s\n' "This is the live system, running from the USB stick. Nothing on the"
     printf '%s\n\n' "internal disk has been touched yet."
 
