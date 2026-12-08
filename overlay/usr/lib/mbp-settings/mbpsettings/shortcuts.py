@@ -79,7 +79,7 @@ ACTIONS = [
     Action("left_half", "Windows", "Window to the left half", ["Mod+Return"], "exec sway-layout left-half", "zoom"),
     Action("cycle_windows", "Windows", "Cycle through every window", ["Mod+Shift+Tab"],
            "exec sway-cycle-windows", None),
-    Action("overview", "Windows", "Overview of the workspaces", ["Mod+space"], None, "toggleworkspaceoverview",
+    Action("overview", "Windows", "Overview of the workspaces", ["Mod+space"], None, "toggleworkspaceoverview,occupied",
            hyprland=False),
     Action("window_overview", "Windows", "Overview of this workspace's windows", [], None, "toggleoverview",
            hyprland=False),

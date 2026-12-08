@@ -224,7 +224,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ C | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ C and ⌘ ⇧ C offer: at first scrolling and floating (outside Mango, tiled and floating) |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
-| ⌘ Space | Mango: overview of the workspaces, all nine at once (click one, or Esc or ⌘ Space to leave). The older overview of one workspace's windows has no key at first (Settings → Keyboard shortcuts) |
+| ⌘ Space | Mango: overview of the workspaces in use (click one, or Esc or ⌘ Space to leave). The older overview of one workspace's windows has no key at first (Settings → Keyboard shortcuts) |
 | ⌘ \` / ⌘ ⇧ \` | show / stash scratchpad |
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
