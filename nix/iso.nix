@@ -13,17 +13,17 @@ let
   # install doesn't download them; mbp-update moves them on later.
   lock = builtins.fromJSON (builtins.readFile ../flake.lock);
   repo = { type = "github"; owner = "knap43"; repo = "arch-sway"; };
+  # every node of this repo's own lock (nixpkgs and the apps), under "mbp"
   systemLock = {
     version = 7;
     root = "root";
-    nodes = {
+    nodes = builtins.removeAttrs lock.nodes [ lock.root ] // {
       root.inputs = { mbp = "mbp"; nixpkgs = [ "mbp" "nixpkgs" ]; };
       mbp = {
-        inputs.nixpkgs = "nixpkgs";
+        inputs = lock.nodes.${lock.root}.inputs;
         locked = repo // { inherit (self) rev lastModified narHash; };
         original = repo;
       };
-      nixpkgs = lock.nodes.${lock.nodes.root.inputs.nixpkgs};
     };
   };
 in
@@ -52,7 +52,8 @@ in
   environment.etc."mbp-live".text = flavour;      # marks the live session (as on Arch)
   environment.etc."mbp/source".text = "${self}";  # the desktop's source, on the stick
   environment.etc."mbp/flake.lock" = lib.mkIf (self ? rev) { text = builtins.toJSON systemLock; };
-  system.extraDependencies = [ pkgs.path ];       # nixpkgs' source, on the stick
+  # nixpkgs' and the apps' sources, on the stick
+  system.extraDependencies = [ pkgs.path ] ++ map (i: self.inputs.${i}.outPath) [ "tether" "retrohub" "tiny-games" ];
   environment.systemPackages = [ installer welcome pkgs.gptfdisk pkgs.parted pkgs.curl ];
   system.stateVersion = lib.mkDefault config.system.nixos.release;
 }
