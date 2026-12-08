@@ -217,9 +217,9 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ V | clipboard history |
 | ⌘ W | close window |
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |
-| ⌘ Z / ⌘ X | previous / next window or tab (as ⌘ [ / ⌘ ]) |
+| ⌘ Z / ⌘ X | previous / next window or tab |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
-| ⌘ ⇧ C | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked, or ⌘ , or ⌘ .). J / K or the arrows, then Enter |
+| ⌘ ⇧ C | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked). J / K or the arrows, then Enter |
 | ⌘ O / ⌘ ⇧ O | focus the other display / move the window there (with three or more: the next, left to right) |
 | ⌘ C | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ C and ⌘ ⇧ C offer: at first scrolling and floating (outside Mango, tiled and floating) |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
@@ -232,7 +232,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ Esc or ⌘ ⇧ Q | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter) |
 | ⌘ T | switch theme: Gruvbox (the default), Everforest or Classic (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
 | ⌘ N | night light on / off (on by default, 4000 K) |
-| ⌘ P / ⌘ ; / ⌘ ' | play-pause / previous / next, for any player |
+| ⌘ P / ⌘ [ / ⌘ ] | play-pause / previous / next, for any player |
 | ⌘ = / ⌘ - / ⌘ 0 | volume up / down / mute (with the popup bar) |
 | ⌘ ⇧ R | reload the config |
 
@@ -242,7 +242,6 @@ These are the same in every flavour:
 
 | Keys | Action |
 |---|---|
-| ⌘ [ / ⌘ ] | previous / next window on this workspace |
 | ⌘ arrows | focus; add ⇧ to move the window (⌘ ⇧ H J K L too) |
 | ⌘ H J K L | resize: narrower, taller, shorter, wider (hold to repeat) |
 | ⌘ ⇧ A / ⌘ ⇧ S | take the window to the previous / next workspace |
@@ -258,7 +257,6 @@ These are the same in every flavour:
 | ⌘ 1…9 / ⌘ ⇧ 1…0 | go to / send window to workspace (⌘ 0 mutes, so workspace 10 is reached with ⌘ A / ⌘ S) |
 | ⌘ ⇧ Space | switch focus between floating and tiled |
 | ⌘ \\ | split side by side |
-| ⌘ . / ⌘ , | tiling (press again to flip split direction) / tabbed |
 
 ### Hyprland
 
@@ -268,9 +266,6 @@ These are the same in every flavour:
 | ⌘ 1…9 / ⌘ ⇧ 1…0 | go to / send window to workspace (⌘ 0 mutes, so workspace 10 is reached with ⌘ A / ⌘ S) |
 | ⌘ ⇧ Space | switch focus between floating and tiled |
 | ⌘ \\ | open the next window to the right |
-| ⌘ . | tiled: break the tabs apart (press again to flip the split direction) |
-| ⌘ , | tabbed: the whole workspace as tabs |
-| ⌘ [ / ⌘ ] | in tabs: previous / next tab (or click a tab) |
 
 ### Mango
 
@@ -278,8 +273,6 @@ These are the same in every flavour:
 |---|---|
 | ⌘ A / ⌘ S | tag (workspace) to the left / right |
 | ⌘ 1…9 / ⌘ ⇧ 1…9 | go to / send window to tag (Mango has nine) |
-| ⌘ . | tiled: switch between side-by-side and top-and-bottom |
-| ⌘ , | tabbed (press ⌘ . to go back to tiled) |
 
 Focus follows the mouse pointer, displays 1080p or taller are scaled 1.5× and brightness is set to
 100% at every login; all of that can be changed in *Settings* (below). Screenshots go to `~/Pictures/Screenshots`.

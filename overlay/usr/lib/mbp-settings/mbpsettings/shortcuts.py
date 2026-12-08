@@ -51,7 +51,7 @@ ACTIONS = [
 
     Action("close", "Windows", "Close window", ["Mod+w"], "kill", "killclient"),
     Action("next_window", "Windows", "Next window on this workspace", ["Mod+Tab"], "focus next", "focusstack,next"),
-    # the same as Mod+[ and Mod+] (fixed): the previous / next tab when tabbed
+    # the previous / next tab when tabbed
     Action("prev_tab", "Windows", "Previous window or tab", ["Mod+z"], "focus prev", "focusstack,prev"),
     Action("next_tab", "Windows", "Next window or tab", ["Mod+x"], "focus next", "focusstack,next"),
     Action("layout_menu", "Windows", "Choose the layout: tiled, tabbed, floating (Mango: scrolling)", ["Mod+Shift+c"],
@@ -90,8 +90,8 @@ ACTIONS = [
 
     # for any player (playerctl); the volume with a popup bar, like the volume keys
     Action("play_pause", "Media", "Play or pause", ["Mod+p"], "exec playerctl play-pause", "spawn,playerctl play-pause"),
-    Action("previous", "Media", "Previous track", ["Mod+semicolon"], "exec playerctl previous", "spawn,playerctl previous"),
-    Action("next", "Media", "Next track", ["Mod+apostrophe"], "exec playerctl next", "spawn,playerctl next"),
+    Action("previous", "Media", "Previous track", ["Mod+bracketleft"], "exec playerctl previous", "spawn,playerctl previous"),
+    Action("next", "Media", "Next track", ["Mod+bracketright"], "exec playerctl next", "spawn,playerctl next"),
     Action("volume_up", "Media", "Volume up", ["Mod+equal"], "exec mbp-osd volume up", "spawn,mbp-osd volume up"),
     Action("volume_down", "Media", "Volume down", ["Mod+minus"], "exec mbp-osd volume down", "spawn,mbp-osd volume down"),
     Action("mute", "Media", "Mute or unmute", ["Mod+0"], "exec mbp-osd volume mute", "spawn,mbp-osd volume mute"),
@@ -120,8 +120,7 @@ FIXED = [
     ("Move the window", [f"Mod+Shift+{k}" for pair in _dirs for k in pair]),
     ("Workspaces", [f"Mod+{n}" for n in "123456789"] + [f"Mod+Shift+{n}" for n in "1234567890"]),
     ("Workspace left / right", ["Mod+a", "Mod+s", "Mod+Shift+a", "Mod+Shift+s"]),
-    ("Previous / next tab", ["Mod+bracketleft", "Mod+bracketright"]),
-    ("Layouts", ["Mod+backslash", "Mod+period", "Mod+comma"]),
+    ("Layouts", ["Mod+backslash"]),
     ("Focus floating ⇄ tiled", ["Mod+Shift+space"]),
 ]
 # Leaves the capture mode Settings uses while you press a new shortcut, in case

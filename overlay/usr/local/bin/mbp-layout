@@ -11,7 +11,7 @@ it, until it's switched back to tabbed or tiled.
                         layouts Settings offers (LAYOUT_MENU)
   mbp-layout float      floating mode on, or off again (back to tiled)
   mbp-layout toggle     tabbed ⇄ tiled; floating → tiled
-  mbp-layout next       Mango's Mod+.: the next tiling layout; floating → tiled
+  mbp-layout next       Mango: the next tiling layout (tile ⇄ vertical tile); floating → tiled
   mbp-layout tiled | tabbed | floating
   mbp-layout bar        for the bars, one per session (Waybar's custom/tabs-feed,
                         under flock): keeps every display's files up to date (each
@@ -1100,7 +1100,7 @@ def sway_daemon():
             if app and con.get("type") == "floating_con" and seen == size:
                 remember_size(app, size)
         elif "binding" in event:
-            # A layout key (Mod+, Mod+. Mod+Tab) on a workspace in floating mode leaves it.
+            # A layout key (Mango's own, should one be bound) on a workspace in floating mode leaves it.
             command = (event["binding"] or {}).get("command", "")
             if command.startswith("layout"):
                 ws = sway_workspace()
@@ -1266,7 +1266,7 @@ def mango_daemon():
                     sym = mon.get("layout_symbol")
                     before = layouts.get(key)
                     layouts[key] = sym
-                    # A layout key pressed there (Mod+, Mod+. Mod+Tab) leaves floating mode.
+                    # A layout change there by Mango itself leaves floating mode.
                     if before is not None and before != sym and is_floating(key, keys, default):
                         mark(key, False)
                         for c in mango_clients(mon):

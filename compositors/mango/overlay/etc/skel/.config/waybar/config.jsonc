@@ -28,7 +28,6 @@
         "clock"
     ],
     "modules-right": [
-        "wireplumber",
         "battery",
         "cpu",
         "memory",
@@ -74,11 +73,6 @@
         "tooltip-format-connected": "{device_enumerate}",
         "tooltip-format-enumerate-connected": "{device_alias}",
         "on-click": "mbp-settings bluetooth"
-    },
-    "wireplumber": {
-        "format": "VOL {volume}%",
-        "format-muted": "VOL muted",
-        "on-click": "pavucontrol"
     },
     "battery": {
         "format": "BAT {capacity}%",

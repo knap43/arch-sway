@@ -42,14 +42,13 @@ window#waybar {
 #custom-ws.active { color: @accent_text; background: @accent; }
 #custom-ws.urgent { color: @bar_base; background: @bar_urgent; }
 
-#network, #bluetooth, #wireplumber, #battery, #cpu, #memory, #clock, #tray, #keymode, #mode,
+#network, #bluetooth, #battery, #cpu, #memory, #clock, #tray, #keymode, #mode,
 #custom-layout, #custom-drives, #custom-vpn {
     padding: 0 8px;
 }
 
 #custom-vpn.off { color: @bar_dim; }
 
-#wireplumber.muted { color: @bar_dim; }
 #network.disconnected, #network.disabled, #bluetooth.off, #bluetooth.disabled { color: @bar_dim; }
 /* The Nerd Font icons, a little larger than the text */
 #network, #bluetooth, #custom-drives { font-size: 15px; }

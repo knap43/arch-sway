@@ -189,8 +189,7 @@ local function focus_mode_toggle()
     end
 end
 
--- Mod+[ / Mod+]: in a tab group (Mod+, or Mod+T) the previous / next tab, as
--- in sway; otherwise the previous / next window on this workspace.
+-- Mod+Z / Mod+X: in a tab group the previous / next tab, as in sway; otherwise the previous / next window on this workspace.
 local function tab_or_window(forward)
     local w = hl.get_active_window()
     if w and w.group and (w.group.size or 0) > 1 then
@@ -215,8 +214,8 @@ end
 -- Like the sway flavour, new workspaces start tabbed. Hyprland's tabs are
 -- window groups: the first tiled window on a workspace becomes a group, later
 -- ones join the focused group (auto_group), and windows sent to a workspace
--- join its group (group_on_movetoworkspace). After Mod+. (tiled), new windows
--- tile alongside as usual; Mod+, makes the workspace tabbed again.
+-- join its group (group_on_movetoworkspace). Once tiled (the layout menu),
+-- new windows tile alongside as usual; tabbed again makes it one group.
 local function first_tiled_on_workspace(w)
     if not w or w.floating or w.group or not w.workspace or w.workspace.special then return false end
     for _, other in ipairs(hl.get_windows()) do
@@ -239,7 +238,7 @@ end
 hl.on("window.open", tab_if_first)
 hl.on("window.move_to_workspace", tab_if_first)   -- e.g. sent to an empty workspace
 
--- Mod+, / Mod+T: the whole workspace as tabs (sway's "layout tabbed").
+-- The tabbed layout: the whole workspace as tabs (sway's "layout tabbed").
 local function tab_workspace()
     local w = hl.get_active_window()
     if not w or w.floating or not w.workspace then return end
@@ -256,22 +255,11 @@ local function tab_workspace()
     end
 end
 
--- Mod+.: tiled (sway's "layout toggle split"): break the tabs apart, or, when
--- the windows are already tiled, flip the split direction.
-local function tile_or_flip()
-    local w = hl.get_active_window()
-    if w and w.group then
-        hl.dispatch(hl.dsp.group.toggle({ window = w }))
-    else
-        hl.dispatch(hl.dsp.layout("togglesplit"))
-    end
-end
-
 -- ---- Floating mode -----------------------------------------------------------
 -- None of the three compositors has a floating layout, so this is one: picking
 -- Floating from the Mod+Shift+C menu (or clicking the layout in the bar) floats every
 -- window on the workspace, and windows opened on it, or moved to it, float too,
--- until another layout is picked, or Mod+, (tabbed) or Mod+. (tiled). Kept in $XDG_RUNTIME_DIR/mbp-floating
+-- until another layout is picked. Kept in $XDG_RUNTIME_DIR/mbp-floating
 -- (workspace ids), so it lasts across reloads and mbp-layout can show it in
 -- the bar. Tab groups are broken up first.
 local FLOAT_FILE = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/mbp-floating"
@@ -481,7 +469,7 @@ local function workspace_mode(ws)
     return (all_grouped and size == tiled) and "tabbed" or "tiled"
 end
 
--- Leaving floating mode for the tabbed or tiled layout (Mod+, Mod+. or the menu).
+-- Leaving floating mode for the tabbed or tiled layout (the menu, Mod+C).
 -- leaving_floating(fn): leave it, then fn; leaving_floating_or(fn): in floating
 -- mode only leave it (back to tiled), otherwise fn.
 local function leaving_floating(fn)
@@ -593,8 +581,6 @@ local function run(cmd) return hl.dsp.exec_cmd(cmd) end
 -- under "Shortcuts you can change in Settings")
 -------------------------------------------------------------------------------
 
-bind("bracketleft",  function() tab_or_window(false) end)
-bind("bracketright", function() tab_or_window(true) end)
 bind("SHIFT + space", focus_mode_toggle)
 
 -- Mod+H J K L resize (narrower, taller, shorter, wider; hold to repeat), Mod+arrows
@@ -634,8 +620,6 @@ end
 -------------------------------------------------------------------------------
 
 bind("backslash", hl.dsp.layout("preselect r"))   -- next window opens to the right
-bind("period",    leaving_floating_or(tile_or_flip)) -- tiled (again: flip the split)
-bind("comma",     leaving_floating(tab_workspace)) -- tabbed
 
 hl.define_submap("resize", function()
     local step = 20
@@ -662,7 +646,7 @@ local ACTIONS = {
     settings        = run("mbp-settings"),
     close           = hl.dsp.window.close(),
     next_window     = function() tab_or_window(true) end, -- the next window here (or tab)
-    prev_tab        = function() tab_or_window(false) end, -- as Mod+[ and Mod+]
+    prev_tab        = function() tab_or_window(false) end, -- the previous window (or tab)
     next_tab        = function() tab_or_window(true) end,
     layout_menu     = run("mbp-layout menu"),            -- pick tiled, tabbed or floating
     layout_cycle    = function() mbp_layout("cycle") end, -- tiled → tabbed → floating
@@ -726,8 +710,8 @@ local DEFAULT_SHORTCUTS = {
     { mod = true, mods = "", key = "grave", action = "scratchpad_show" },
     { mod = true, mods = "", key = "R", action = "resize_mode" },
     { mod = true, mods = "", key = "P", action = "play_pause" },
-    { mod = true, mods = "", key = "semicolon", action = "previous" },
-    { mod = true, mods = "", key = "apostrophe", action = "next" },
+    { mod = true, mods = "", key = "bracketleft", action = "previous" },
+    { mod = true, mods = "", key = "bracketright", action = "next" },
     { mod = true, mods = "", key = "equal", action = "volume_up" },
     { mod = true, mods = "", key = "minus", action = "volume_down" },
     { mod = true, mods = "", key = "0", action = "mute" },

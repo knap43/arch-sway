@@ -78,8 +78,6 @@ include ~/.config/mbp/generated/sway-binds.conf
 
 # ---- Windows -----------------------------------------------------------------
 bindsym --to-code {
-    $mod+bracketleft   focus prev
-    $mod+bracketright  focus next
     $mod+Shift+space   focus mode_toggle
 }
 floating_modifier $mod normal
@@ -138,8 +136,6 @@ bindsym --to-code {
 # ---- Layout ------------------------------------------------------------------
 bindsym --to-code {
     $mod+backslash  splith
-    $mod+period     layout toggle split
-    $mod+comma      layout tabbed
 }
 
 mode "resize" {
