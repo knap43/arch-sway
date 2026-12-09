@@ -7,6 +7,7 @@ from .common import action_row, combo_row, group, page, read, root_helper, spin_
 
 LID_CONF = "/etc/systemd/logind.conf.d/50-mbp-lid.conf"
 LID = [("suspend", "Suspend"), ("lock", "Lock the screen"), ("ignore", "Nothing"), ("poweroff", "Power off")]
+LIMITS = [("100", "Full (no limit)"), ("95", "95%"), ("90", "90%"), ("80", "80%"), ("60", "60%")]
 
 
 def battery():
@@ -30,6 +31,40 @@ def lid_action():
         if line.startswith("HandleLidSwitch="):
             return line.split("=", 1)[1].strip()
     return "suspend"
+
+
+def charge_limit():
+    """The charge limit the firmware applies now, or None if it can't limit charging."""
+    for f in sorted(glob.glob("/sys/class/power_supply/BAT*/charge_control_end_threshold")):
+        v = read(f)
+        return v if v.isdigit() else "100"
+    return None
+
+
+def root_combo(win, title, subtitle, options, current, command, saved):
+    """A combo row whose change is made by the root helper; it goes back if that fails."""
+    row = Adw.ComboRow(title=title, subtitle=subtitle)
+    row.set_model(Gtk.StringList.new([label for _, label in options]))
+    keys = [k for k, _ in options]
+    row.set_selected(keys.index(current) if current in keys else 0)
+    state = {"value": row.get_selected(), "reverting": False}
+
+    def changed(r, _):
+        if state["reverting"]:
+            return
+
+        def done(res):
+            if res.returncode == 0:
+                state["value"] = r.get_selected()
+                win.toast(saved)
+            else:
+                state["reverting"] = True
+                r.set_selected(state["value"])
+                state["reverting"] = False
+                win.toast("Not changed" + (": " + res.stderr.strip() if res.stderr.strip() else ""))
+        root_helper(command, keys[r.get_selected()], done=done)
+    row.connect("notify::selected", changed)
+    return row
 
 
 def power(win, conf):
@@ -63,6 +98,12 @@ def power(win, conf):
             else:
                 draw.set_visible(False)
             return True
+        limit = charge_limit()
+        if limit is not None:
+            options = LIMITS if limit in dict(LIMITS) else LIMITS + [(limit, f"{limit}%")]
+            g.add(root_combo(win, "Limit charge to",
+                             "Stopping short of full makes the battery last more years · asks for your password",
+                             options, limit, "charge-limit", "Charge limit saved"))
         update()
         src = GLib.timeout_add_seconds(10, update)
         p.connect("destroy", lambda *_: GLib.source_remove(src))
@@ -75,28 +116,7 @@ def power(win, conf):
                     "Suspend when idle"))
 
     g = group(p, "Lid")
-    lid = Adw.ComboRow(title="When the lid is closed", subtitle="Asks for your password to change")
-    lid.set_model(Gtk.StringList.new([label for _, label in LID]))
-    keys = [k for k, _ in LID]
-    current = lid_action()
-    lid.set_selected(keys.index(current) if current in keys else 0)
-    state = {"value": lid.get_selected(), "reverting": False}
-
-    def changed(r, _):
-        if state["reverting"]:
-            return
-        new = keys[r.get_selected()]
-
-        def done(res):
-            if res.returncode == 0:
-                state["value"] = r.get_selected()
-                win.toast("Lid setting saved")
-            else:
-                state["reverting"] = True
-                r.set_selected(state["value"])
-                state["reverting"] = False
-                win.toast("Not changed" + (": " + res.stderr.strip() if res.stderr.strip() else ""))
-        root_helper("lid", new, done=done)
-    lid.connect("notify::selected", changed)
+    lid = root_combo(win, "When the lid is closed", "Asks for your password to change", LID, lid_action(),
+                     "lid", "Lid setting saved")
     g.add(lid)
     return p

@@ -2,6 +2,7 @@
 # The few things Desktop Settings needs root for, run through pkexec
 # (polkit asks for an administrator's password):
 #   lid suspend|lock|ignore|poweroff     what closing the lid does
+#   charge-limit 50..100                 stop charging the battery at this level
 #   adduser NAME "FULL NAME" ADMIN(0|1)  new user; the password comes on stdin
 #   deluser NAME                         remove a user and their home folder
 set -euo pipefail
@@ -14,6 +15,22 @@ case ${1-} in
         printf '%s\n' "# Written by Desktop Settings (mbp-settings)" "[Login]" \
             "HandleLidSwitch=$2" "HandleLidSwitchExternalPower=$2" > /etc/systemd/logind.conf.d/50-mbp-lid.conf
         systemctl kill -s HUP systemd-logind
+        ;;
+    charge-limit)
+        # TLP (on both Arch and NixOS) keeps the limit across reboots and sets it now.
+        # 100 asks for the firmware's own thresholds back (TLP: start 0, stop 100).
+        [[ ${2-} =~ ^[0-9]+$ ]] && (( $2 >= 50 && $2 <= 100 )) || die "The limit must be 50-100%"
+        bats=(/sys/class/power_supply/BAT*/charge_control_end_threshold)
+        [[ -e ${bats[0]} ]] || die "This battery can't limit its charge"
+        start=$(( $2 == 100 ? 0 : $2 - 5 ))
+        mkdir -p /etc/tlp.d
+        { echo "# Written by Desktop Settings (mbp-settings)"
+          for f in "${bats[@]}"; do
+              b=$(basename "$(dirname "$f")")
+              echo "START_CHARGE_THRESH_$b=$start"
+              echo "STOP_CHARGE_THRESH_$b=$2"
+          done; } > /etc/tlp.d/50-mbp-charge-limit.conf
+        tlp setcharge >/dev/null
         ;;
     adduser)
         name=${2-} full=${3-} admin=${4-0}
@@ -37,6 +54,6 @@ case ${1-} in
         userdel -r "$name" 2>/dev/null || userdel "$name"
         ;;
     *)
-        die "usage: mbp-settings-helper lid|adduser|deluser ..."
+        die "usage: mbp-settings-helper lid|charge-limit|adduser|deluser ..."
         ;;
 esac
