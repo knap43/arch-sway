@@ -14,7 +14,7 @@ set -euo pipefail
 
 SRC=${1:?usage: mbp-install-files SRC DEST}
 DEST=${2:?usage: mbp-install-files SRC DEST}
-SRC=${SRC%/}; DEST=${DEST%/}
+SRC=${SRC%/}; DEST=${DEST%/}     # DEST "/" becomes "": paths are "$DEST/usr/..."
 (( EUID == 0 )) || { echo "mbp-install-files: run as root" >&2; exit 1; }
 
 MANIFEST="$DEST/usr/local/share/mbp/installed-files"
@@ -30,7 +30,8 @@ file() {    # group relpath mode
 }
 tree() {    # group relpath -- a directory that is entirely ours: replaced whole
     [[ -d $SRC/$2 ]] || return 0
-    rm -rf "${DEST:?}/$2"
+    [[ -n ${2%/} ]] || return 1          # never the whole of DEST
+    rm -rf "$DEST/$2"
     install -d "$(dirname "$DEST/$2")"
     cp -r --preserve=mode,timestamps "$SRC/$2" "$DEST/$2"
     chown -R root:root "$DEST/$2"
@@ -157,7 +158,7 @@ for p in usr/local/bin/hearth usr/lib/hearth/ usr/share/applications/hearth.desk
          usr/local/share/applications/mbp-settings.desktop; do
     grep -q "$TAB/${p%/}/\{0,1\}\$" "$NEW" && continue
     [[ -e $DEST/$p || -L $DEST/${p%/} ]] || continue
-    rm -rf "${DEST:?}/${p%/}"
+    [[ -n ${p%/} ]] && rm -rf "$DEST/${p%/}"
     removed=$((removed + 1))
     echo "   removed /${p%/}"
 done
@@ -165,8 +166,8 @@ if [[ -s $OLD ]]; then
     while IFS=$'\t' read -r _ p; do
         [[ $p == /* && $p != *..* ]] || continue
         grep -qxF "$p" <(cut -f2 "$NEW") && continue
-        if [[ $p == */ && -d $DEST$p ]]; then
-            rm -rf "${DEST:?}$p"
+        if [[ $p == /?*/ && -d $DEST$p ]]; then
+            rm -rf "$DEST$p"
         elif [[ $p != */ ]] && [[ -e $DEST$p || -L $DEST$p ]]; then
             rm -f "$DEST$p"
         else
