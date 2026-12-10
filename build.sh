@@ -161,6 +161,8 @@ if skip emulators; then
     rm -f "$ROOT"/usr/local/share/applications/{mupen64plus,winetricks}.desktop "$ROOT/usr/local/bin/mbp-n64"
 fi
 skip toofan && rm -f "$ROOT/usr/local/share/applications/toofan.desktop"
+# Which entry opens which file type (GLib reads it only from this cache)
+command -v update-desktop-database >/dev/null && update-desktop-database -q "$ROOT/usr/local/share/applications"
 skip retrohub && rm -f "$ROOT/usr/share/applications/retrohub.desktop" "$ROOT/usr/local/bin/retrohub"
 git -C "$HERE" rev-parse HEAD > "$ROOT/usr/local/share/mbp/version" 2>/dev/null \
     || date -u +%Y-%m-%dT%H:%M:%SZ > "$ROOT/usr/local/share/mbp/version"

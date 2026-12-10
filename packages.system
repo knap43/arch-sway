@@ -98,6 +98,7 @@ zathura
 zathura-pdf-mupdf
 mousepad
 xarchiver
+desktop-file-utils      # update-desktop-database: which launcher entry opens which file type
 
 # --- development ---
 git

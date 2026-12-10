@@ -200,6 +200,9 @@ DEFAULTS = [
 ]
 
 
+OUR_APPS = "/usr/local/share/applications/"
+
+
 def apps_page(win, conf):
     p = page("Default apps", "preferences-desktop-apps-symbolic")
     g = group(p, "Open with", "What opens links and files of each kind.")
@@ -208,9 +211,11 @@ def apps_page(win, conf):
         apps, seen = [], set()
         for m in mimes:
             for a in Gio.AppInfo.get_all_for_type(m):
-                # Hidden entries are skipped, except the current default: some
-                # apps register their file types only on one (Zathura's backend).
-                hidden = not a.should_show() and not (current and a.equal(current))
+                # Hidden entries are skipped, except the current default (some
+                # apps register their file types only on a hidden one: Zathura's
+                # backend) and our own, hidden only from the launcher (vim, Ristretto)
+                hidden = not a.should_show() and not (current and a.equal(current)) \
+                    and not (a.get_filename() or "").startswith(OUR_APPS)
                 if a.get_id() not in seen and not hidden:
                     seen.add(a.get_id())
                     apps.append(a)

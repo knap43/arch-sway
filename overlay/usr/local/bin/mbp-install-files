@@ -91,6 +91,10 @@ done
 # Bluetooth and volume tools that Settings opens itself, Zathura, Ristretto,
 # Xarchiver, vim and winetricks.
 files_in core usr/local/share/applications 644 -name '*.desktop'
+# Which entry opens which file type: GLib learns it only from each folder's
+# mimeinfo.cache, so without a current one new entries (vim) open nothing and
+# are missing from Settings' Default apps
+update-desktop-database -q "$DEST/usr/local/share/applications" 2>/dev/null || true
 
 # Tether and RetroHub
 tree core usr/lib/tether
