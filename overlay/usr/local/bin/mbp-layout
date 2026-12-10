@@ -352,8 +352,29 @@ def find(node, key):
             yield from find(value, key)
 
 
+# Mango is asked through mmsg, a process per question; mbp-layout's loops ask
+# each question once per round of updates (mmsg_round), not once per use.
+MMSG = None              # {what: answer} during a round; None: ask every time
+
+
+def mmsg_round():
+    """A new round of updates: what mmsg said before is out of date."""
+    global MMSG
+    MMSG = {}
+
+
+def mmsg_get(what, default):
+    """mmsg get WHAT (all-monitors, all-clients), parsed."""
+    if MMSG is not None and what in MMSG:
+        return MMSG[what]
+    answer = load(out("mmsg", "get", what), default)
+    if MMSG is not None:
+        MMSG[what] = answer
+    return answer
+
+
 def mango_monitor(monitors=None):
-    mons = list(find(monitors if monitors is not None else load(out("mmsg", "get", "all-monitors"), []),
+    mons = list(find(monitors if monitors is not None else mmsg_get("all-monitors", []),
                      "layout_symbol"))
     for mon in mons:
         if mon.get("active") is True or mon.get("is_focused") is True:
@@ -397,7 +418,7 @@ def mango_mode(mon=None):
 def mango_clients(mon, clients=None):
     """The windows on the monitor's current tag (not stashed ones)."""
     tag = mango_tag(mon)
-    clients = clients if clients is not None else list(find(load(out("mmsg", "get", "all-clients"), []), "appid"))
+    clients = clients if clients is not None else list(find(mmsg_get("all-clients", []), "appid"))
     return [c for c in clients if c.get("monitor") == mon.get("name") and tag in (c.get("tags") or [])
             and not c.get("is_scratchpad") and not c.get("is_namedscratchpad") and not c.get("is_minimized")]
 
@@ -583,6 +604,7 @@ def watch():
     stream = events()
     shown = None
     while True:
+        mmsg_round()
         mode = current() or "tiled"
         if mode != shown:
             shown = mode
@@ -680,7 +702,7 @@ def mango_tabs(output, seen_focus):
     """[(window id, title, program, shown)]: a tabbed workspace's tabs, or else every
     window on it. seen_focus: workspace -> the window last focused there (an
     unfocused display's current tab isn't reported otherwise)."""
-    mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+    mon = next((m for m in find(mmsg_get("all-monitors", []), "layout_symbol")
                 if m.get("name") == output), None)
     key = mon and mango_key(mon)
     if not key:
@@ -759,7 +781,7 @@ def mango_workspaces(output):
     """Mango: the display's workspaces for the bar (custom/ws#N), as Waybar's
     own module shows them but kept through the overview: [(index, class)],
     the ones with windows and the current one."""
-    mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+    mon = next((m for m in find(mmsg_get("all-monitors", []), "layout_symbol")
                 if m.get("name") == output), None)
     if not mon:
         return []
@@ -790,7 +812,7 @@ def ws_view(n, output=""):
     """Clicking workspace n on the bar (Mango): leave the overview if it's open
     there, and go to it on that display."""
     output = output or os.environ.get("WAYBAR_OUTPUT_NAME", "") or pointer_output()
-    mon = next((m for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+    mon = next((m for m in find(mmsg_get("all-monitors", []), "layout_symbol")
                 if m.get("name") == output), None)
     if mon and not mon.get("active"):
         mmsg_dispatch(f"focusmon,{output}")
@@ -833,7 +855,7 @@ def outputs():
     if wm == "hyprland":
         return [m["name"] for m in hyprctl_json("monitors") if m.get("name")]
     if wm == "mango":
-        return [m["name"] for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol")
+        return [m["name"] for m in find(mmsg_get("all-monitors", []), "layout_symbol")
                 if m.get("name")]
     return []
 
@@ -912,6 +934,7 @@ def bar():
     vpn, vpn_at = vpn_state(), time.monotonic()
     each = own_signals()
     while True:
+        mmsg_round()
         changed = set()
         for output in outputs():
             tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
@@ -985,7 +1008,7 @@ def monitors():
         mons = [(m.get("x", 0), m.get("y", 0), m["name"], bool(m.get("focused"))) for m in hyprctl_json("monitors")]
     elif wm == "mango":
         mons = [(m.get("x", 0), m.get("y", 0), m["name"], bool(m.get("active")))
-                for m in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol") if m.get("name")]
+                for m in find(mmsg_get("all-monitors", []), "layout_symbol") if m.get("name")]
     else:
         mons = []
     return [(name, focused) for _, _, name, focused in sorted(mons)]
@@ -1198,7 +1221,7 @@ def mango_daemon():
     watchers = {"clients": stream("mmsg", "watch", "all-clients"),
                 "monitors": stream("mmsg", "watch", "all-monitors")}
     seen = {c["id"]: (c.get("monitor"), tuple(c.get("tags") or []))      # client id -> where it was
-            for c in find(load(out("mmsg", "get", "all-clients"), []), "appid")}
+            for c in find(mmsg_get("all-clients", []), "appid")}
     layouts = {}         # monitor:tag -> layout symbol last seen
     # Floating windows' sizes (see load_sizes). born: when each window appeared
     # (0: before the daemon); firsts: its program, for a process's only window
@@ -1264,7 +1287,7 @@ def mango_daemon():
                 mmsg_dispatch("togglefullscreen", f"client,{c['id']}")
                 mmsg_dispatch("focusid", f"client,{f['id']}")      # raised above it again
 
-    for mon in find(load(out("mmsg", "get", "all-monitors"), []), "layout_symbol"):
+    for mon in find(mmsg_get("all-monitors", []), "layout_symbol"):
         if mango_key(mon):
             layouts[mango_key(mon)] = mon.get("layout_symbol")
     looked = time.monotonic()
@@ -1276,7 +1299,7 @@ def mango_daemon():
         now_t = time.monotonic()
         if firsts and now_t - looked >= 1.0:
             looked = now_t
-            clients = list(find(load(out("mmsg", "get", "all-clients"), []), "appid"))
+            clients = list(find(mmsg_get("all-clients", []), "appid"))
             for c in clients:
                 if c.get("id") in firsts:
                     sizes(c, now_t, clients)
