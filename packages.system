@@ -98,6 +98,7 @@ zathura
 zathura-pdf-mupdf
 mousepad
 xarchiver
+openssh                 # remote login, off unless turned on in Settings → Network
 desktop-file-utils      # update-desktop-database: which launcher entry opens which file type
 
 # --- development ---

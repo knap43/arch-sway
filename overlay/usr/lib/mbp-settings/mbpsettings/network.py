@@ -9,6 +9,7 @@ gi.require_version("NM", "1.0")
 from gi.repository import Adw, GLib, Gtk, NM  # noqa: E402
 
 from .common import action_row, button, group, page, status, tool_row  # noqa: E402
+from .remote import remote_group  # noqa: E402
 
 APF = getattr(NM, "80211ApFlags")
 SEC = getattr(NM, "80211ApSecurityFlags")
@@ -278,4 +279,6 @@ class NetworkPage:
 
 
 def network(win, conf):
-    return NetworkPage(win, conf).page
+    p = NetworkPage(win, conf).page
+    remote_group(p, win)
+    return p
