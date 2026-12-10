@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Mod+B: the default web browser (Settings → Default apps), with any URLs given;
+# failing that whichever browser this system has: Zen (Flatpak), LibreWolf
+# (the mini edition's), Firefox.
+desktop=$(awk -F= '/^\[/ { s = ($0 == "[Default Applications]") }
+                   s && $1 == "x-scheme-handler/https" { split($2, a, ";"); print a[1]; exit }' \
+          "${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" 2>/dev/null || true)
+if [[ -n $desktop ]] && command -v gtk-launch >/dev/null; then
+    gtk-launch "${desktop%.desktop}" "$@" 2>/dev/null && exit 0
+fi
+if command -v flatpak >/dev/null && flatpak info app.zen_browser.zen >/dev/null 2>&1; then
+    exec flatpak run app.zen_browser.zen "$@"
+fi
+for b in librewolf firefox; do
+    command -v "$b" >/dev/null && exec "$b" "$@"
+done
+notify-send "No web browser" "Install one, or choose it in Settings → Default apps." 2>/dev/null
+exit 1

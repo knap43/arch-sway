@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Live ISO only: passwordless user "live" with fish and sudo.
 set -e
-id live &>/dev/null || useradd -m -G wheel,gamemode -s /usr/bin/fish live
+groups=wheel
+getent group gamemode >/dev/null && groups+=,gamemode    # (not in the mini edition)
+id live &>/dev/null || useradd -m -G "$groups" -s /usr/bin/fish live
 passwd -d live >/dev/null

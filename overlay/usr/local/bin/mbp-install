@@ -215,11 +215,20 @@ fi
 
 copy_wifi_connections
 
-cat > "$MNT/etc/systemd/zram-generator.conf" <<'EOF'
+# Compressed swap in memory; an edition for small machines (mini) brings its
+# own size, and the memory tuning that goes with it, on the live system
+if [[ -f /etc/systemd/zram-generator.conf ]]; then
+    install -Dm644 /etc/systemd/zram-generator.conf "$MNT/etc/systemd/zram-generator.conf"
+else
+    cat > "$MNT/etc/systemd/zram-generator.conf" <<'EOF'
 [zram0]
 zram-size = min(ram / 2, 4096)
 compression-algorithm = zstd
 EOF
+fi
+for f in /etc/sysctl.d/99-mbp-*.conf; do
+    [[ -f $f ]] && install -Dm644 "$f" "$MNT$f"
+done
 
 echo "%wheel ALL=(ALL:ALL) ALL" > "$MNT/etc/sudoers.d/10-wheel"
 chmod 440 "$MNT/etc/sudoers.d/10-wheel"
@@ -249,11 +258,14 @@ HOSTS
 sed -i 's/^MODULES=(\(.*\))/MODULES=(\1 i915)/; s/^MODULES=( /MODULES=(/' /etc/mkinitcpio.conf
 mkinitcpio -P
 
-useradd -m -G wheel,gamemode -s /usr/bin/fish "$USERNAME"
+useradd -m -G wheel\$(getent group gamemode >/dev/null && echo ,gamemode) -s /usr/bin/fish "$USERNAME"
 passwd -l root
 
 systemctl enable NetworkManager bluetooth tlp fstrim.timer systemd-timesyncd
-flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || echo "Could not add Flathub; add it later with: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+if pacman -Q earlyoom >/dev/null 2>&1; then systemctl enable earlyoom; fi   # mini
+if command -v flatpak >/dev/null; then
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || echo "Could not add Flathub; add it later with: flatpak remote-add flathub https://dl.flathub.org/repo/flathub.flatpakrepo"
+fi
 systemctl mask systemd-rfkill.service systemd-rfkill.socket
 EOF
 

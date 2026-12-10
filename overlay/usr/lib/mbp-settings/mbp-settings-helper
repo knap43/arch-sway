@@ -39,8 +39,10 @@ case ${1-} in
         id "$name" >/dev/null 2>&1 && die "$name already exists"
         IFS= read -r password || true
         [[ -n $password ]] || die "Empty password"
-        groups=(-G gamemode)
-        [[ $admin == 1 ]] && groups=(-G wheel,gamemode)
+        g=""
+        [[ $admin == 1 ]] && g=wheel
+        getent group gamemode >/dev/null && g+=${g:+,}gamemode   # (not in the mini edition)
+        groups=(); [[ -n $g ]] && groups=(-G "$g")
         useradd -m "${groups[@]}" -c "$full" -s /usr/bin/fish "$name"
         printf '%s:%s\n' "$name" "$password" | chpasswd
         ;;

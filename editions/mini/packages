@@ -1,0 +1,32 @@
+# Changes to packages.system and the flavour's list.
+# A name adds a package; "-name" drops one from the shared lists.
+
+# Graphics: the GMA 3150 runs on mesa's i915 driver alone (no Vulkan, no
+# video decoding), and nothing here is AMD
+-amd-ucode
+-intel-media-driver
+-libva-intel-driver
+-vulkan-intel
+-vulkan-radeon
+-lib32-vulkan-intel
+-lib32-vulkan-radeon
+-lib32-mesa
+# Its Wi-Fi (Atheros AR9285, or Broadcom BCM4313 on brcmsmac) needs no
+# out-of-tree driver, so no DKMS builds on an Atom
+-broadcom-wl-dkms
+-linux-headers
+# The gaming stack, and Flatpak (Zen): LibreWolf, from build.sh, instead
+-umu-launcher
+-wine
+-winetricks
+-gamemode
+-lib32-gamemode
+-mangohud
+-lib32-mangohud
+-mupen64plus
+-python-pygame
+-python-textual
+-flatpak
+
+# Kills the biggest process before 1 GB fills up and the machine stalls
+earlyoom

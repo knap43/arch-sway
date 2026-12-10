@@ -13,6 +13,29 @@ The desktop also comes for NixOS, as a module in this repo's flake (see [NixOS](
 | `hyprland` | Hyprland 0.57 (Lua config) | tabbed | Waybar |
 | `mango` | Mango (mangowm) 0.18 | scrolling | Waybar |
 
+### The mini edition
+
+`./build.sh mini` makes `sway` for netbooks with 1 GB of memory and old graphics, such as the
+**Dell Inspiron Mini 1018** (Atom N455, GMA 3150). Keys, look and Settings are the same; it differs in:
+
+- **Drawing.** Plain sway, whose OpenGL ES 2 renderer the GMA 3150 can run (Mango's and
+  Hyprland's effect shaders don't link on it). If sway can't start with GL, it starts again in
+  software (pixman) and keeps doing so; remove `~/.cache/mbp/pixman` to try GL again.
+  GTK 4 apps draw with cairo.
+- **Memory.** zram as large as memory (zstd), the matching kernel settings
+  (`/etc/sysctl.d/99-mbp-mini.conf`), and earlyoom, which closes the biggest app before memory
+  runs out instead of letting the machine stall.
+- **Browser.** LibreWolf instead of Zen and Flatpak, from its release tarball in `/opt/librewolf`,
+  tuned in `librewolf.cfg` for 1 GB (fewer content processes, software WebRender, no hardware
+  video decoding; all changeable in `about:config`). `mbp-update --force` fetches its newest release.
+- **Left out.** The gaming stack (Wine, umu, MangoHud, gamemode, the emulators, RetroHub,
+  tiny-games, the 32-bit libraries), toofan, Vulkan and video-decoding drivers, AMD microcode
+  and the Broadcom DKMS driver (the Mini's Wi-Fi works with the kernel's own drivers).
+  Tether stays.
+
+It boots in BIOS mode, which the installer handles (GRUB). The edition is defined in
+`editions/mini`: `edition.conf`, `packages` (`-name` drops a shared package) and `overlay/`.
+
 ## Build (on your Arch machine)
 
 ```sh
@@ -20,6 +43,7 @@ sudo pacman -S --needed archiso
 ./build.sh              # sway
 ./build.sh hyprland
 ./build.sh mango
+./build.sh mini         # sway for 1 GB netbooks (Dell Inspiron Mini 1018)
 ```
 
 The ISO lands in `out/` as `mbp-<flavour>-<date>-x86_64.iso`. The build needs ~15 GB free and

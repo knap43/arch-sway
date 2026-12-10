@@ -37,7 +37,7 @@ class Action:
 
 
 CLIP = 'cliphist list | fuzzel --dmenu --prompt "Clipboard: " | cliphist decode | wl-copy'
-ZEN = "flatpak run app.zen_browser.zen"
+BROWSER = "mbp-browser"   # the default browser (Zen; LibreWolf in the mini edition)
 
 ACTIONS = [
     # in the folder Thunar shows, when it's focused (mbp-terminal)
@@ -45,7 +45,7 @@ ACTIONS = [
     Action("launcher", "Apps", "App launcher", ["Mod+space", "Mod+q"], "exec $menu", "spawn,fuzzel",
            defaults={"mango": ["Mod+q"]}),                    # Mango: Mod+Space is the overview
     Action("files", "Apps", "Files", ["Mod+e"], "exec thunar", "spawn,thunar"),
-    Action("browser", "Apps", "Web browser", ["Mod+b"], f"exec {ZEN}", f"spawn,{ZEN}"),
+    Action("browser", "Apps", "Web browser", ["Mod+b"], f"exec {BROWSER}", f"spawn,{BROWSER}"),
     Action("clipboard", "Apps", "Clipboard history", ["Mod+v"], f"exec {CLIP}", f"spawn_shell,{CLIP}"),
     Action("settings", "Apps", "Settings", [], "exec mbp-settings", "spawn,mbp-settings"),
 

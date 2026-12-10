@@ -56,6 +56,7 @@ EMUS=(duckstation pcsx2)
 group_of_bin() {
     local n=$1 x
     for x in "${EMUS[@]}"; do [[ $n == "$x" ]] && { echo "emu-$x"; return; }; done
+    [[ $n == librewolf ]] && { echo librewolf; return; }
     for x in "${GAMES[@]}"; do [[ $n == "$x" ]] && { echo games; return; }; done
     [[ $n == toofan ]] && { echo toofan; return; }
     echo core
@@ -80,8 +81,8 @@ file core usr/share/polkit-1/actions/org.mbp.settings.policy 644
 file core usr/share/glib-2.0/schemas/90-mbp.gschema.override 644   # Mousepad defaults
 
 # The cheat sheet, the lock screen's layout, the short menus' fuzzel config,
-# the package list, flavour, version
-for f in README.md gtklock.ui fuzzel-menu.ini packages.system flavour version; do
+# the package list, flavour, edition (mini), version
+for f in README.md gtklock.ui fuzzel-menu.ini packages.system flavour edition version; do
     file core "usr/local/share/mbp/$f" 644
 done
 
@@ -117,6 +118,13 @@ for e in "${EMUS[@]}"; do
     done
 done
 
+# LibreWolf, unpacked from its release tarball (the mini edition's browser)
+if [[ -d $SRC/opt/librewolf ]]; then
+    tree librewolf opt/librewolf
+    file librewolf usr/share/applications/librewolf.desktop 644
+    file librewolf usr/share/pixmaps/librewolf.png 644
+fi
+
 # tiny-games
 if (( ${#GAMES[@]} )); then
     tree games usr/lib/tiny-games
@@ -131,7 +139,7 @@ if [[ -d $SRC/var/lib/flatpak/extension && ! -f $SRC/usr/local/share/mbp/flatpak
     done
 fi
 
-for g in emu-duckstation emu-pcsx2 games toofan zen; do carry "$g"; done
+for g in emu-duckstation emu-pcsx2 games toofan zen librewolf; do carry "$g"; done
 
 # Delete what earlier versions installed and this one no longer has.
 removed=0

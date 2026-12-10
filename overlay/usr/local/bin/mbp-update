@@ -88,7 +88,10 @@ if [[ -z $flavour ]]; then
     [[ -n $flavour ]] || die "Couldn't tell which flavour this is (sway, hyprland or mango)."
 fi
 [[ -d $CLONE/compositors/$flavour ]] || die "The repo no longer has the $flavour flavour."
-note "Flavour: $flavour"
+# An edition (mini: sway for 1 GB netbooks) is built by its own name
+edition=$(cat "$SHARE/edition" 2>/dev/null || true)
+[[ -z $edition || -f $CLONE/editions/$edition/edition.conf ]] || die "The repo no longer has the $edition edition."
+note "Flavour: $flavour${edition:+ ($edition edition)}"
 
 if (( ! yes )); then
     read -rp "${bold}Update now? [Y/n]${off} " ans
@@ -101,7 +104,7 @@ STAGE=$(mktemp -d /tmp/mbp-update.XXXXXX)
 OLD_SKEL=$(mktemp -d /tmp/mbp-skel.XXXXXX)
 trap 'rm -rf "$STAGE" "$OLD_SKEL"' EXIT
 say "Preparing the new files"
-bash "$CLONE/build.sh" --stage "$STAGE" "$flavour" 2>&1 | sed 's/^/   /' \
+bash "$CLONE/build.sh" --stage "$STAGE" "${edition:-$flavour}" 2>&1 | sed 's/^/   /' \
     || die "Preparing the files failed; nothing has been changed."
 chmod 755 "$STAGE"
 
@@ -133,7 +136,7 @@ old_list() {
     if [[ -f $SHARE/packages.system ]]; then
         cat "$SHARE/packages.system"
     else
-        git -C "$CLONE" log -p --format= -- packages.system "compositors/$flavour/packages" \
+        git -C "$CLONE" log -p --format= -- packages.system "compositors/$flavour/packages" ${edition:+"editions/$edition/packages"} \
             | sed -nE 's/^-([^-#[:space:]][^#[:space:]]*).*/\1/p'
     fi
 }

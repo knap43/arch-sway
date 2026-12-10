@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Builds the ISO on top of Arch's official "releng" profile.
-# Usage: ./build.sh [sway|hyprland|mango]     (default: sway)
+# Usage: ./build.sh [sway|hyprland|mango|mini]     (default: sway)
 #        needs the 'archiso' package; asks for sudo
+#        mini is an edition (editions/mini): the sway flavour, trimmed for
+#        1 GB netbooks such as the Dell Inspiron Mini 1018
 #
 #        ./build.sh --stage DIR [flavour]
 #        no ISO: puts our files and the bundled apps (Tether, RetroHub, toofan,
@@ -17,6 +19,18 @@ if [[ ${1-} == --stage ]]; then
     shift 2
 fi
 FLAVOUR=${1:-sway}
+# An edition (editions/NAME) is a flavour with packages, apps and files of its
+# own; edition.conf sets FLAVOUR, TITLE, SKIP (bundled apps to leave out) and
+# EXTRA (bundled apps only it has). Its packages file adds names and drops
+# "-name"s from the shared lists.
+EDITION="" EDITION_DIR="" SKIP="" EXTRA="" TITLE="MacBook Pro 2011, ThinkPad T460s"
+if [[ -f $HERE/editions/$FLAVOUR/edition.conf ]]; then
+    EDITION=$FLAVOUR
+    EDITION_DIR="$HERE/editions/$EDITION"
+    source "$EDITION_DIR/edition.conf"
+fi
+skip() { [[ " $SKIP " == *" $1 "* ]]; }
+extra() { [[ " $EXTRA " == *" $1 "* ]]; }
 FLAVOUR_DIR="$HERE/compositors/$FLAVOUR"
 [[ -d $FLAVOUR_DIR ]] || { echo "Unknown flavour '$FLAVOUR'. Choose one of: $(ls "$HERE/compositors" | tr '\n' ' ')" >&2; exit 1; }
 RELENG=/usr/share/archiso/configs/releng
@@ -33,6 +47,15 @@ else
     [[ -d $RELENG ]] || { echo "archiso is not installed: sudo pacman -S archiso" >&2; exit 1; }
 fi
 iso() { [[ -z $STAGE ]]; }
+
+# The installed system's packages: shared ones + the flavour's (+ the edition's,
+# less the ones it drops). One name per line; '#' starts a comment, also after a name.
+pkg_list() {
+    cat "$HERE/packages.system" "$FLAVOUR_DIR/packages" ${EDITION_DIR:+"$EDITION_DIR/packages"} \
+        | sed -E 's/#.*//; s/[[:space:]]+$//; s/^[[:space:]]+//; /^$/d' \
+        | awk '/^-/ { drop[substr($0, 2)] = 1; next } { p[++n] = $0 }
+               END { for (i = 1; i <= n; i++) if (!(p[i] in drop)) print p[i] }'
+}
 
 command -v git >/dev/null || { echo "git is needed to fetch Tether: sudo pacman -S git" >&2; exit 1; }
 TETHER_REPO=${TETHER_REPO:-https://github.com/knap43/tether}
@@ -79,7 +102,7 @@ clean_work() {
 }
 
 if iso; then
-    echo ":: Preparing the $FLAVOUR profile from releng"
+    echo ":: Preparing the ${EDITION:-$FLAVOUR} profile from releng"
     clean_work
     mkdir -p "$WORK"
     cp -a "$RELENG" "$PROFILE"
@@ -87,9 +110,7 @@ if iso; then
     sed -i '/^#\[multilib\]$/{s/^#//;n;s/^#//}' "$PROFILE/pacman.conf"
     grep -q '^\[multilib\]' "$PROFILE/pacman.conf" || printf '\n[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' >> "$PROFILE/pacman.conf"
 
-    # The installed system's packages: shared ones + this flavour's.
-    # One name per line; '#' starts a comment, also after a name.
-    sed -E 's/#.*//; s/[[:space:]]+$//; s/^[[:space:]]+//; /^$/d' "$HERE/packages.system" "$FLAVOUR_DIR/packages" > "$WORK/system-pkgs"
+    pkg_list > "$WORK/system-pkgs"
 
     # Packages: releng's list + ours, deduplicated.
     # (releng still lists the prebuilt broadcom-wl, which Arch has dropped
@@ -127,13 +148,20 @@ fi
 # Overlay our files onto the live root filesystem.
 cp -a "$HERE/overlay/." "$ROOT/"
 cp -a "$FLAVOUR_DIR/overlay/." "$ROOT/"
-sed -E 's/#.*//; s/[[:space:]]+$//; s/^[[:space:]]+//; /^$/d' "$HERE/packages.system" "$FLAVOUR_DIR/packages" \
-    | install -Dm644 /dev/stdin "$ROOT/usr/local/share/mbp/packages.system"
+[[ -n $EDITION ]] && cp -a "$EDITION_DIR/overlay/." "$ROOT/"
+pkg_list | install -Dm644 /dev/stdin "$ROOT/usr/local/share/mbp/packages.system"
 # Marks the live system (the installer doesn't copy it); holds the flavour.
 iso && echo "$FLAVOUR" > "$ROOT/etc/mbp-live"
 install -Dm644 "$HERE/README.md" "$ROOT/usr/local/share/mbp/README.md"
-# What was installed, for mbp-update: the flavour, and the repo's commit.
+# What was installed, for mbp-update: the flavour, the edition, and the repo's commit.
 echo "$FLAVOUR" > "$ROOT/usr/local/share/mbp/flavour"
+[[ -n $EDITION ]] && echo "$EDITION" > "$ROOT/usr/local/share/mbp/edition"
+# Launchers for bundled apps the edition leaves out (or whose packages it drops)
+if skip emulators; then
+    rm -f "$ROOT"/usr/local/share/applications/{mupen64plus,winetricks}.desktop "$ROOT/usr/local/bin/mbp-n64"
+fi
+skip toofan && rm -f "$ROOT/usr/local/share/applications/toofan.desktop"
+skip retrohub && rm -f "$ROOT/usr/share/applications/retrohub.desktop" "$ROOT/usr/local/bin/retrohub"
 git -C "$HERE" rev-parse HEAD > "$ROOT/usr/local/share/mbp/version" 2>/dev/null \
     || date -u +%Y-%m-%dT%H:%M:%SZ > "$ROOT/usr/local/share/mbp/version"
 
@@ -147,20 +175,23 @@ install -Dm644 "$WORK/tether/linux/desktop/dev.tether.Tether.svg" \
     "$ROOT/usr/share/icons/hicolor/scalable/apps/dev.tether.Tether.svg"
 
 # RetroHub (terminal game launcher: Proton through umu-launcher, Wine, native).
-echo ":: Fetching RetroHub from $RETROHUB_REPO"
-git clone -q --depth 1 "$RETROHUB_REPO" "$WORK/retrohub"
-install -d "$ROOT/usr/lib/retrohub"
-cp -r "$WORK/retrohub/src/retrohub" "$ROOT/usr/lib/retrohub/"
-find "$ROOT/usr/lib/retrohub" -name __pycache__ -prune -exec rm -rf {} +
-install -Dm644 "$WORK/retrohub/packaging/retrohub.fish" \
-    "$ROOT/usr/share/fish/vendor_completions.d/retrohub.fish"
+if ! skip retrohub; then
+    echo ":: Fetching RetroHub from $RETROHUB_REPO"
+    git clone -q --depth 1 "$RETROHUB_REPO" "$WORK/retrohub"
+    install -d "$ROOT/usr/lib/retrohub"
+    cp -r "$WORK/retrohub/src/retrohub" "$ROOT/usr/lib/retrohub/"
+    find "$ROOT/usr/lib/retrohub" -name __pycache__ -prune -exec rm -rf {} +
+    install -Dm644 "$WORK/retrohub/packaging/retrohub.fish" \
+        "$ROOT/usr/share/fish/vendor_completions.d/retrohub.fish"
+fi
 
 # toofan (github.com/vyrx-dev/toofan): a typing-speed test for the terminal.
 # Its latest release's static binary, checked against the release's
 # checksums.txt; cached per version in ./cache. Optional: if GitHub can't be
 # reached, the ISO is built without it. TOOFAN_VERSION=2.4.2 pins a release.
 toofan_repo=https://github.com/vyrx-dev/toofan
-toofan_ver=${TOOFAN_VERSION:-$(git ls-remote --tags --refs "$toofan_repo" 2>/dev/null \
+toofan_ver=""
+skip toofan || toofan_ver=${TOOFAN_VERSION:-$(git ls-remote --tags --refs "$toofan_repo" 2>/dev/null \
     | awk -F/ '{print $3}' | sed 's/^v//' | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V | tail -1 || true)}
 toofan_ok=""
 if [[ -n $toofan_ver ]]; then
@@ -184,7 +215,7 @@ if [[ -n $toofan_ver ]]; then
         rm -f "$HERE/cache/$toofan_tar"
     fi
 fi
-[[ -n $toofan_ok ]] || echo "!! Couldn't fetch or verify toofan; building without it" >&2
+[[ -n $toofan_ok ]] || skip toofan || echo "!! Couldn't fetch or verify toofan; building without it" >&2
 
 # DuckStation (PS1) and PCSX2 (PS2) are only published as AppImages. Each is
 # downloaded (cached in ./cache), checked against the SHA-256 GitHub records
@@ -217,6 +248,7 @@ f = open(sys.argv[1], "rb"); f.seek(off)
 print(off if f.read(4) == b"hsqs" else "")
 ' "$1"
 }
+skip emulators && EMULATORS=()
 EMU_ADDED=()
 for entry in "${EMULATORS[@]}"; do
     IFS='|' read -r emu repo rel pattern title comment categories mimes <<< "$entry"
@@ -329,7 +361,9 @@ PYEOF
 }
 
 zen_ok=""
-if [[ -n $STAGE ]]; then
+if skip zen; then
+    :
+elif [[ -n $STAGE ]]; then
     # Updating an installed system: Zen itself updates through flatpak; only its
     # extension setup comes from here, built against the installed Zen.
     if command -v flatpak >/dev/null && flatpak --system info "$ZEN_APP" >/dev/null 2>&1; then
@@ -372,7 +406,100 @@ elif command -v flatpak >/dev/null; then
         echo ":: Zen added ($(du -h "$ROOT/usr/local/share/mbp/flatpak.sfs" | cut -f1) with its runtime)"
     fi
 fi
-[[ -n $zen_ok || -n $STAGE ]] || echo "!! Couldn't fetch Zen from Flathub (is flatpak installed here?); building without a browser" >&2
+[[ -n $zen_ok || -n $STAGE ]] || skip zen || echo "!! Couldn't fetch Zen from Flathub (is flatpak installed here?); building without a browser" >&2
+
+# LibreWolf (the mini edition's browser, in place of Zen): its latest release's
+# Linux tarball, checked against the release's .sha256sum and cached per
+# version in ./cache, unpacked into /opt/librewolf. Tuned for 1 GB of memory
+# and old graphics through its autoconfig file (librewolf.cfg), as defaults
+# the user can change in about:config. Optional: if it can't be fetched,
+# the system is built without it. LIBREWOLF_VERSION=162.0-1 pins a release.
+LW_PREFS='
+// mini (build.sh): for 1 GB of memory and GMA 3150 graphics
+defaultPref("fission.autostart", false);                 // one process per site costs ~100 MB each
+defaultPref("dom.ipc.processCount", 2);
+defaultPref("dom.ipc.processCount.webIsolated", 1);
+defaultPref("browser.tabs.unloadOnLowMemory", true);
+defaultPref("browser.sessionhistory.max_total_viewers", 0);
+defaultPref("browser.cache.memory.capacity", 32768);
+defaultPref("browser.sessionstore.interval", 60000);
+defaultPref("gfx.webrender.software", true);             // no WebRender on OpenGL ES 2
+defaultPref("media.hardware-video-decoding.enabled", false);
+defaultPref("media.ffmpeg.vaapi.enabled", false);
+defaultPref("general.smoothScroll", false);
+defaultPref("toolkit.cosmeticAnimations.enabled", false);
+defaultPref("browser.ml.enable", false);
+defaultPref("browser.ml.chat.enabled", false);
+'
+if extra librewolf; then
+    lw_ver=${LIBREWOLF_VERSION:-$(curl -fsSL "https://codeberg.org/api/v1/repos/librewolf/bsys6/releases?limit=1" 2>/dev/null \
+        | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["tag_name"])' 2>/dev/null || true)}
+    lw_ok=""
+    if [[ $lw_ver =~ ^[0-9][0-9.]*-[0-9]+$ ]]; then
+        lw_tar="librewolf-$lw_ver-linux-x86_64-package.tar.xz"
+        lw_url="https://dl.librewolf.net/librewolf/$lw_ver/$lw_tar"
+        mkdir -p "$HERE/cache"
+        if [[ ! -f $HERE/cache/$lw_tar ]]; then
+            echo ":: Downloading LibreWolf $lw_ver"
+            rm -f "$HERE"/cache/librewolf-*-linux-x86_64-package.tar.xz    # older versions
+            curl -fsSL -o "$HERE/cache/$lw_tar.part" "$lw_url" && mv "$HERE/cache/$lw_tar.part" "$HERE/cache/$lw_tar"
+        fi
+        lw_sum=$(curl -fsSL "$lw_url.sha256sum" 2>/dev/null | grep -oE '^[0-9a-f]{64}' || true)
+        if [[ -f $HERE/cache/$lw_tar && -n $lw_sum ]] \
+            && echo "$lw_sum  $HERE/cache/$lw_tar" | sha256sum -c --quiet - 2>/dev/null; then
+            rm -rf "$WORK/librewolf"
+            tar -xJf "$HERE/cache/$lw_tar" -C "$WORK"
+            if [[ -x $WORK/librewolf/librewolf && -f $WORK/librewolf/librewolf.cfg ]]; then
+                printf '%s' "$LW_PREFS" >> "$WORK/librewolf/librewolf.cfg"
+                rm -rf "$ROOT/opt/librewolf"
+                install -d "$ROOT/opt"
+                cp -a "$WORK/librewolf" "$ROOT/opt/librewolf"
+                chmod -R u+rwX,go+rX,go-w "$ROOT/opt/librewolf"
+                printf '#!/bin/sh\n# LibreWolf %s, unpacked from its release tarball when the system was built.\nexec /opt/librewolf/librewolf "$@"\n' \
+                    "$lw_ver" | install -Dm755 /dev/stdin "$ROOT/usr/local/bin/librewolf"
+                for i in browser/chrome/icons/default/default128.png browser/chrome/icons/default/default64.png; do
+                    [[ -f $WORK/librewolf/$i ]] && { install -Dm644 "$WORK/librewolf/$i" "$ROOT/usr/share/pixmaps/librewolf.png"; break; }
+                done
+                install -Dm644 /dev/stdin "$ROOT/usr/share/applications/librewolf.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=LibreWolf
+GenericName=Web Browser
+Comment=Browse the web
+Exec=/usr/local/bin/librewolf %u
+Icon=librewolf
+Terminal=false
+StartupWMClass=librewolf
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;application/pdf;
+Keywords=web;browser;internet;
+Actions=new-window;new-private-window;
+
+[Desktop Action new-window]
+Name=New Window
+Exec=/usr/local/bin/librewolf --new-window %u
+
+[Desktop Action new-private-window]
+Name=New Private Window
+Exec=/usr/local/bin/librewolf --private-window %u
+EOF
+                # The browser for links and web pages, in place of Zen
+                sed -i 's/app\.zen_browser\.zen\.desktop/librewolf.desktop/g' "$ROOT/etc/skel/.config/mimeapps.list"
+                if iso; then
+                    echo 'file_permissions["/usr/local/bin/librewolf"]="0:0:755"' >> "$PROFILE/profiledef.sh"
+                    while IFS= read -r -d '' x; do
+                        echo "file_permissions[\"/opt/librewolf/${x#"$WORK/librewolf/"}\"]=\"0:0:755\"" >> "$PROFILE/profiledef.sh"
+                    done < <(find "$WORK/librewolf" -type f -perm -u+x -print0)
+                fi
+                lw_ok=1
+                echo ":: LibreWolf $lw_ver added"
+            fi
+        else
+            rm -f "$HERE/cache/$lw_tar"
+        fi
+    fi
+    [[ -n $lw_ok ]] || echo "!! Couldn't fetch or verify LibreWolf; building without a browser" >&2
+fi
 
 # Games from tiny-games. The repo is private, so this uses your own git
 # login; if it can't be fetched, the ISO is built without them.
@@ -384,27 +511,29 @@ GAMES=(
     "cenotaph|Dark-fantasy turn-based tactical roguelike: every move is an attack|Game;StrategyGame;"
     "reliquary|Dark-fantasy roguelike deck builder: three acts, cards, relics|Game;CardGame;StrategyGame;"
 )
-echo ":: Fetching games from $GAMES_REPO"
-if git clone -q --depth 1 "$GAMES_REPO" "$WORK/tiny-games"; then
-    for entry in "${GAMES[@]}"; do
-        IFS='|' read -r game comment categories <<< "$entry"
-        src="$WORK/tiny-games/$game/$game.py"
-        if [[ ! -f $src ]]; then
-            echo "!! $game not found in tiny-games, skipping" >&2
-            continue
-        fi
-        name="${game^}"
-        install -Dm644 "$src" "$ROOT/usr/lib/tiny-games/$game.py"
-        printf '#!/bin/sh\nexec python3 /usr/lib/tiny-games/%s.py "$@"\n' "$game" \
-            | install -Dm755 /dev/stdin "$ROOT/usr/local/bin/$game"
-        printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=/usr/local/bin/%s\nIcon=applications-games\nTerminal=false\nCategories=%s\n' \
-            "$name" "$comment" "$game" "$categories" \
-            | install -Dm644 /dev/stdin "$ROOT/usr/share/applications/tiny-games-$game.desktop"
-        iso && echo "file_permissions[\"/usr/local/bin/$game\"]=\"0:0:755\"" >> "$PROFILE/profiledef.sh"
-        echo "   + $name"
-    done
-else
-    echo "!! Could not fetch $GAMES_REPO (private: needs your GitHub login). Building without games." >&2
+if ! skip games; then
+    echo ":: Fetching games from $GAMES_REPO"
+    if git clone -q --depth 1 "$GAMES_REPO" "$WORK/tiny-games"; then
+        for entry in "${GAMES[@]}"; do
+            IFS='|' read -r game comment categories <<< "$entry"
+            src="$WORK/tiny-games/$game/$game.py"
+            if [[ ! -f $src ]]; then
+                echo "!! $game not found in tiny-games, skipping" >&2
+                continue
+            fi
+            name="${game^}"
+            install -Dm644 "$src" "$ROOT/usr/lib/tiny-games/$game.py"
+            printf '#!/bin/sh\nexec python3 /usr/lib/tiny-games/%s.py "$@"\n' "$game" \
+                | install -Dm755 /dev/stdin "$ROOT/usr/local/bin/$game"
+            printf '[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=/usr/local/bin/%s\nIcon=applications-games\nTerminal=false\nCategories=%s\n' \
+                "$name" "$comment" "$game" "$categories" \
+                | install -Dm644 /dev/stdin "$ROOT/usr/share/applications/tiny-games-$game.desktop"
+            iso && echo "file_permissions[\"/usr/local/bin/$game\"]=\"0:0:755\"" >> "$PROFILE/profiledef.sh"
+            echo "   + $name"
+        done
+    else
+        echo "!! Could not fetch $GAMES_REPO (private: needs your GitHub login). Building without games." >&2
+    fi
 fi
 
 if [[ -n $STAGE ]]; then
@@ -423,9 +552,9 @@ ln -sf /etc/systemd/system/live-user.service          "$UNITS/multi-user.target.
 cat >> "$PROFILE/profiledef.sh" <<EOF
 
 # --- mbp overrides ---
-iso_name="mbp-$FLAVOUR"
-iso_publisher="mbp-$FLAVOUR <local build>"
-iso_application="Arch Linux + $FLAVOUR (MacBook Pro 2011, ThinkPad T460s)"
+iso_name="mbp-${EDITION:-$FLAVOUR}"
+iso_publisher="mbp-${EDITION:-$FLAVOUR} <local build>"
+iso_application="Arch Linux + $FLAVOUR ($TITLE)"
 file_permissions["/usr/local/bin/mbp-install"]="0:0:755"
 file_permissions["/usr/local/bin/live-user-setup"]="0:0:755"
 file_permissions["/etc/sudoers.d/live"]="0:0:440"
@@ -434,14 +563,17 @@ EOF
 echo 'file_permissions["/usr/lib/mbp-settings/mbp-settings-helper"]="0:0:755"' >> "$PROFILE/profiledef.sh"
 # Every helper in /usr/local/bin is executable.
 for f in "$HERE"/overlay/usr/local/bin/* "$FLAVOUR_DIR"/overlay/usr/local/bin/*; do
-    [[ -e $f ]] || continue
+    [[ -e $f && -e $ROOT/usr/local/bin/${f##*/} ]] || continue
     echo "file_permissions[\"/usr/local/bin/$(basename "$f")\"]=\"0:0:755\"" >> "$PROFILE/profiledef.sh"
 done
 
 # Bluetooth in the live session too.
 ln -sf /usr/lib/systemd/system/bluetooth.service "$UNITS/multi-user.target.wants/bluetooth.service"
+# earlyoom where the edition has it (mini: 1 GB of memory)
+grep -qx earlyoom "$WORK/system-pkgs" \
+    && ln -sf /usr/lib/systemd/system/earlyoom.service "$UNITS/multi-user.target.wants/earlyoom.service"
 
-echo ":: Building ISO (this takes a while)"
+echo ":: Building the ${EDITION:-$FLAVOUR} ISO (this takes a while)"
 mkdir -p "$OUT"
 # Watch for the case described at release_work: once package installation is
 # over (no pacstrap/arch-chroot running) nothing may stay mounted in the image.
