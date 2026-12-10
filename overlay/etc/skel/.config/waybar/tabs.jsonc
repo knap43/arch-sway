@@ -2,7 +2,10 @@
 // of the compositor's tab strip); shared by the flavours' config.jsonc (include).
 // custom/tabs-feed (shows nothing) keeps the files these read up to date and
 // signals the bar: one process (mbp-layout bar) for every display's bar, as
-// flock lets only the first run (the others wait, should it go). The layout
+// flock lets only the first run (the others wait, should it go). Each module
+// has a signal of its own, sent only when its file changes, so a click
+// re-reads one or two of them, not all (each a process, slow on old laptops):
+// the layout 9, tab#0-7 10-17, ws#1-9 18-26, drives 27, vpn 28. The layout
 // (custom/layout) and the drive icon read their files the same way, so the
 // bars run no Python of their own. Click a tab to focus its window.
 // Mango's bar also takes its workspace buttons from the feed (custom/ws#1 ...
@@ -13,7 +16,7 @@
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/drives\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 27,
         "on-click": "mbp-drives open",
         "on-click-right": "mbp-drives eject"
     },
@@ -22,7 +25,7 @@
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/vpn\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9
+        "signal": 28
     },
     "custom/tabs-feed": {
         // -o: the lock goes with flock, not with mbp-layout, should only flock be stopped
@@ -34,119 +37,119 @@
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/0\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 10,
         "on-click": "mbp-layout tab-focus 0 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/tab#1": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/1\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 11,
         "on-click": "mbp-layout tab-focus 1 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/tab#2": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/2\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 12,
         "on-click": "mbp-layout tab-focus 2 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/tab#3": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/3\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 13,
         "on-click": "mbp-layout tab-focus 3 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/tab#4": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/4\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 14,
         "on-click": "mbp-layout tab-focus 4 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/tab#5": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/5\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 15,
         "on-click": "mbp-layout tab-focus 5 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/tab#6": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/6\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 16,
         "on-click": "mbp-layout tab-focus 6 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/tab#7": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/7\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 17,
         "on-click": "mbp-layout tab-focus 7 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#1": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws1\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 18,
         "on-click": "mbp-layout ws-view 1 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#2": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws2\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 19,
         "on-click": "mbp-layout ws-view 2 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#3": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws3\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 20,
         "on-click": "mbp-layout ws-view 3 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#4": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws4\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 21,
         "on-click": "mbp-layout ws-view 4 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#5": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws5\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 22,
         "on-click": "mbp-layout ws-view 5 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#6": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws6\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 23,
         "on-click": "mbp-layout ws-view 6 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#7": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws7\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 24,
         "on-click": "mbp-layout ws-view 7 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#8": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws8\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 25,
         "on-click": "mbp-layout ws-view 8 \"$WAYBAR_OUTPUT_NAME\""
     },
     "custom/ws#9": {
         "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/$WAYBAR_OUTPUT_NAME/ws9\" 2>/dev/null",
         "return-type": "json",
         "interval": "once",
-        "signal": 9,
+        "signal": 26,
         "on-click": "mbp-layout ws-view 9 \"$WAYBAR_OUTPUT_NAME\""
     }
 }

@@ -581,7 +581,10 @@ def watch():
 # window), and mbp-tabs/layout, mbp-tabs/drives and mbp-tabs/vpn, then signals Waybar to
 # read them again (cat, no Python): one Python process for every bar.
 TAB_SLOTS = 8
-TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9
+TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9: the layout,
+SIGNALS = {"layout": 9, "drives": 27, "vpn": 28}     # and in tabs.jsonc, each module its own:
+SIGNALS.update({f"tab{n}": 10 + n for n in range(8)})  # only those whose file changed are
+SIGNALS.update({f"ws{n}": 17 + n for n in range(1, 10)})  # signalled (a process each in Waybar)
 TAB_TITLE = 28                      # characters of a title shown
 
 
@@ -689,7 +692,9 @@ def program_name(app, title):
 
 
 def write_tabs(folder, tabs):
+    """Writes the slots' files; returns the names of those whose module shows something new."""
     os.makedirs(folder, exist_ok=True)
+    changed = set()
     more = len(tabs) - TAB_SLOTS
     for n in range(TAB_SLOTS):
         text, ident = "", ""
@@ -705,10 +710,9 @@ def write_tabs(folder, tabs):
             text = json.dumps({"text": f"+{len(rest)}", "class": "more",
                                "tooltip": markup("\n".join(t for _, t, _, _ in rest))})
         for name, data in ((str(n), text + "\n" if text else ""), (f"{n}.id", ident)):
-            path = os.path.join(folder, name)
-            with open(path + ".tmp", "w") as f:
-                f.write(data)
-            os.replace(path + ".tmp", path)
+            if write_file(os.path.join(folder, name), data) and not name.endswith(".id"):
+                changed.add(f"tab{n}")
+    return changed
 
 
 WS_SLOTS = 9
@@ -735,14 +739,14 @@ def mango_workspaces(output):
 
 
 def write_workspaces(folder, shown):
-    os.makedirs(folder, exist_ok=True)
+    """Writes the buttons' files; returns the names of those that changed."""
     marks = dict(shown)
+    changed = set()
     for i in range(1, WS_SLOTS + 1):
         data = json.dumps({"text": str(i), "class": marks[i]}) + "\n" if i in marks else ""
-        path = os.path.join(folder, f"ws{i}")
-        with open(path + ".tmp", "w") as f:
-            f.write(data)
-        os.replace(path + ".tmp", path)
+        if write_file(os.path.join(folder, f"ws{i}"), data):
+            changed.add(f"ws{i}")
+    return changed
 
 
 def ws_view(n, output=""):
@@ -759,10 +763,29 @@ def ws_view(n, output=""):
 
 
 def write_file(path, data):
+    """Replaces the file if its content differs; True if it did."""
+    try:
+        with open(path) as f:
+            if f.read() == data:
+                return False
+    except OSError:
+        pass
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + ".tmp", "w") as f:
         f.write(data)
     os.replace(path + ".tmp", path)
+    return True
+
+
+def own_signals():
+    """Whether this user's bar has a signal per module (tabs.jsonc since they
+    did); an older one has them all on TAB_SIGNAL, and gets that."""
+    path = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
+                        "waybar", "tabs.jsonc")
+    try:
+        return '"signal": 10' in open(path).read()
+    except OSError:
+        return False
 
 
 def outputs():
@@ -850,8 +873,9 @@ def bar():
         streams.append(udisks)
     seen_focus, shown, drives_due = {}, {}, bool(drives)
     vpn, vpn_at = vpn_state(), time.monotonic()
+    each = own_signals()
     while True:
-        changed = False
+        changed = set()
         for output in outputs():
             tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
                     else mango_tabs(output, seen_focus))
@@ -860,28 +884,32 @@ def bar():
             if (tabs, spaces) != before:
                 folder = tabs_dir(output)
                 if spaces is not None and spaces != before[1]:
-                    write_workspaces(folder, spaces)
+                    changed |= write_workspaces(folder, spaces)
                 if tabs != before[0]:
-                    write_tabs(folder, tabs)
-                shown[output], changed = (tabs, spaces), True
+                    changed |= write_tabs(folder, tabs)
+                shown[output] = (tabs, spaces)
         mode = current() or "tiled"
         if shown.get("layout") != mode:
-            write_file(os.path.join(top, "layout"), json.dumps(
-                {"text": TEXT[mode], "class": mode, "alt": mode,
-                 "tooltip": TOOLTIP[mode] + "\nClick: " + cycle_hint()}) + "\n")
-            shown["layout"], changed = mode, True
+            if write_file(os.path.join(top, "layout"), json.dumps(
+                    {"text": TEXT[mode], "class": mode, "alt": mode,
+                     "tooltip": TOOLTIP[mode] + "\nClick: " + cycle_hint()}) + "\n"):
+                changed.add("layout")
+            shown["layout"] = mode
         if drives_due:
             state = drives.state()
             if shown.get("drives") != state:
-                write_file(os.path.join(top, "drives"), json.dumps(state) + "\n" if state.get("text") else "")
-                shown["drives"], changed = state, True
+                if write_file(os.path.join(top, "drives"), json.dumps(state) + "\n" if state.get("text") else ""):
+                    changed.add("drives")
+                shown["drives"] = state
             drives_due = False
         if shown.get("vpn") != vpn:
-            write_file(os.path.join(top, "vpn"), vpn_json(vpn))
-            shown["vpn"], changed = vpn, True
+            if write_file(os.path.join(top, "vpn"), vpn_json(vpn)):
+                changed.add("vpn")
+            shown["vpn"] = vpn
         if changed and waybar:
             try:
-                os.kill(waybar, signal.SIGRTMIN + TAB_SIGNAL)
+                for n in sorted({SIGNALS[c] for c in changed} if each else {TAB_SIGNAL}):
+                    os.kill(waybar, signal.SIGRTMIN + n)
             except OSError:
                 return
         # wait for an event, or a second (floating mode switched on an empty
