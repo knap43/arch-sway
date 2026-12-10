@@ -1,0 +1,19 @@
+# External storage: at most 32 MB of writes wait in memory, not a share of all
+# memory (gigabytes). File managers' copy dialogs then follow what really reaches
+# the drive, and when one closes the data is there, not still being written
+# for minutes behind it (a stick pulled then gets a half-written file).
+# External: USB and FireWire drives, SD cards, drives the kernel marks
+# removable, and Thunderbolt / USB4 enclosures. Internal disks are untouched.
+ACTION!="add|change", GOTO="mbp_external_end"
+SUBSYSTEM!="block", GOTO="mbp_external_end"
+ENV{DEVTYPE}!="disk", GOTO="mbp_external_end"
+ENV{ID_BUS}=="usb|ieee1394", GOTO="mbp_external"
+ATTR{removable}=="1", GOTO="mbp_external"
+KERNEL=="mmcblk[0-9]*", ATTRS{type}=="SD", GOTO="mbp_external"
+ATTRS{removable}=="removable", GOTO="mbp_external"
+GOTO="mbp_external_end"
+
+LABEL="mbp_external"
+RUN+="/bin/sh -c 'echo 33554432 > /sys/class/bdi/%M:%m/max_bytes; echo 1 > /sys/class/bdi/%M:%m/strict_limit'"
+
+LABEL="mbp_external_end"

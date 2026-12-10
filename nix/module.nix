@@ -144,6 +144,8 @@ in
       # Members of wheel manage network connections without a password prompt
       # (and nm-applet saves Wi-Fi passwords system-wide)
       security.polkit.extraConfig = builtins.readFile ../overlay/etc/polkit-1/rules.d/50-mbp-networkmanager.rules;
+      # External storage: copies finish when the data is on the drive (see the rule)
+      services.udev.extraRules = builtins.readFile ../overlay/etc/udev/rules.d/60-mbp-external-writeback.rules;
       # Bluetooth and Wi-Fi start as they were left, not blocked
       systemd.suppressedSystemUnits = [ "systemd-rfkill.service" "systemd-rfkill.socket" ];
       xdg.portal = {

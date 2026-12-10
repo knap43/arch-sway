@@ -110,6 +110,7 @@ file core etc/systemd/user/tether.service 644
 files_in core usr/share/backgrounds/mbp 644 -name '*.jpg'
 files_in core etc/xkb 644
 file core etc/polkit-1/rules.d/50-mbp-networkmanager.rules 644
+file core etc/udev/rules.d/60-mbp-external-writeback.rules 644   # copies to sticks finish for real
 file core etc/xdg/user-dirs.conf 644
 
 # Emulators unpacked from AppImages (DuckStation, PCSX2)
