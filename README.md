@@ -405,10 +405,11 @@ PCSX2 asks a lot of the graphics, so expect the ThinkPad to manage far more than
 ## Write (writing app)
 
 **Write** (`mbp-write [FILE]`, in the launcher) is a quiet window for prose rather than code: the text sits in
-a centred column, each line centred in it, with only a dim line at the bottom for the file, the word count and,
-with vim-style keys on, the mode. It takes the desktop's colours, accent and see-through background (the terminal's
+a centred column, each line centred in it, and nothing else on screen (a `:` command being typed, or a problem
+saving, shows at the bottom until it's done). It takes the desktop's colours, accent and see-through background (the terminal's
 opacity), so blur shows behind it when it's on, and follows theme changes while open. It saves by itself a moment
 after you stop typing and when it closes; a new piece lands in `~/Documents/Writing`, named after when it was begun.
+It can be the default for text files: Settings → Default apps → Text.
 
 **Ctrl+N** new window, **Ctrl+O** open, **Ctrl+S** save now, **Ctrl+Shift+S** save as, **Ctrl+W** close,
 **Ctrl++ / − / 0** text size, **Ctrl+T** typewriter scrolling (the line you write on stays mid-screen; on by default),

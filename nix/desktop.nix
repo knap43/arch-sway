@@ -39,6 +39,8 @@ stdenvNoCC.mkDerivation {
     cp -r $o/etc/skel/. $f/etc/skel/. $out/share/mbp/skel/
     # Entries that hide or replace packages' own: first in XDG_DATA_DIRS (module.nix)
     cp -r $o/usr/local/share/applications $out/share/mbp/xdg/
+    # Write is an app of its own, not a replacement: where NixOS indexes file types (Default apps)
+    mv $out/share/mbp/xdg/applications/org.mbp.Write.desktop $out/share/applications/
     cp -r $o/usr/share/backgrounds $out/share/
     cp $o/usr/share/applications/{dev.tether.Tether,retrohub}.desktop $out/share/applications/
     install -Dm644 -t $out/share/polkit-1/actions $o/usr/share/polkit-1/actions/*

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Write: a quiet window for prose. The text sits in a centred column, each
-line centred in it; nothing else on screen but a dim line at the bottom
-(the file, the words, and the mode with vim-style keys on).
+line centred in it, and nothing else on screen: a dim line at the bottom
+shows only a : or / command being typed, or a problem (a file that couldn't
+be saved). In normal mode the cursor is a block, in insert mode a line.
 
   mbp-write [FILE...]
 
@@ -156,14 +157,6 @@ class Vim:
         text = self.buf.get_text(start, end, False)
         self.register = (text, lines)
         self.view.get_clipboard().set(text)
-
-    def label(self):
-        if self.mode == PROMPT:
-            return self.prompt
-        if not self.enabled:
-            return ""
-        return {INSERT: "INSERT", NORMAL: "NORMAL", VISUAL: "VISUAL", VLINE: "VISUAL LINE"}[self.mode] + (
-            f"  {self.keys}" if self.keys else "")
 
     # -- keys
     def on_key(self, _ctl, keyval, _code, state):
@@ -639,7 +632,6 @@ class Window(Adw.ApplicationWindow):
         self.dirty = False
         self.discard = False
         self.saving = 0
-        self.counting = 0
         self.message = ""
         self.message_id = 0
         self.centering = 0
@@ -720,19 +712,11 @@ class Window(Adw.ApplicationWindow):
         if mark == self.buf.get_insert():
             self.center_cursor()
 
-    # -- status line
+    # -- the line at the bottom: only a : or / command being typed, or a problem
     def update_status(self):
-        if self.message:
-            text = self.message
-        else:
-            name = os.path.basename(self.path) if self.path else "New"
-            words = len(self.buf.get_text(self.buf.get_start_iter(), self.buf.get_end_iter(), False).split())
-            parts = [name, f"{words} word" + ("" if words == 1 else "s")]
-            mode = self.vim.label()
-            if mode:
-                parts.append(mode)
-            text = "  ·  ".join(parts)
+        text = self.message or (self.vim.prompt if self.vim.mode == PROMPT else "")
         self.status.set_label(text)
+        self.status.set_visible(bool(text))
         title = (os.path.basename(self.path) if self.path else "New") + " — Write"
         if self.get_title() != title:
             self.set_title(title)
@@ -772,14 +756,7 @@ class Window(Adw.ApplicationWindow):
         if self.saving:
             GLib.source_remove(self.saving)
         self.saving = GLib.timeout_add(AUTOSAVE_MS, self.autosave)
-        if not self.counting:
-            self.counting = GLib.timeout_add(250, self.recount)
         self.center_cursor()
-
-    def recount(self):
-        self.counting = 0
-        self.update_status()
-        return False
 
     def autosave(self):
         self.saving = 0
@@ -814,8 +791,6 @@ class Window(Adw.ApplicationWindow):
             self.flash(f"Couldn't save: {e.strerror}")
             return False
         self.dirty = False
-        if force:
-            self.flash(f"Saved {self.path.replace(os.path.expanduser('~'), '~', 1)}")
         self.update_status()
         return True
 
@@ -949,7 +924,6 @@ class App(Adw.Application):
         self.typewriter = not self.typewriter
         for win in self.get_windows():
             win.set_margins()
-            win.flash("Typewriter scrolling " + ("on" if self.typewriter else "off"))
         self.save_state()
 
     def toggle_vim(self):
@@ -966,7 +940,6 @@ class App(Adw.Application):
         self.vim = on
         for win in self.get_windows():
             win.vim.enable(on)
-            win.flash("Vim-style keys " + ("on" if on else "off"))
 
     def on_config_changed(self, _m, f, other, _event):
         names = {x.get_basename() for x in (f, other) if x}
