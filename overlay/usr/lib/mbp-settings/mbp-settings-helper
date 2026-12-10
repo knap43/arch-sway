@@ -41,6 +41,7 @@ case ${1-} in
             printf '%s\n' "# Written by Desktop Settings (mbp-settings): keys only, never passwords" \
                 "PasswordAuthentication no" "KbdInteractiveAuthentication no" \
                 "AuthenticationMethods publickey" "PermitRootLogin no" > /etc/ssh/sshd_config.d/50-mbp.conf
+            ssh-keygen -A >/dev/null     # this computer's own keys (made on sshd's first start, after this check)
             sshd -t || die "sshd's configuration has an error"
             systemctl enable sshd.service >/dev/null 2>&1
             systemctl restart sshd.service
