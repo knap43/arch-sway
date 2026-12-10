@@ -20,6 +20,9 @@
 #   - regenerates the desktop from your Settings and reloads it.
 # Run it as yourself, not as root; it asks for your password where it needs to.
 set -euo pipefail
+# Temporary files on the disk: /tmp is in memory, at most half of it, and the
+# new files (LibreWolf alone ~300 MB unpacked) don't fit there on 1 GB machines
+export TMPDIR=/var/tmp
 
 REPO=${MBP_REPO:-https://github.com/knap43/arch-sway}
 BRANCH=${MBP_BRANCH:-main}
@@ -100,8 +103,8 @@ fi
 sudo -v || die "This needs your password (for the system files and packages)."
 
 # ---- Stage --------------------------------------------------------------------
-STAGE=$(mktemp -d /tmp/mbp-update.XXXXXX)
-OLD_SKEL=$(mktemp -d /tmp/mbp-skel.XXXXXX)
+STAGE=$(mktemp -d "$TMPDIR/mbp-update.XXXXXX")
+OLD_SKEL=$(mktemp -d "$TMPDIR/mbp-skel.XXXXXX")
 trap 'rm -rf "$STAGE" "$OLD_SKEL"' EXIT
 say "Preparing the new files"
 bash "$CLONE/build.sh" --stage "$STAGE" "${edition:-$flavour}" 2>&1 | sed 's/^/   /' \
@@ -121,7 +124,7 @@ else
 fi
 # Arch packages with a patch of ours (pkgbuilds/): built and installed when
 # the repo has a version this system doesn't
-PKG_OUT=$(mktemp -d /tmp/mbp-pkgs.XXXXXX)
+PKG_OUT=$(mktemp -d "$TMPDIR/mbp-pkgs.XXXXXX")
 bash "$CLONE/pkgbuilds/make.sh" --outdated "$PKG_OUT/built" > "$PKG_OUT/list" \
     || { rm -rf "$PKG_OUT"; die "Building the patched packages failed."; }
 mapfile -t patched < "$PKG_OUT/list"

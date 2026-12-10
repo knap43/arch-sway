@@ -35,7 +35,7 @@ FLAVOUR_DIR="$HERE/compositors/$FLAVOUR"
 [[ -d $FLAVOUR_DIR ]] || { echo "Unknown flavour '$FLAVOUR'. Choose one of: $(ls "$HERE/compositors" | tr '\n' ' ')" >&2; exit 1; }
 RELENG=/usr/share/archiso/configs/releng
 if [[ -n $STAGE ]]; then
-    WORK=$(mktemp -d)
+    WORK=$(mktemp -d -p "${TMPDIR:-/var/tmp}" mbp-stage.XXXXXX)   # on disk: /tmp is in memory
     trap 'rm -rf "$WORK"' EXIT
     ROOT=$STAGE
     mkdir -p "$ROOT"
@@ -437,6 +437,13 @@ if extra librewolf; then
     lw_ver=${LIBREWOLF_VERSION:-$(curl -fsSL "https://codeberg.org/api/v1/repos/librewolf/bsys6/releases?limit=1" 2>/dev/null \
         | python3 -c 'import json, sys; print(json.load(sys.stdin)[0]["tag_name"])' 2>/dev/null || true)}
     lw_ok=""
+    # Updating a system that has this version already: kept as it is (unpacking
+    # it again takes minutes on an Atom, and ~300 MB)
+    if [[ -n $STAGE && -n $lw_ver ]] && grep -qF "LibreWolf $lw_ver," /usr/local/bin/librewolf 2>/dev/null \
+        && [[ -x /opt/librewolf/librewolf ]]; then
+        echo ":: LibreWolf $lw_ver is installed already"
+        lw_ok=1 lw_ver=""
+    fi
     if [[ $lw_ver =~ ^[0-9][0-9.]*-[0-9]+$ ]]; then
         lw_tar="librewolf-$lw_ver-linux-x86_64-package.tar.xz"
         lw_url="https://dl.librewolf.net/librewolf/$lw_ver/$lw_tar"
@@ -453,10 +460,8 @@ if extra librewolf; then
             tar -xJf "$HERE/cache/$lw_tar" -C "$WORK"
             if [[ -x $WORK/librewolf/librewolf && -f $WORK/librewolf/librewolf.cfg ]]; then
                 printf '%s' "$LW_PREFS" >> "$WORK/librewolf/librewolf.cfg"
-                rm -rf "$ROOT/opt/librewolf"
-                install -d "$ROOT/opt"
-                cp -a "$WORK/librewolf" "$ROOT/opt/librewolf"
-                chmod -R u+rwX,go+rX,go-w "$ROOT/opt/librewolf"
+                # file modes first: the profile's list is made from them below
+                chmod -R u+rwX,go+rX,go-w "$WORK/librewolf"
                 printf '#!/bin/sh\n# LibreWolf %s, unpacked from its release tarball when the system was built.\nexec /opt/librewolf/librewolf "$@"\n' \
                     "$lw_ver" | install -Dm755 /dev/stdin "$ROOT/usr/local/bin/librewolf"
                 for i in browser/chrome/icons/default/default128.png browser/chrome/icons/default/default64.png; do
@@ -485,14 +490,15 @@ Exec=/usr/local/bin/librewolf --new-window %u
 Name=New Private Window
 Exec=/usr/local/bin/librewolf --private-window %u
 EOF
-                # The browser for links and web pages, in place of Zen
-                sed -i 's/app\.zen_browser\.zen\.desktop/librewolf.desktop/g' "$ROOT/etc/skel/.config/mimeapps.list"
                 if iso; then
                     echo 'file_permissions["/usr/local/bin/librewolf"]="0:0:755"' >> "$PROFILE/profiledef.sh"
                     while IFS= read -r -d '' x; do
                         echo "file_permissions[\"/opt/librewolf/${x#"$WORK/librewolf/"}\"]=\"0:0:755\"" >> "$PROFILE/profiledef.sh"
                     done < <(find "$WORK/librewolf" -type f -perm -u+x -print0)
                 fi
+                rm -rf "$ROOT/opt/librewolf"
+                install -d "$ROOT/opt"
+                mv "$WORK/librewolf" "$ROOT/opt/librewolf"     # not copied: no second 300 MB
                 lw_ok=1
                 echo ":: LibreWolf $lw_ver added"
             fi
@@ -501,6 +507,8 @@ EOF
         fi
     fi
     [[ -n $lw_ok ]] || echo "!! Couldn't fetch or verify LibreWolf; building without a browser" >&2
+    # The browser for links and web pages, in place of Zen
+    sed -i 's/app\.zen_browser\.zen\.desktop/librewolf.desktop/g' "$ROOT/etc/skel/.config/mimeapps.list"
 fi
 
 # Games from tiny-games. The repo is private, so this uses your own git
