@@ -41,7 +41,7 @@ size is only taken from a window that has stayed floating since the last
 event, so a tiled size never passes for a floating one. (Hyprland's config
 does this itself, in the same file.)
 """
-import fcntl, json, os, select, signal, socket, subprocess, sys, time, traceback
+import fcntl, json, os, select, signal, socket, struct, subprocess, sys, time, traceback
 
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/mbp-{os.getuid()}"
 STATE = os.path.join(RUNTIME, "mbp-floating")
@@ -205,13 +205,50 @@ def load(text, default):
 STACKS = ("tabbed", "stacked")
 
 
+# Asked through sway's socket itself, not swaymsg: a process for each question,
+# several on every event, is what made each click cost CPU on old laptops.
+SWAY_IPC = {"command": 0, "get_outputs": 3, "get_tree": 4}
+
+
+def sway_ipc(kind, payload=""):
+    """sway's answer (parsed JSON) to a message on its socket; None if it can't be asked."""
+    path = os.environ.get("SWAYSOCK")
+    if not path:
+        return None
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(5)
+            s.connect(path)
+            body = payload.encode()
+            s.sendall(b"i3-ipc" + struct.pack("=II", len(body), SWAY_IPC[kind]) + body)
+
+            def exactly(n):
+                data = b""
+                while len(data) < n:
+                    chunk = s.recv(n - len(data))
+                    if not chunk:
+                        raise OSError("sway closed the socket")
+                    data += chunk
+                return data
+            size, _ = struct.unpack("=II", exactly(14)[6:])
+            return json.loads(exactly(size))
+    except (OSError, ValueError):
+        return None
+
+
+def sway_get(kind, default):
+    """get_tree, get_outputs: through the socket, else swaymsg."""
+    answer = sway_ipc(kind)
+    return answer if answer is not None else load(out("swaymsg", "-t", kind), default)
+
+
 def swaymsg(*cmds):
-    if cmds:
+    if cmds and sway_ipc("command", "; ".join(cmds)) is None:
         subprocess.run(["swaymsg", "; ".join(cmds)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 def sway_tree():
-    return load(out("swaymsg", "-t", "get_tree"), {})
+    return sway_get("get_tree", {})
 
 
 def has_focus(node):
@@ -600,7 +637,7 @@ def sway_tabs(output):
     """[(window id, title, program, shown)] of the workspace on this display: a tabbed
     one's tabs (shown: the visible one); in other layouts every window, tiled
     and floating (shown: the one focused there last)."""
-    ws_name = next((o.get("current_workspace") for o in load(out("swaymsg", "-t", "get_outputs"), [])
+    ws_name = next((o.get("current_workspace") for o in sway_get("get_outputs", [])
                     if o.get("name") == output), None)
     ws = ws_name and sway_workspace(sway_tree(), ws_name)
     if not ws:
@@ -792,7 +829,7 @@ def outputs():
     """The displays' names."""
     wm = compositor()
     if wm == "sway":
-        return [o["name"] for o in load(out("swaymsg", "-t", "get_outputs"), []) if o.get("active")]
+        return [o["name"] for o in sway_get("get_outputs", []) if o.get("active")]
     if wm == "hyprland":
         return [m["name"] for m in hyprctl_json("monitors") if m.get("name")]
     if wm == "mango":
@@ -943,7 +980,7 @@ def monitors():
     wm = compositor()
     if wm == "sway":
         mons = [(o["rect"]["x"], o["rect"]["y"], o["name"], bool(o.get("focused")))
-                for o in load(out("swaymsg", "-t", "get_outputs"), []) if o.get("active")]
+                for o in sway_get("get_outputs", []) if o.get("active")]
     elif wm == "hyprland":
         mons = [(m.get("x", 0), m.get("y", 0), m["name"], bool(m.get("focused"))) for m in hyprctl_json("monitors")]
     elif wm == "mango":
@@ -980,7 +1017,7 @@ def pointer_output():
     if wm == "mango":
         return load(out("mmsg", "get", "cursorpos"), {}).get("monitor", "")
     if wm == "sway":
-        return next((o.get("name", "") for o in load(out("swaymsg", "-t", "get_outputs"), []) if o.get("focused")), "")
+        return next((o.get("name", "") for o in sway_get("get_outputs", []) if o.get("focused")), "")
     if wm == "hyprland":
         return next((m.get("name", "") for m in hyprctl_json("monitors") if m.get("focused")), "")
     return ""
