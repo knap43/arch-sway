@@ -33,9 +33,11 @@ output * bg /usr/share/backgrounds/mbp/wallpaper.jpg fill #1e1e1e
 
 # class                 border  bg      text    indicator child_border
 client.focused          $accent $accent $accent_text #81a1c1   $accent
-# Inactive windows' borders: the accent, dimmed ($accent_dim)
-client.focused_inactive $accent_dim #3b3b3b #cccccc $accent_dim $accent_dim
-client.unfocused        $accent_dim #2a2a2a #888888 $accent_dim $accent_dim
+# Inactive windows' borders: the accent, dimmed ($accent_dim). The tab strip (a
+# thin line, see the font above) has every tab in the accent, not only the
+# focused one's 1/n of it: it's the top border of the tabbed window
+client.focused_inactive $accent_dim $accent #cccccc $accent_dim $accent_dim
+client.unfocused        $accent_dim $accent #888888 $accent_dim $accent_dim
 client.urgent           #bf616a #bf616a #ffffff #bf616a   #bf616a
 
 # ---- Input -------------------------------------------------------------------
