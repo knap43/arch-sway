@@ -22,6 +22,8 @@ def keyboard(win, conf):
     g.add(combo_row(conf, "SWAP_ALT_WIN", {"auto": "Automatic", "on": "Always", "off": "Never"},
                     subtitle="Puts ⌘ (Super) next to the space bar. Automatic: on PC keyboards, not on a Mac."))
     g.add(switch_row(conf, "SWAP_CAPS_ESC"))
+    g.add(switch_row(conf, "WRITE_VIM", "Vim-style keys in Write",
+                     "Esc for normal mode, hjkl, d c y, visual mode and :w in the writing app"))
 
     g = group(p, "Key repeat")
     g.add(spin_row(conf, "REPEAT_DELAY", "Delay before repeating (ms)", step=25))

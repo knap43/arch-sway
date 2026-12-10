@@ -106,6 +106,8 @@ SCHEMA = [
     ("LAYOUTS", "Keyboard", "Keyboard layouts", "text", "us,ru", r"^[a-z]{2,3}(,[a-z]{2,3})*$",
      "Comma-separated XKB layouts, e.g. us,ru or us,de. The key just left of ⌘ + Shift switches."),
     ("SWAP_CAPS_ESC", "Keyboard", "Swap Caps Lock and Escape", "bool", "on", None, ""),
+    ("WRITE_VIM", "Keyboard", "Vim-style keys in Write", "bool", "off", None,
+     "Normal, insert and visual modes, motions, d c y, and : commands in the writing app (mbp-write)."),
     ("REPEAT_DELAY", "Keyboard", "Key repeat delay (ms)", "int", "300", (100, 1500), ""),
     ("REPEAT_RATE", "Keyboard", "Key repeat rate (per second)", "int", "35", (5, 100), ""),
     ("SCALE", "Display", "Scale", "choice", "auto", SCALES,
@@ -920,6 +922,27 @@ def vim_keys_css(v):
             ".mousepad textview { -gtk-key-bindings: mbp-mousepad; }\n")
 
 
+def write_css(v):
+    """Write (mbp-write, GTK 4) as Mousepad: the desktop's background, as
+    see-through as the terminal (the compositor blurs behind it when blur is
+    on), its text, the cursor in the accent colour, the selection a dimmer
+    shade of the text; the line at the bottom in the dimmed text colour.
+    mbp-write reloads this when it changes."""
+    t, (acc, _) = theme(v), accent(v)
+    bg, fg, op, dim = t["background"], t["foreground"], v["TERMINAL_OPACITY"], t["dim"]
+    return f"""/* {HEADER} */
+window.mbp-write, window.mbp-write.background {{ background-color: alpha(#{bg}, {op}); color: #{fg}; }}
+.mbp-write scrolledwindow, .mbp-write textview, .mbp-write textview text {{
+    background-color: transparent; background-image: none; color: #{fg};
+}}
+.mbp-write textview text {{ caret-color: #{acc}; }}
+.mbp-write textview text selection {{ background-color: #{mix(bg, fg, 0.3)}; color: #{fg}; }}
+.mbp-write .writing-status {{ color: #{dim}; opacity: 1; }}
+.mbp-write scrollbar, .mbp-write scrollbar trough {{ background: none; border: none; }}
+.mbp-write scrollbar slider {{ background-color: #{dim}; }}
+"""
+
+
 def menus_css(v):
     """Every GTK 3 program's right-click (and menu bar) menus, the bar's tray
     menus included, in the desktop's colours, as the launcher (fuzzel_colours):
@@ -1114,7 +1137,7 @@ def generate(v=None):
                        ("waybar.jsonc", waybar_jsonc(v)), ("mako.conf", mako_conf(v)),
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)), ("wob.ini", wob_ini(v)),
-                       ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
+                       ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)), ("write.css", write_css(v)),
                        ("menus.css", menus_css(v)), ("vim-keys.css", vim_keys_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))
                          if (sc := shortcuts_module()) else ())):

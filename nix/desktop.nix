@@ -67,7 +67,7 @@ stdenvNoCC.mkDerivation {
   '';
 
   postFixup = ''
-    for p in mbp-settings mbp-osd-popup; do
+    for p in mbp-settings mbp-osd-popup mbp-write; do
       wrapProgram $out/bin/$p "''${gappsWrapperArgs[@]}"
     done
   '';

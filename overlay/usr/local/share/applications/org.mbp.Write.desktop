@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Write
+Comment=A quiet, centred page for prose; saves as you go
+Exec=mbp-write %F
+Icon=accessories-text-editor
+Terminal=false
+StartupNotify=true
+Categories=Office;WordProcessor;
+MimeType=text/plain;text/markdown;
+Keywords=write;writing;notes;journal;prose;draft;text;
