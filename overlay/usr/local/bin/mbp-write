@@ -652,7 +652,9 @@ class Window(Adw.ApplicationWindow):
                                  accepts_tab=True)
         self.view.add_css_class("writing")
         self.clamp = Adw.ClampScrollable(child=self.view)
-        self.scroller = Gtk.ScrolledWindow(child=self.clamp, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroller = Gtk.ScrolledWindow(child=self.clamp, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                           # scrolls (wheel, keys, the cursor), but shows no bar
+                                           vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
         self.status = Gtk.Label(halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=10,
                                 can_target=False, ellipsize=Pango.EllipsizeMode.MIDDLE)
         self.status.add_css_class("writing-status")

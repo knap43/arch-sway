@@ -938,8 +938,6 @@ window.mbp-write, window.mbp-write.background {{ background-color: alpha(#{bg}, 
 .mbp-write textview text {{ caret-color: #{acc}; }}
 .mbp-write textview text selection {{ background-color: #{mix(bg, fg, 0.3)}; color: #{fg}; }}
 .mbp-write .writing-status {{ color: #{dim}; opacity: 1; }}
-.mbp-write scrollbar, .mbp-write scrollbar trough {{ background: none; border: none; }}
-.mbp-write scrollbar slider {{ background-color: #{dim}; }}
 """
 
 
