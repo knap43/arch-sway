@@ -40,8 +40,18 @@ It boots in BIOS mode, which the installer handles (GRUB). The edition is define
 #### On Debian
 
 The mini edition also comes for **Debian 13 (trixie)**, for a netbook you set up once and
-leave alone: a stable base, and security updates that install by themselves. Install Debian
-from the netinst image with only *standard system utilities* (no desktop), then, on the console:
+leave alone: a stable base, and security updates that install by themselves.
+
+**From its ISO.** `editions/mini/debian/build-iso.sh` makes `out/mbp-mini-debian-<version>-amd64.iso`
+(no root; needs xorriso, cpio and gpg): Debian's official netinst, checked against Debian's signed
+checksums, with our answers (`preseed.cfg`) and `setup.sh` on it. It boots straight into Debian's
+text installer, which asks only for language, keyboard, Wi-Fi, the computer's name, your user and
+password, timezone and disk: no root password (your user gets sudo), no desktop task. At the end
+it runs `setup.sh` by itself (its log: `/var/log/mbp-setup.log`), which takes a while on an Atom;
+installing needs the internet. Take the stick out at *Installation complete*.
+
+**On an installed Debian.** Install it from Debian's netinst with only *standard system
+utilities* (no desktop), then, on the console:
 
 ```sh
 su -
@@ -49,7 +59,7 @@ wget https://raw.githubusercontent.com/knap43/arch-sway/main/editions/mini/debia
 bash setup.sh            # or: bash setup.sh NAME, for a user other than the first
 ```
 
-It installs the packages in `editions/mini/debian/packages` (Debian's names, no recommends),
+Either way, `setup.sh` installs the packages in `editions/mini/debian/packages` (Debian's names, no recommends),
 puts the desktop's files in place the way `mbp-update` does, and sets up zram, earlyoom,
 unattended-upgrades, TLP and Bluetooth. Your user joins `wheel` (the administrators, as on
 Arch) and gets fish. The network moves from ifupdown to NetworkManager at the next start,
@@ -72,8 +82,9 @@ sudo pacman -S --needed archiso
 ```
 
 The ISO lands in `out/` as `mbp-<flavour>-<date>-x86_64.iso`. The build needs ~15 GB free and
-internet access. Besides the live system, the ISO carries a small package repository with
-everything the installed system needs (~1.5 GB), so installing works offline. Those packages land
+internet access. The live system is text only (the walkthrough and the installer, on the
+console); besides it, the ISO carries a small package repository with everything the installed
+system needs (~1.5 GB), so installing works offline. Those packages land
 in your normal pacman cache, which the ISO build uses anyway, so nothing is downloaded twice.
 It is layered on Arch's official `releng` profile, so it stays current with archiso.
 
@@ -89,16 +100,15 @@ sudo dd bs=4M if=out/mbp-sway-*.iso of=/dev/sdX status=progress oflag=sync
 1. **MacBook:** hold **Option (⌥)** at the chime and pick **EFI Boot**.
    **ThinkPad:** press **F12** at the red logo and pick the USB stick. If it refuses to boot,
    turn off *Secure Boot* in the setup (Enter, then F1).
-2. The session starts automatically (user `live`, no password) and a **welcome window** opens.
-   It shows the essential shortcuts and what the installer will do:
+2. It logs in by itself (user `live`, no password) and shows the **walkthrough** on the console:
    - **Installing needs no internet.** Every package is on the stick, so the installer works offline.
-   - **W** picks a Wi-Fi network (or Settings → Network). Networks you join here are
-     saved in the new system **with their passwords**.
-   - **K** lists every shortcut for this flavour.
+   - **W** picks a Wi-Fi network (`nmtui`). Networks you join here are saved in the new system
+     **with their passwords**.
+   - **K** lists the installed desktop's shortcuts.
    - **Enter** starts the installer. It asks for disk, hostname, user, password, timezone and
      language, then **wipes the whole disk** (macOS or Windows included) and installs.
-   - **Q** closes the window; reopen it from the launcher as *Install to Disk*
-     (or run `sudo mbp-install` in a terminal).
+   - **Q** leaves for the shell; `live-welcome` brings the walkthrough back (or run
+     `sudo mbp-install` yourself).
 3. When it's done, press Enter to reboot. **Keep the stick in until the screen goes dark** or shows
    the maker's logo — the live system runs from it right to the end — then remove it. If the live
    system starts again, remove the stick and reboot once more.
@@ -141,8 +151,9 @@ already have.
 nix build .#iso-mango          # or .#iso-sway, .#iso-hyprland; ~3 GB, in result/iso/
 ```
 
-Write it to a USB stick as above. It boots into the live desktop, as user `live` with no
-password; the welcome window (Enter), or `sudo mbp-install`, installs it. It asks what the
+Write it to a USB stick as above. Like the Arch ISO it is text only: it logs in as `live` (no
+password) and shows the walkthrough, where Enter (or `sudo mbp-install`) installs. The desktop is
+in the image, so installing doesn't download it, but it doesn't start on the stick. It asks what the
 Arch installer asks and partitions the disk the same way, then writes the system's
 configuration to `/etc/nixos`:
 - `flake.nix`: this desktop, pinned to the ISO's revision;
@@ -477,13 +488,14 @@ overlay/                 files copied onto every flavour's root filesystem
   usr/local/bin/mbp-*               power menu, screenshot, OSD, battery, night-light and idle helpers
   etc/xkb/                          the mbp:swap_alt_win keyboard option (Alt ⇄ Win on PC keyboards)
   usr/local/bin/live-user-setup     creates the live user at boot
-  usr/local/bin/live-welcome        the live session's walkthrough (live ISO only)
+  usr/local/bin/live-welcome        the live ISO's walkthrough on the console, ending in the installer
   usr/local/bin/tether*             Tether launcher and the Thunar send action
 compositors/<flavour>/
   packages               the compositor and its bar
   overlay/               its config, fish autostart and (sway) workspace/window helpers
 editions/mini/           sway for 1 GB netbooks: edition.conf, packages (+/- the shared ones), overlay/
   debian/setup.sh        the same edition on Debian 13: makes a netinst install into it
+  debian/build-iso.sh    its ISO: Debian's netinst with preseed.cfg and setup.sh, to out/
   debian/packages        its packages, in Debian's names (also read by mbp-update there)
 flake.nix                NixOS: the module, packages, ISOs (iso-<flavour>), test VMs (vm-<flavour>)
 nix/

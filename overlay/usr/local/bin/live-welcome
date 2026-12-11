@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Live session only: a short walkthrough that ends in the installer.
+# Live ISO only: a short walkthrough on the console (tty1, after the automatic
+# login) that ends in the installer. Plain ASCII: the console's font has no ⌘.
 
 b=$'\e[1m' d=$'\e[2m' r=$'\e[0m' red=$'\e[31m' grn=$'\e[32m' ylw=$'\e[33m' blu=$'\e[34m'
 
@@ -15,37 +16,37 @@ offline_install() { [[ -f /var/lib/mbp/repo/mbp.db ]]; }
 page() {
     clear
     os=$(. /etc/os-release 2>/dev/null; echo "${NAME:-Linux}")
-    printf '%s\n\n' "${b}Welcome to mbp-$flavour${r}  ${d}— $os + $flavour${r}"
-    printf '%s\n' "This is the live system, running from the USB stick. Nothing on the"
+    printf '%s\n\n' "${b}Welcome to mbp-$flavour${r}  ${d}- $os + $flavour${r}"
+    printf '%s\n' "This is the installer, running from the USB stick. Nothing on the"
     printf '%s\n\n' "internal disk has been touched yet."
 
     if offline_install; then
-        printf '%s\n' "${b}1. Connect to Wi-Fi${r} ${d}(optional — installing needs no internet)${r}"
+        printf '%s\n' "${b}1. Connect to Wi-Fi${r} ${d}(optional: installing needs no internet)${r}"
         printf '   %s\n' "Networks you join now are saved in the new system, passwords included."
     else
         printf '%s\n' "${b}1. Connect to the internet${r}"
     fi
     if online; then
-        printf '   %s\n\n' "${grn}✓ Connected${r}"
+        printf '   %s\n\n' "${grn}Connected.${r}"
     else
-        printf '   %s\n' "${ylw}✗ Not connected${r}"
-        printf '   %s\n' "Press ${b}W${r} to pick a Wi-Fi network, or use the network icon in the bar."
+        printf '   %s\n' "${ylw}Not connected.${r} Press ${b}W${r} to pick a Wi-Fi network."
         offline_install || printf '   %s\n' "${d}No Wi-Fi? Plug in your phone and turn on USB tethering.${r}"
         echo
     fi
 
-    printf '%s\n' "${b}2. Try things out${r} ${d}(optional)${r}"
-    printf '   %s\n' "⌘ = Command key (on a PC: Alt, swapped with Win).  ⌘D terminal · ⌘Q launcher · ⌘W close"
-    printf '   %s\n' "⌘A / ⌘S workspaces · ⌘Esc power menu · Win+Shift (Mac: Option+Shift) US ⇄ RU"
-    printf '   %s\n\n' "Caps Lock and Escape are swapped. Press ${b}K${r} for every shortcut."
-
-    printf '%s\n' "${b}3. Install${r}"
+    printf '%s\n' "${b}2. Install${r}"
     printf '   %s\n' "The installer asks for a disk, a name for this computer, your user"
-    printf '   %s\n' "and password, timezone and language, then installs the same"
-    printf '   %s\n' "system you see now. Saved Wi-Fi networks are carried over."
+    printf '   %s\n' "and password, timezone and language, then installs the $flavour"
+    printf '   %s\n' "desktop. Saved Wi-Fi networks are carried over."
     printf '   %s\n\n' "${red}${b}The whole disk you choose is erased, macOS or Windows included.${r}"
 
-    printf '%s\n' "${blu}Enter${r} install   ${blu}W${r} Wi-Fi   ${blu}K${r} shortcuts   ${blu}Q${r} close this window"
+    printf '%s\n' "${blu}Enter${r} install   ${blu}W${r} Wi-Fi   ${blu}K${r} the desktop's shortcuts   ${blu}Q${r} shell"
+    printf '%s\n' "${d}(from the shell, live-welcome comes back here)${r}"
+}
+
+# The README's shortcut tables, in characters the console can draw
+console_text() {
+    sed -E 's/⌘ ?/Mod+/g; s/⇧ ?/Shift+/g; s/⇄/<->/g; s/→/->/g; s/…/.../g; s/–/-/g'
 }
 
 keys() {
@@ -58,18 +59,18 @@ keys() {
             /^### / { keep = inkeys && tolower($2) == fl; next }
             keep' "$readme" \
             | grep '^|' | grep -v -- '---' | grep -v '^| Keys |' \
-            | sed 's/^| //; s/ |$//; s/ | /\t/; s/\\\(.\)/\1/g' | column -t -s $'\t'
+            | sed 's/^| //; s/ |$//; s/ | /\t/; s/\\\(.\)/\1/g' | console_text | column -t -s $'\t' \
+            | less -R -P "Shortcuts of the installed desktop (Mod = Command, or Alt on a PC). Q goes back"
     else
         echo "Shortcut list not found."
+        read -rsn1
     fi
-    printf '\n%s' "${d}Press any key to go back${r}"
-    read -rsn1
 }
 
 install() {
     clear
     if ! offline_install && ! online; then
-        printf '%s\n\n' "${ylw}You're not connected yet — the installer downloads its packages.${r}"
+        printf '%s\n\n' "${ylw}You're not connected yet: the installer downloads its packages.${r}"
         printf '%s' "Press W to connect, or any other key to go back. "
         read -rsn1 k
         [[ ${k,,} == w ]] && nmtui connect
@@ -83,7 +84,7 @@ install() {
         # stay in until the screen goes dark.
         printf '%s\n' "${grn}${b}Done.${r} Press Enter to reboot (Q to stay)."
         printf '%s\n' "${ylw}Keep the USB stick in until the screen goes dark${r} or shows the maker's logo, then remove it."
-        printf '%s\n' "If the live system starts again, remove the stick and reboot once more."
+        printf '%s\n' "If the installer starts again, remove the stick and reboot once more."
         read -rsn1 k
         [[ ${k,,} == q ]] || systemctl reboot
     else

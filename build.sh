@@ -4,6 +4,9 @@
 #        needs the 'archiso' package; asks for sudo
 #        mini is an edition (editions/mini): the sway flavour, trimmed for
 #        1 GB netbooks such as the Dell Inspiron Mini 1018
+#        The live system is text only: a walkthrough on the console that ends
+#        in the installer; the desktop's packages are on the ISO for installing.
+#        (The mini on Debian has an ISO of its own: editions/mini/debian/build-iso.sh)
 #
 #        ./build.sh --stage DIR [flavour]
 #        no ISO: puts our files and the bundled apps (Tether, RetroHub, toofan,
@@ -112,10 +115,18 @@ if iso; then
 
     pkg_list > "$WORK/system-pkgs"
 
-    # Packages: releng's list + ours, deduplicated.
-    # (releng still lists the prebuilt broadcom-wl, which Arch has dropped
-    #  in favour of broadcom-wl-dkms, so filter it out.)
-    grep -vhE '^\s*(#|$)' "$PROFILE/packages.x86_64" "$WORK/system-pkgs" \
+    # The live system is text only: the walkthrough (live-welcome) and the
+    # installer on the console. Its packages: releng's, NetworkManager (nmtui,
+    # and the Wi-Fi networks the installer carries over), fish for the live
+    # user, update-desktop-database for the installer's file copy, and the
+    # hardware support the installed system has (the Broadcom driver, earlyoom
+    # on the mini). The desktop's packages are only in the ISO's repository
+    # (below), for installing. (releng may still list the prebuilt broadcom-wl,
+    # which Arch has dropped in favour of broadcom-wl-dkms: filtered out.)
+    { printf '%s\n' networkmanager fish desktop-file-utils
+      grep -xE 'broadcom-wl-dkms|linux-headers|earlyoom' "$WORK/system-pkgs" || true
+    } > "$WORK/live-pkgs"
+    grep -vhE '^\s*(#|$)' "$PROFILE/packages.x86_64" "$WORK/live-pkgs" \
         | grep -vx 'broadcom-wl' | sort -u > "$WORK/pkgs"
     mv "$WORK/pkgs" "$PROFILE/packages.x86_64"
 
@@ -322,8 +333,8 @@ done
 # works offline from the first boot. It's installed into a Flatpak system
 # installation of its own, kept in ./cache/flatpak (updated, not re-downloaded,
 # on later builds), and packed as one squashfs image: mkarchiso drops file
-# modes from airootfs, and Flatpak needs them. The live system mounts the
-# image on /var/lib/flatpak (mbp-flatpak-live); the installer copies it out.
+# modes from airootfs, and Flatpak needs them. The installer copies it out
+# onto the new system's /var/lib/flatpak.
 # Needs flatpak on the build machine; without it, or offline, the ISO is built
 # without Zen. ZEN_APP=... picks another Flathub app id.
 ZEN_APP=${ZEN_APP:-app.zen_browser.zen}
@@ -407,8 +418,6 @@ elif command -v flatpak >/dev/null; then
         sudo mksquashfs "$FP" "$ROOT/usr/local/share/mbp/flatpak.sfs" \
             -comp zstd -noappend -quiet -no-progress
         sudo chown "$(id -u):$(id -g)" "$ROOT/usr/local/share/mbp/flatpak.sfs"
-        mkdir -p "$ROOT/etc/systemd/system/multi-user.target.wants"
-        ln -sf /etc/systemd/system/mbp-flatpak-live.service "$ROOT/etc/systemd/system/multi-user.target.wants/mbp-flatpak-live.service"
         zen_ok=1
         echo ":: Zen added ($(du -h "$ROOT/usr/local/share/mbp/flatpak.sfs" | cut -f1) with its runtime)"
     fi
@@ -582,10 +591,8 @@ for f in "$HERE"/overlay/usr/local/bin/* "$FLAVOUR_DIR"/overlay/usr/local/bin/*;
     echo "file_permissions[\"/usr/local/bin/$(basename "$f")\"]=\"0:0:755\"" >> "$PROFILE/profiledef.sh"
 done
 
-# Bluetooth in the live session too.
-ln -sf /usr/lib/systemd/system/bluetooth.service "$UNITS/multi-user.target.wants/bluetooth.service"
 # earlyoom where the edition has it (mini: 1 GB of memory)
-grep -qx earlyoom "$WORK/system-pkgs" \
+grep -qx earlyoom "$WORK/live-pkgs" \
     && ln -sf /usr/lib/systemd/system/earlyoom.service "$UNITS/multi-user.target.wants/earlyoom.service"
 
 echo ":: Building the ${EDITION:-$FLAVOUR} ISO (this takes a while)"

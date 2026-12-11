@@ -71,7 +71,7 @@ files_in core etc/skel ""
 for f in "$SRC"/usr/local/bin/*; do
     [[ -f $f ]] || continue
     n=${f##*/}
-    case $n in mbp-install|live-user-setup|live-welcome|mbp-flatpak-live) continue ;; esac
+    case $n in mbp-install|live-user-setup|live-welcome) continue ;; esac
     file "$(group_of_bin "$n")" "usr/local/bin/$n" 755
 done
 

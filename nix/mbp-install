@@ -18,7 +18,7 @@ ask()  { local p=$1 d=${2-} r; read -rp "$p${d:+ [$d]}: " r; printf '%s' "${r:-$
 [[ $EUID -eq 0 ]] || die "Run as root: sudo mbp-install"
 info "Checking internet connection"
 curl -fsS --max-time 10 -o /dev/null https://cache.nixos.org/nix-cache-info \
-    || die "No internet. Connect with the network icon in the bar, or run: nmtui"
+    || die "No internet. Connect with nmtui (W in the walkthrough), or plug in a cable."
 
 # ---- Firmware mode ----------------------------------------------------------
 if [[ -d /sys/firmware/efi ]]; then MODE=uefi; else MODE=bios; fi

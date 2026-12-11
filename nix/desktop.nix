@@ -11,7 +11,7 @@ let
   py = python3.withPackages (ps: [ ps.pygobject3 ]);
   # Installing and updating an Arch system, and the Arch live session (the
   # NixOS ISO has its own installer: iso.nix)
-  archOnly = [ "live-user-setup" "mbp-flatpak-live" "mbp-install" "mbp-install-files" "mbp-update"
+  archOnly = [ "live-user-setup" "mbp-install" "mbp-install-files" "mbp-update"
                "tether" "retrohub" ];   # these two: their packages' own (apps.nix)
 in
 stdenvNoCC.mkDerivation {

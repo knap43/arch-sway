@@ -64,7 +64,3 @@ bg mbp-layout daemon
 # match this session's (after a reboot: none but the default)
 [[ -n ${MANGO_INSTANCE_SIGNATURE-} ]] && mbp-conf floating >/dev/null 2>&1
 
-# Live USB only: the installation walkthrough.
-if [[ -e /etc/mbp-live ]]; then
-    bg foot --app-id=live-welcome --title=Install live-welcome
-fi

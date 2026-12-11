@@ -85,11 +85,12 @@ in
 
       # Login on the console: fish, which starts the desktop on tty1. On the
       # first login it puts the default configs in place (on Arch, /etc/skel).
+      # Not on the live ISO, which is text only (iso.nix).
       programs.fish.enable = true;
       users.defaultUserShell = pkgs.fish;
       programs.fish.interactiveShellInit = "set -g fish_greeting";   # no "Welcome to fish"
       programs.fish.loginShellInit = ''
-        if test (tty) = /dev/tty1; and test -z "$WAYLAND_DISPLAY"; and not test -e ~/.config/mbp
+        if test (tty) = /dev/tty1; and test -z "$WAYLAND_DISPLAY"; and not test -e ~/.config/mbp; and not test -e /etc/mbp-live
             MBP_QUIET=1 mbp-home-update
             source ~/.config/fish/conf.d/10-session.fish
         end

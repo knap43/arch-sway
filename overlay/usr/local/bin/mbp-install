@@ -23,7 +23,7 @@ else
     OFFLINE=0
     info "Checking internet connection"
     curl -fsS --max-time 10 -o /dev/null https://archlinux.org \
-        || die "No internet. Connect with the network icon in the bar, or run: nmtui"
+        || die "No internet. Connect with nmtui (W in the walkthrough), or plug in a cable."
 fi
 
 # ---- Firmware mode ----------------------------------------------------------

@@ -764,8 +764,6 @@ hl.bind("XF86AudioPrev",         run("playerctl previous"),      { locked = true
 hl.window_rule({ name = "float-pavucontrol", match = { class = "^(org.pulseaudio.pavucontrol|pavucontrol)$" },
                  float = true })
 hl.window_rule({ name = "float-nm-editor", match = { class = "^nm-connection-editor$" }, float = true })
-hl.window_rule({ name = "live-welcome", match = { class = "^live-welcome$" },
-                 float = true, size = "780 560", center = true })
 hl.window_rule({ name = "mbp-shortcuts", match = { class = "^mbp-shortcuts$" },
                  float = true, size = "820 640", center = true })
 hl.window_rule({ name = "suppress-maximize", match = { class = ".*" }, suppress_event = "maximize" })
