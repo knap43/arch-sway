@@ -2,7 +2,7 @@
 # Lock / suspend / log out / reboot / power off, picked from fuzzel (j / k or
 # the arrow keys, then Enter).
 choice=$(printf '%s\n' Lock Suspend "Log out" Reboot "Power off" \
-    | fuzzel --config=/usr/local/share/mbp/fuzzel-menu.ini --dmenu --prompt "Power: " --lines 5 --width 20) || exit 0
+    | fuzzel --config=/usr/local/share/mbp/fuzzel-menu.ini --dmenu --prompt "Power: " --lines 5) || exit 0
 
 # Under Hyprland, hyprshutdown asks every app to close first (so Zen and
 # friends exit cleanly instead of being killed), then quits and runs $1.

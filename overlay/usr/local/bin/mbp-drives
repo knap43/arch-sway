@@ -95,7 +95,9 @@ def choose(options, prompt):
     """One of {label: value}: the only one, or what the menu picks (None: none)."""
     if len(options) <= 1:
         return next(iter(options.values()), None)
-    cmd = ["fuzzel", "--dmenu", "--prompt", prompt, "--lines", str(len(options)), "--width", "40"]
+    # as wide as the longest line (drive names are long), up to 40 characters
+    width = min(40, max(len(prompt), *(len(k) for k in options)) + 2)
+    cmd = ["fuzzel", "--dmenu", "--prompt", prompt, "--lines", str(len(options)), "--width", str(width)]
     if os.path.isfile(MENU_CONFIG):
         cmd.insert(1, f"--config={MENU_CONFIG}")
     picked = subprocess.run(cmd, input="".join(k + "\n" for k in options), capture_output=True, text=True).stdout.strip()
