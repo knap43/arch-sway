@@ -53,7 +53,12 @@ COLUMN_EM = 34                         # the column's width, in ems of the text
 AUTOSAVE_MS = 1200
 
 # Colours until mbp-conf has written write.css (and outside this desktop): GTK's own.
+# No shadow or rounding of GTK's own: the compositor draws the border (and the
+# shadow, with shadows on). GTK's shadow would put an invisible margin around
+# the window, which Mango doesn't clip while it animates a resize: the window's
+# sides would run ahead of its border.
 BASE_CSS = """
+window.mbp-write, window.mbp-write.csd { box-shadow: none; margin: 0; border-radius: 0; outline: none; }
 textview.writing, textview.writing text { background: none; }
 .writing-status { font-size: 0.85em; opacity: 0.7; font-feature-settings: "tnum"; }
 """
@@ -654,6 +659,9 @@ class Window(Adw.ApplicationWindow):
         self.message_id = 0
         self.centering = 0
         self.add_css_class("mbp-write")
+        # No decorations of GTK's own (see BASE_CSS): not even the invisible edges it
+        # resizes by; the compositor resizes it.
+        self.set_decorated(False)
         self.set_default_size(900, 720)
 
         self.view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, justification=Gtk.Justification.LEFT,
