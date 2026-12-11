@@ -86,6 +86,11 @@ def set_accent(name=None):
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, start=None):
         super().__init__(application=app, title="Settings", default_width=1020, default_height=700)
+        # No decorations of GTK's own: its shadow and the invisible edges it resizes
+        # by put a margin around the window, which Mango doesn't clip while it
+        # animates a resize (the sides ran ahead of the border). The compositor
+        # draws the border and shadow, and resizes it.
+        self.set_decorated(False)
         self.flavour = compositor()
         self.conf = Conf(self)
         self.built = {}
