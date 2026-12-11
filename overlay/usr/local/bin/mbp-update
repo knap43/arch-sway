@@ -239,6 +239,26 @@ for r in "${added[@]}";   do note "added    ~/$r"; done
 for r in "${removed[@]}"; do note "removed  ~/$r"; done
 (( ${#updated[@]} + ${#added[@]} + ${#removed[@]} + ${#kept[@]} )) || note "Nothing changed."
 
+# ---- Background helpers -------------------------------------------------------
+# The session's long-running helpers keep the code they started with, so an
+# old layout daemon would put back the old gaps when the settings are applied
+# below. The new versions start in the session's environment, read from the
+# running copy (so this works from a terminal over SSH too).
+restart_helper() {    # cmdline pattern, command...
+    local pid; pid=$(pgrep -u "$UID" -f "$1" | head -1)
+    [[ -n $pid && -r /proc/$pid/environ ]] || return 0
+    shift
+    (
+        while IFS= read -r -d '' kv; do export "$kv"; done < "/proc/$pid/environ"
+        kill "$pid" 2>/dev/null && sleep 0.3
+        setsid "$@" >/dev/null 2>&1 < /dev/null &
+    )
+    note "restarted $*"
+}
+say "Restarting the desktop's helpers"
+restart_helper '/usr/local/bin/mbp-layout daemon$' mbp-layout daemon
+restart_helper '/usr/local/bin/mbp-battery-watch$' mbp-battery-watch
+
 # ---- Apply --------------------------------------------------------------------
 say "Applying your settings"
 mbp-conf generate
