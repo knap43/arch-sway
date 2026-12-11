@@ -13,6 +13,10 @@
 # It needs the internet (~600 MB of packages, LibreWolf and Tether), and can be
 # run again: it only adds what's missing. Afterwards, keep it current with
 # mbp-update, as on Arch. Environment: MBP_REPO=..., MBP_BRANCH=... (default main).
+#
+# The mini's Debian ISO (build-iso.sh) runs it by itself at the end of the
+# installation, inside the new system before its first start: then nothing
+# is started or reloaded, only set up for that start.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 export TMPDIR=/var/tmp     # /tmp is in memory; LibreWolf alone unpacks to ~300 MB
@@ -40,6 +44,8 @@ HOME_=$(getent passwd "$USER_" | cut -d: -f6)
 [[ -d $HOME_ ]] || die "$USER_'s home, $HOME_, is missing."
 # Run as the user, from their home: the working folder stays /root otherwise,
 # which they can't enter (find, in build.sh, fails on it)
+# Running on the system itself, or from the installer (no systemd running yet)
+RUNNING=0; [[ -d /run/systemd/system ]] && RUNNING=1
 as_user() { (cd "$HOME_" && runuser -u "$USER_" -- env HOME="$HOME_" TMPDIR="$TMPDIR" "$@"); }
 # Network steps, tried three times: a netbook's Wi-Fi drops out now and then
 retry() {
@@ -172,17 +178,19 @@ systemctl mask -q systemd-rfkill.service systemd-rfkill.socket      # TLP handle
 if pgrep -f 'sshd(-session)?: .*@' >/dev/null; then
     note "Remote login (SSH) stays on: you're using it. Turn it off in Settings → Network."
 else
-    systemctl disable -q --now ssh.service ssh.socket 2>/dev/null || true
+    systemctl disable -q $( ((RUNNING)) && echo --now) ssh.service ssh.socket 2>/dev/null || true
 fi
 # Security updates, installed by themselves each day
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 EOF
-systemctl daemon-reload
-systemctl start systemd-zram-setup@zram0.service 2>/dev/null || true
-sysctl -q --system
-systemctl restart systemd-journald     # its size limits (mbp-install-files put them in)
+if (( RUNNING )); then         # from the installer, the first start does all this
+    systemctl daemon-reload
+    systemctl start systemd-zram-setup@zram0.service 2>/dev/null || true
+    sysctl -q --system
+    systemctl restart systemd-journald     # its size limits (mbp-install-files put them in)
+fi
 
 # ---- Network -----------------------------------------------------------------------
 # The installer leaves the network to ifupdown (/etc/network/interfaces), which
