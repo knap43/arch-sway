@@ -431,7 +431,9 @@ def sway_vars(v):
            ("line", "line"), ("urgent", "urgent"))),
         f"set $border {v['BORDER_WIDTH']}",
         f"set $gaps_inner {v['GAPS']}",
-        f"set $gaps_outer {v['GAPS']}",
+        # sway puts the inner gap at the screen's edges too, and the outer one on
+        # top of it: 0 keeps windows one gap from the edges, in line with the bar
+        "set $gaps_outer 0",
     ]) + "\n"
 
 

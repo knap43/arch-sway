@@ -1067,12 +1067,15 @@ def tab_focus(n, output=""):
 
 # ---- sway: the daemon --------------------------------------------------------------------
 def gaps_wanted(ws):
-    """The same gaps in every layout (Settings → Appearance → Gaps)."""
+    """The same gaps in every layout (Settings → Appearance → Gaps): inner,
+    outer. sway puts the inner gap at the screen's edges too and adds the
+    outer one to it, so the outer is 0: windows keep one gap from the edges,
+    in line with the bar, as on Hyprland and Mango."""
     try:
         g = max(5, int(setting("GAPS", "10")))
     except ValueError:
         g = 10
-    return g, g
+    return g, 0
 
 
 def find_con(node, con_id, ws=None):
