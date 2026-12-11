@@ -38,7 +38,19 @@ USER_=${1:-$(awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ {prin
 [[ -n $USER_ ]] && id "$USER_" >/dev/null 2>&1 || die "No user to set up: give one, as in bash setup.sh NAME"
 HOME_=$(getent passwd "$USER_" | cut -d: -f6)
 [[ -d $HOME_ ]] || die "$USER_'s home, $HOME_, is missing."
-as_user() { runuser -u "$USER_" -- env HOME="$HOME_" TMPDIR="$TMPDIR" "$@"; }
+# Run as the user, from their home: the working folder stays /root otherwise,
+# which they can't enter (find, in build.sh, fails on it)
+as_user() { (cd "$HOME_" && runuser -u "$USER_" -- env HOME="$HOME_" TMPDIR="$TMPDIR" "$@"); }
+# Network steps, tried three times: a netbook's Wi-Fi drops out now and then
+retry() {
+    local n
+    for n in 1 2 3; do
+        "$@" && return 0
+        (( n < 3 )) && { warn "That failed; trying again in 10 seconds ($n of 3)"; sleep 10; }
+    done
+    return 1
+}
+export APT_OPTS="-o Acquire::Retries=5"
 say "Setting up the mini edition for $USER_"
 
 # ---- Package sources -----------------------------------------------------------
@@ -53,14 +65,15 @@ for f in /etc/apt/sources.list.d/*.sources; do
     [[ -f $f ]] || continue
     sed -i -E '/^Components:/ { / non-free-firmware( |$)/! s/$/ non-free-firmware/ }' "$f"
 done
-apt-get update -q | sed 's/^/   /'
+retry apt-get update -q $APT_OPTS | sed 's/^/   /'
 
 # ---- Packages ------------------------------------------------------------------
 # Without recommends: what's needed is listed, nothing else is pulled in
 LIST=$(mktemp)
 trap 'rm -f "$LIST"' EXIT
-if [[ -f $(dirname "${BASH_SOURCE[0]}")/packages ]]; then
-    cp "$(dirname "${BASH_SOURCE[0]}")/packages" "$LIST"
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+if [[ -f $HERE/packages ]]; then
+    cp "$HERE/packages" "$LIST"
 else
     command -v wget >/dev/null || apt-get install -y -q wget >/dev/null
     wget -qO "$LIST" "${REPO/github.com/raw.githubusercontent.com}/$BRANCH/editions/mini/debian/packages" \
@@ -68,7 +81,7 @@ else
 fi
 mapfile -t PKGS < <(sed -E 's/#.*//; s/[[:space:]]+$//; s/^[[:space:]]+//; /^$/d' "$LIST")
 say "Installing ${#PKGS[@]} packages"
-apt-get install -y -q --no-install-recommends "${PKGS[@]}" | grep -E '^(Need to get|After this|Setting up (sway|waybar|librewolf|fish) )' | sed 's/^/   /' || true
+apt-get install -y -q --no-install-recommends $APT_OPTS "${PKGS[@]}" | grep -E '^(Need to get|After this|Setting up (sway|waybar|librewolf|fish) )' | sed 's/^/   /' || true
 missing=()
 for p in "${PKGS[@]}"; do
     [[ $(dpkg-query -W -f '${db:Status-Status}' "$p" 2>/dev/null) == installed ]] || missing+=("$p")
@@ -81,14 +94,14 @@ done
 FONT_DIR=/usr/local/share/fonts/nerd-fonts-symbols
 if ! ls "$FONT_DIR"/SymbolsNerdFont*.ttf >/dev/null 2>&1; then
     say "Fetching the Nerd Font symbols"
-    read -r url sum < <(curl -fsSL https://api.github.com/repos/ryanoasis/nerd-fonts/releases/latest | python3 -c '
+    read -r url sum < <(curl -fsSL --retry 5 --retry-all-errors https://api.github.com/repos/ryanoasis/nerd-fonts/releases/latest | python3 -c '
 import json, sys
 for a in json.load(sys.stdin).get("assets", []):
     if a["name"] == "NerdFontsSymbolsOnly.tar.xz" and (a.get("digest") or "").startswith("sha256:"):
         print(a["browser_download_url"], a["digest"][7:]); break
 ') || true
     tarball=$(mktemp)
-    if [[ -n ${url-} ]] && curl -fsSL -o "$tarball" "$url" && echo "$sum  $tarball" | sha256sum -c --quiet - 2>/dev/null; then
+    if [[ -n ${url-} ]] && curl -fsSL --retry 5 --retry-all-errors -o "$tarball" "$url" && echo "$sum  $tarball" | sha256sum -c --quiet - 2>/dev/null; then
         install -d "$FONT_DIR"
         tar -xJf "$tarball" -C "$FONT_DIR" --wildcards 'SymbolsNerdFont*.ttf'
         chmod 644 "$FONT_DIR"/*.ttf
@@ -109,16 +122,17 @@ say "Fetching $REPO ($BRANCH)"
 as_user mkdir -p "$HOME_/.cache/mbp"
 if [[ -d $CLONE/.git ]]; then
     as_user git -C "$CLONE" remote set-url origin "$REPO"
-    as_user git -C "$CLONE" fetch -q origin "$BRANCH"
+    retry as_user git -C "$CLONE" fetch -q origin "$BRANCH" || die "Couldn't fetch $REPO; check the network and run this again."
     as_user git -C "$CLONE" checkout -q -f -B "$BRANCH" FETCH_HEAD
 else
-    as_user git clone -q --branch "$BRANCH" "$REPO" "$CLONE"
+    clone() { rm -rf "$CLONE"; as_user git clone -q --branch "$BRANCH" "$REPO" "$CLONE"; }
+    retry clone || die "Couldn't fetch $REPO; check the network and run this again."
 fi
 STAGE=$(as_user mktemp -d "$TMPDIR/mbp-setup.XXXXXX")
 trap 'rm -f "$LIST"; rm -rf "$STAGE"' EXIT
 say "Preparing the desktop's files"
-as_user bash "$CLONE/build.sh" --stage "$STAGE" mini 2>&1 | sed 's/^/   /' \
-    || die "Preparing the files failed; see above."
+stage() { as_user bash "$CLONE/build.sh" --stage "$STAGE" mini 2>&1 | sed 's/^/   /'; }
+retry stage || die "Preparing the files failed; see above."
 chmod 755 "$STAGE"
 say "Installing them"
 bash "$STAGE/usr/local/bin/mbp-install-files" "$STAGE" / | sed 's/^/   /'
