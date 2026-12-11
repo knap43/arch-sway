@@ -52,7 +52,8 @@ WALLPAPERS = "/usr/share/backgrounds/mbp"
 
 # Themes (Mod+T, mbp-theme): each sets the terminal colours, the accent colour
 # and the wallpaper together; the accent and wallpaper can still be changed
-# afterwards in Settings. Terminal colours: foot's [colors-dark], 0-7 then 8-15.
+# afterwards in Settings. Terminal colours: foot's [colors-dark] ([colors] before
+# foot 1.26), 0-7 then 8-15.
 # "light": the theme's light version, in place of those colours when
 # Settings → Appearance is Light (the wallpaper stays).
 THEMES = {
@@ -374,10 +375,23 @@ def theme(v):
     return t
 
 
+def foot_colours_section():
+    """foot 1.26 renamed [colors] to [colors-dark], and 1.28 dropped the old
+    name; Debian 13 has foot 1.21. Unknown versions get the new name."""
+    try:
+        out = subprocess.run(["foot", "--version"], capture_output=True, text=True, timeout=5).stdout
+        m = re.search(r"version: (\d+)\.(\d+)", out)
+        if m and (int(m[1]), int(m[2])) < (1, 26):
+            return "[colors]"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "[colors-dark]"
+
+
 def foot_colours(v):
     """The terminal's colours for the theme (foot.ini includes this file)."""
     t = theme(v)
-    lines = [f"# {HEADER}", "[colors-dark]", f"background={t['background']}", f"foreground={t['foreground']}",
+    lines = [f"# {HEADER}", foot_colours_section(), f"background={t['background']}", f"foreground={t['foreground']}",
              f"alpha={v['TERMINAL_OPACITY']}"]
     lines += [f"regular{i}={c}" for i, c in enumerate(t["colours"][:8])]
     lines += [f"bright{i}={c}" for i, c in enumerate(t["colours"][8:])]
