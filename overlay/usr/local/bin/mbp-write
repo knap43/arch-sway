@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Write: a quiet window for prose. The text sits in a centred column, each
-line centred in it, and nothing else on screen but, with vim-style keys
+"""Write: a quiet window for prose. The text sits in a column in the middle
+of the window, its lines starting at the column's left edge, and nothing else on screen but, with vim-style keys
 on, a dim line at the bottom with the mode (NORMAL, INSERT, VISUAL) or the
 : or / command being typed. A problem (a file that couldn't be saved)
 shows there for a moment too.
@@ -298,10 +298,18 @@ class Vim:
                 moved = view.forward_display_line(it) if key == "j" else view.backward_display_line(it)
                 if not moved:
                     break
-            y = view.get_iter_location(it).y
-            found, at = view.get_iter_at_location(self.goal_x, y)
-            if found:
-                it = at
+            # along the line it reached, to the goal's x: by x alone, which holds
+            # even before the lines above have their heights worked out
+            if not view.starts_display_line(it):
+                view.backward_display_line_start(it)
+            end = it.copy()
+            if not end.ends_line():
+                view.forward_display_line_end(end)
+            while it.compare(end) < 0:
+                r = view.get_iter_location(it)
+                if r.x + r.width / 2 > self.goal_x:
+                    break
+                it.forward_char()
             return it, True, False
         elif key == "w":
             for _ in range(count):
@@ -648,7 +656,7 @@ class Window(Adw.ApplicationWindow):
         self.add_css_class("mbp-write")
         self.set_default_size(900, 720)
 
-        self.view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, justification=Gtk.Justification.CENTER,
+        self.view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, justification=Gtk.Justification.LEFT,
                                  accepts_tab=True)
         self.view.add_css_class("writing")
         self.clamp = Adw.ClampScrollable(child=self.view)
