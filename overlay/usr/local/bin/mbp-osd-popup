@@ -18,7 +18,10 @@ RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 PIPE = os.path.join(RUNTIME, "wob.sock")
 CSS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp", "generated", "osd.css")
 WOB_INI = os.path.join(os.path.dirname(CSS), "wob.ini")
-LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
+# Arch's path, then Debian's (which has only the versioned name without -dev)
+LAYER_SHELL = next((p for p in ("/usr/lib/libgtk4-layer-shell.so",
+                                "/usr/lib/x86_64-linux-gnu/libgtk4-layer-shell.so.0") if os.path.exists(p)),
+                   "/usr/lib/libgtk4-layer-shell.so")
 SMALL_MEMORY_KB = 4608 * 1024        # 4.5 GiB: what a 4 GB machine reports, and less
 SHOWN_MS = 1100
 # Nerd Font symbols (ttf-nerd-fonts-symbols), as in the bar

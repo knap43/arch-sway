@@ -82,8 +82,8 @@ file core usr/share/polkit-1/actions/org.mbp.settings.policy 644
 file core usr/share/glib-2.0/schemas/90-mbp.gschema.override 644   # Mousepad defaults
 
 # The cheat sheet, the lock screen's layout, the short menus' fuzzel config,
-# the package list, flavour, edition (mini), version
-for f in README.md gtklock.ui fuzzel-menu.ini packages.system flavour edition version; do
+# the package lists (Arch's, and Debian's for mini), flavour, edition (mini), version
+for f in README.md gtklock.ui fuzzel-menu.ini packages.system packages.debian flavour edition version; do
     file core "usr/local/share/mbp/$f" 644
 done
 

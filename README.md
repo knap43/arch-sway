@@ -36,6 +36,30 @@ The desktop also comes for NixOS, as a module in this repo's flake (see [NixOS](
 It boots in BIOS mode, which the installer handles (GRUB). The edition is defined in
 `editions/mini`: `edition.conf`, `packages` (`-name` drops a shared package) and `overlay/`.
 
+#### On Debian
+
+The mini edition also comes for **Debian 13 (trixie)**, for a netbook you set up once and
+leave alone: a stable base, and security updates that install by themselves. Install Debian
+from the netinst image with only *standard system utilities* (no desktop), then, on the console:
+
+```sh
+su -
+wget https://raw.githubusercontent.com/knap43/arch-sway/main/editions/mini/debian/setup.sh
+bash setup.sh            # or: bash setup.sh NAME, for a user other than the first
+```
+
+It installs the packages in `editions/mini/debian/packages` (Debian's names, no recommends),
+puts the desktop's files in place the way `mbp-update` does, and sets up zram, earlyoom,
+unattended-upgrades, TLP and Bluetooth. Your user joins `wheel` (the administrators, as on
+Arch) and gets fish. The network moves from ifupdown to NetworkManager at the next start,
+along with the Wi-Fi network you chose in the installer. Restart, log in on tty1, and sway
+starts. `mbp-update` keeps it current, with apt instead of pacman.
+
+It differs from the Arch mini in Debian's versions (sway 1.10, Waybar 0.12, libadwaita 1.7),
+lxpolkit in place of polkit-gnome, Zathura's poppler backend in place of mupdf, Debian's own
+kew (without our search patch), and the Nerd Font symbols, which Debian doesn't package:
+`setup.sh` fetches the official release into `/usr/local/share/fonts`.
+
 ## Build (on your Arch machine)
 
 ```sh
@@ -457,6 +481,9 @@ overlay/                 files copied onto every flavour's root filesystem
 compositors/<flavour>/
   packages               the compositor and its bar
   overlay/               its config, fish autostart and (sway) workspace/window helpers
+editions/mini/           sway for 1 GB netbooks: edition.conf, packages (+/- the shared ones), overlay/
+  debian/setup.sh        the same edition on Debian 13: makes a netinst install into it
+  debian/packages        its packages, in Debian's names (also read by mbp-update there)
 flake.nix                NixOS: the module, packages, ISOs (iso-<flavour>), test VMs (vm-<flavour>)
 nix/
   module.nix             the desktop as a NixOS module (mbp.flavour, mbp.broadcomWifi, mbp.flatpakApps)

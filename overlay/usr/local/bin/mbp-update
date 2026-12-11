@@ -3,7 +3,7 @@
 #
 #   mbp-update            fetch, show what's new, ask, then update
 #   mbp-update --check    only show what's new
-#   mbp-update --yes      don't ask (pacman still asks about its own changes)
+#   mbp-update --yes      don't ask (pacman or apt still asks about its own changes)
 #   mbp-update --force    update even when the installed version is the newest
 #
 # It fetches the repo (MBP_REPO=..., branch MBP_BRANCH=..., default main) into
@@ -11,6 +11,8 @@
 # (and the bundled apps: Tether, RetroHub, toofan, the emulators, tiny-games,
 # Zen's extensions), and then:
 #   - installs packages the lists have gained, with a full system upgrade
+#     (pacman on Arch; apt on Debian, where the mini edition can be set up
+#     with editions/mini/debian/setup.sh)
 #     (packages they have dropped are only listed, with the command to remove them);
 #   - installs the new files with mbp-install-files, removing ones since dropped;
 #   - updates Zen (Flatpak);
@@ -43,13 +45,14 @@ for a in "$@"; do
         --check) check=1 ;;
         --yes|-y) yes=1 ;;
         --force) force=1 ;;
-        -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) die "unknown option $a (see mbp-update --help)" ;;
     esac
 done
 (( EUID != 0 )) || die "Run mbp-update as yourself, not as root: it updates your own configs too, and asks for your password when it needs it."
 [[ ! -f /etc/mbp-live ]] || die "This is the live system; mbp-update is for installed ones."
-command -v git >/dev/null || die "git is missing: sudo pacman -S git"
+DEBIAN=0; [[ -f /etc/debian_version ]] && DEBIAN=1
+command -v git >/dev/null || die "git is missing: $( ((DEBIAN)) && echo "sudo apt install git" || echo "sudo pacman -S git")"
 
 # ---- Fetch --------------------------------------------------------------------
 say "Fetching $REPO ($BRANCH)"
@@ -113,39 +116,58 @@ chmod 755 "$STAGE"
 
 # ---- Packages -----------------------------------------------------------------
 say "Packages"
-mapfile -t want < "$STAGE$SHARE/packages.system"
-mapfile -t missing < <(pacman -T "${want[@]}" 2>/dev/null || true)
-if (( ${#missing[@]} )); then
-    note "New: ${missing[*]}"
-    sudo pacman -Syu --needed "${missing[@]}"
-else
-    note "None new; upgrading the system."
-    sudo pacman -Syu
-fi
-# Arch packages with a patch of ours (pkgbuilds/): built and installed when
-# the repo has a version this system doesn't
-PKG_OUT=$(mktemp -d "$TMPDIR/mbp-pkgs.XXXXXX")
-bash "$CLONE/pkgbuilds/make.sh" --outdated "$PKG_OUT/built" > "$PKG_OUT/list" \
-    || { rm -rf "$PKG_OUT"; die "Building the patched packages failed."; }
-mapfile -t patched < "$PKG_OUT/list"
-if (( ${#patched[@]} )); then
-    note "Patched: ${patched[*]##*/}"
-    sudo pacman -U --ask 4 "${patched[@]}"   # --ask 4: yes to replacing Arch's version
-fi
-rm -rf "$PKG_OUT"
-# Dropped since the installed version; for a system installed before
-# mbp-update existed, every package the lists have ever dropped.
-old_list() {
-    if [[ -f $SHARE/packages.system ]]; then
-        cat "$SHARE/packages.system"
+if (( DEBIAN )); then
+    # Debian (the mini edition): its own list, in Debian's names
+    [[ -f $STAGE$SHARE/packages.debian ]] || die "The repo has no Debian package list for ${edition:-$flavour}."
+    mapfile -t want < "$STAGE$SHARE/packages.debian"
+    installed() { [[ $(dpkg-query -W -f '${db:Status-Status}' "$1" 2>/dev/null) == installed ]]; }
+    missing=()
+    for p in "${want[@]}"; do installed "$p" || missing+=("$p"); done
+    sudo apt-get update -q | sed 's/^/   /'
+    if (( ${#missing[@]} )); then
+        note "New: ${missing[*]}"
+        sudo apt-get install --no-install-recommends "${missing[@]}"
     else
-        git -C "$CLONE" log -p --format= -- packages.system "compositors/$flavour/packages" ${edition:+"editions/$edition/packages"} \
-            | sed -nE 's/^-([^-#[:space:]][^#[:space:]]*).*/\1/p'
+        note "None new; upgrading the system."
     fi
-}
+    sudo apt-get upgrade
+    old_list() { cat "$SHARE/packages.debian" 2>/dev/null || true; }
+else
+    mapfile -t want < "$STAGE$SHARE/packages.system"
+    mapfile -t missing < <(pacman -T "${want[@]}" 2>/dev/null || true)
+    if (( ${#missing[@]} )); then
+        note "New: ${missing[*]}"
+        sudo pacman -Syu --needed "${missing[@]}"
+    else
+        note "None new; upgrading the system."
+        sudo pacman -Syu
+    fi
+    # Arch packages with a patch of ours (pkgbuilds/): built and installed when
+    # the repo has a version this system doesn't
+    PKG_OUT=$(mktemp -d "$TMPDIR/mbp-pkgs.XXXXXX")
+    bash "$CLONE/pkgbuilds/make.sh" --outdated "$PKG_OUT/built" > "$PKG_OUT/list" \
+        || { rm -rf "$PKG_OUT"; die "Building the patched packages failed."; }
+    mapfile -t patched < "$PKG_OUT/list"
+    if (( ${#patched[@]} )); then
+        note "Patched: ${patched[*]##*/}"
+        sudo pacman -U --ask 4 "${patched[@]}"   # --ask 4: yes to replacing Arch's version
+    fi
+    rm -rf "$PKG_OUT"
+    # Dropped since the installed version; for a system installed before
+    # mbp-update existed, every package the lists have ever dropped.
+    old_list() {
+        if [[ -f $SHARE/packages.system ]]; then
+            cat "$SHARE/packages.system"
+        else
+            git -C "$CLONE" log -p --format= -- packages.system "compositors/$flavour/packages" ${edition:+"editions/$edition/packages"} \
+                | sed -nE 's/^-([^-#[:space:]][^#[:space:]]*).*/\1/p'
+        fi
+    }
+    installed() { pacman -Qq "$1" >/dev/null 2>&1; }
+fi
 dropped=()
 while IFS= read -r p; do
-    pacman -Qq "$p" >/dev/null 2>&1 && dropped+=("$p")
+    installed "$p" && dropped+=("$p")
 done < <(comm -23 <(old_list | sort -u) <(printf '%s\n' "${want[@]}" | sort -u))
 
 # ---- System files -------------------------------------------------------------
@@ -235,7 +257,7 @@ if (( ${#dropped[@]} )); then
     warn "No longer in the package lists, but still installed:"
     note "${dropped[*]}"
     note "Remove them, if you don't use them yourself, with:"
-    note "  sudo pacman -Rns ${dropped[*]}"
+    if (( DEBIAN )); then note "  sudo apt purge ${dropped[*]}"; else note "  sudo pacman -Rns ${dropped[*]}"; fi
 fi
 echo
 note "Some changes (new services, the keyboard layout) apply from your next login."

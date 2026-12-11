@@ -35,7 +35,9 @@ case ${1-} in
         ;;
     ssh)
         [[ ${2-} =~ ^(on|off)$ ]] || die "ssh on|off"
-        [[ -f /usr/lib/systemd/system/sshd.service ]] || die "openssh isn't installed"
+        unit=sshd.service                                   # Arch; Debian names it ssh.service
+        [[ -f /usr/lib/systemd/system/$unit ]] || unit=ssh.service
+        [[ -f /usr/lib/systemd/system/$unit ]] || die "openssh isn't installed"
         if [[ $2 == on ]]; then
             mkdir -p /etc/ssh/sshd_config.d
             printf '%s\n' "# Written by Desktop Settings (mbp-settings): keys only, never passwords" \
@@ -43,10 +45,10 @@ case ${1-} in
                 "AuthenticationMethods publickey" "PermitRootLogin no" > /etc/ssh/sshd_config.d/50-mbp.conf
             ssh-keygen -A >/dev/null     # this computer's own keys (made on sshd's first start, after this check)
             sshd -t || die "sshd's configuration has an error"
-            systemctl enable sshd.service >/dev/null 2>&1
-            systemctl restart sshd.service
+            systemctl enable "$unit" >/dev/null 2>&1
+            systemctl restart "$unit"
         else
-            systemctl disable --now sshd.service >/dev/null 2>&1
+            systemctl disable --now "$unit" >/dev/null 2>&1
         fi
         ;;
     adduser)

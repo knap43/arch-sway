@@ -29,7 +29,13 @@ icons=$(sed -n 's/^gtk-icon-theme-name=//p' ~/.config/gtk-3.0/settings.ini 2>/de
 gsettings set org.gnome.desktop.interface text-scaling-factor "$(mbp-conf get TEXT_SCALE 2>/dev/null || echo 1)" 2>/dev/null
 
 bg mako
-bg /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+# the password prompt for system changes: polkit-gnome's agent, or lxpolkit on
+# Debian, which has no polkit-gnome
+if [[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]]; then
+    bg /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
+else
+    bg lxpolkit
+fi
 bg wl-paste --watch cliphist store
 # mounts drives as they're plugged in, and says so; no tray icon: the bar has
 # its own (custom/drives, mbp-drives)

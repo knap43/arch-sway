@@ -150,6 +150,11 @@ cp -a "$HERE/overlay/." "$ROOT/"
 cp -a "$FLAVOUR_DIR/overlay/." "$ROOT/"
 [[ -n $EDITION ]] && cp -a "$EDITION_DIR/overlay/." "$ROOT/"
 pkg_list | install -Dm644 /dev/stdin "$ROOT/usr/local/share/mbp/packages.system"
+# The edition on Debian (mini: debian/setup.sh): its own package list, for mbp-update
+if [[ -f ${EDITION_DIR:-/nonexistent}/debian/packages ]]; then
+    sed -E 's/#.*//; s/[[:space:]]+$//; s/^[[:space:]]+//; /^$/d' "$EDITION_DIR/debian/packages" \
+        | install -Dm644 /dev/stdin "$ROOT/usr/local/share/mbp/packages.debian"
+fi
 # Marks the live system (the installer doesn't copy it); holds the flavour.
 iso && echo "$FLAVOUR" > "$ROOT/etc/mbp-live"
 install -Dm644 "$HERE/README.md" "$ROOT/usr/local/share/mbp/README.md"
