@@ -113,6 +113,8 @@ files_in core etc/xkb 644
 file core etc/polkit-1/rules.d/50-mbp-networkmanager.rules 644
 file core etc/udev/rules.d/60-mbp-external-writeback.rules 644   # copies to sticks finish for real
 file core etc/xdg/user-dirs.conf 644
+# The system log's size limits, where the edition has them (mini: 1 GB of memory)
+file core etc/systemd/journald.conf.d/50-mbp-mini.conf 644
 
 # Emulators unpacked from AppImages (DuckStation, PCSX2)
 for e in "${EMUS[@]}"; do

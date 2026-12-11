@@ -24,7 +24,8 @@ The desktop also comes for NixOS, as a module in this repo's flake (see [NixOS](
   GTK 4 apps draw with cairo.
 - **Memory.** zram as large as memory (zstd), the matching kernel settings
   (`/etc/sysctl.d/99-mbp-mini.conf`), and earlyoom, which closes the biggest app before memory
-  runs out instead of letting the machine stall.
+  runs out instead of letting the machine stall. The system log keeps to 16 MB in memory and
+  50 MB on disk (`/etc/systemd/journald.conf.d/50-mbp-mini.conf`).
 - **Browser.** LibreWolf instead of Zen and Flatpak, from its release tarball in `/opt/librewolf`,
   tuned in `librewolf.cfg` for 1 GB (fewer content processes, software WebRender, no hardware
   video decoding; all changeable in `about:config`). `mbp-update --force` fetches its newest release.

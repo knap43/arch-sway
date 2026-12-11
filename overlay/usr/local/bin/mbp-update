@@ -176,6 +176,8 @@ cp -a /etc/skel/. "$OLD_SKEL/" 2>/dev/null || true
 sudo bash "$STAGE/usr/local/bin/mbp-install-files" "$STAGE" / | sed 's/^/   /'
 sudo glib-compile-schemas /usr/share/glib-2.0/schemas
 sudo systemctl daemon-reload
+# the system log's size limits (mini), when they're there: journald reads them only at its start
+[[ -f /etc/systemd/journald.conf.d/50-mbp-mini.conf ]] && sudo systemctl restart systemd-journald
 systemctl --user daemon-reload 2>/dev/null || true
 
 # ---- Zen ----------------------------------------------------------------------

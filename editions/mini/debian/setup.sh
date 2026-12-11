@@ -168,6 +168,7 @@ EOF
 systemctl daemon-reload
 systemctl start systemd-zram-setup@zram0.service 2>/dev/null || true
 sysctl -q --system
+systemctl restart systemd-journald     # its size limits (mbp-install-files put them in)
 
 # ---- Network -----------------------------------------------------------------------
 # The installer leaves the network to ifupdown (/etc/network/interfaces), which
