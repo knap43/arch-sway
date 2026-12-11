@@ -39,16 +39,20 @@ xdg-desktop-portal-gtk
 xdg-utils
 lxpolkit                 # the polkit agent: Debian has no polkit-gnome
 polkitd
+pkexec                   # Settings makes system changes through it (a package of its own on Debian)
 dconf-gsettings-backend
 dconf-cli
 libglib2.0-bin           # gsettings
 zenity
+libgtk-3-bin             # gtk-launch, for mbp-browser
+gtk-update-icon-cache    # mbp-icons
 
 # Sound, network, Bluetooth, power, memory
 pipewire
 pipewire-pulse
 pipewire-alsa
 wireplumber
+pipewire-bin             # pw-dump, for Settings → Sound
 pavucontrol
 network-manager
 network-manager-applet
