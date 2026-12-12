@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # (Re)starts swayidle with the times from the desktop settings (mbp-settings,
 # "Power & idle"): lock, screen off and suspend, each 0 = never. Suspend can
-# happen always, only on battery (mbp-suspend-if-battery) or never.
+# happen always, only on battery (mbp-suspend-if-battery) or never; the screen
+# locks before any suspend unless LOCK_ON_SUSPEND is off.
 pkill -x '\.?swayidle(-wrap.*)?'
 
 get() { mbp-conf get "$1" 2>/dev/null; }
-lock=$(get LOCK_MIN) off=$(get SCREEN_OFF_MIN) susp=$(get SUSPEND_MIN) when=$(get SUSPEND_WHEN)
+lock=$(get LOCK_MIN) off=$(get SCREEN_OFF_MIN) susp=$(get SUSPEND_MIN) when=$(get SUSPEND_WHEN) sleeplock=$(get LOCK_ON_SUSPEND)
 
 if [[ -n ${SWAYSOCK-} ]]; then
     screen_off='swaymsg "output * power off"' screen_on='swaymsg "output * power on"'
@@ -22,5 +23,6 @@ if (( ${susp:-15} > 0 )); then
         battery) args+=(timeout $((susp * 60)) mbp-suspend-if-battery) ;;
     esac
 fi
-args+=(before-sleep mbp-lock lock mbp-lock)   # lock: loginctl lock-session
+[[ ${sleeplock:-on} == on ]] && args+=(before-sleep mbp-lock)
+args+=(lock mbp-lock)   # loginctl lock-session (e.g. the lid set to lock)
 exec swayidle "${args[@]}"

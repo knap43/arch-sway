@@ -177,6 +177,8 @@ SCHEMA = [
     ("SUSPEND_MIN", "Power & idle", "Suspend after (minutes, 0 = never)", "int", "15", (0, 240), ""),
     ("SUSPEND_WHEN", "Power & idle", "Suspend when idle", "choice", "battery", ["battery", "always", "never"],
      "battery: only when the charger is unplugged."),
+    ("LOCK_ON_SUSPEND", "Power & idle", "Lock the screen when suspending", "bool", "on", None,
+     "Off: waking from suspend goes straight back to the desktop."),
 ]
 BY_KEY = {s[0]: s for s in SCHEMA}
 

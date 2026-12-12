@@ -114,6 +114,7 @@ def power(win, conf):
     g.add(spin_row(conf, "SUSPEND_MIN", "Suspend after"))
     g.add(combo_row(conf, "SUSPEND_WHEN", {"battery": "Only on battery", "always": "Always", "never": "Never"},
                     "Suspend when idle"))
+    g.add(switch_row(conf, "LOCK_ON_SUSPEND"))
 
     g = group(p, "Lid")
     lid = root_combo(win, "When the lid is closed", "Asks for your password to change", LID, lid_action(),
