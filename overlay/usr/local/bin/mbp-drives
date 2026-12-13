@@ -8,6 +8,8 @@ one is plugged in (custom/drives, in waybar/tabs.jsonc).
   mbp-drives open    click: opens the drive in Thunar, mounting it if needed
   mbp-drives eject   right-click: unmounts the drive and powers it off, so it
                      can be pulled out
+  mbp-drives link    make ~/External the link to where drives are mounted
+                     (also at login, and whenever drives change)
 With several drives (or a drive with several partitions) a menu asks which.
 udiskie (mbp-session-start) mounts what's plugged in and says so."""
 import json
@@ -51,7 +53,30 @@ def name(part, disk):
     return part.get("label") or model or os.path.basename(part["path"])
 
 
+MEDIA = f"/run/media/{os.environ.get('USER') or os.getlogin()}"
+EXTERNAL = os.path.expanduser("~/External")
+
+
+def link_external():
+    """udisks mounts drives in /run/media/$USER/<label>, and can't be told
+    otherwise: ~/External is a link to it, so they show as ~/External/<label>.
+    An empty folder in its place goes; one with anything in it stays."""
+    try:
+        if os.path.islink(EXTERNAL):
+            if os.readlink(EXTERNAL) == MEDIA:
+                return
+            os.remove(EXTERNAL)
+        elif os.path.isdir(EXTERNAL):
+            os.rmdir(EXTERNAL)                   # OSError if not empty: left alone
+        elif os.path.exists(EXTERNAL):
+            return                               # a file of that name: left alone
+        os.symlink(MEDIA, EXTERNAL)
+    except OSError:
+        pass
+
+
 def state():
+    link_external()                              # called whenever drives change
     found = drives()
     if not found:
         return {"text": ""}                                  # hidden
@@ -122,9 +147,9 @@ def open_drive():
             return
         where = m.group(1)
     # As ~/External/<label>, through the link mbp-session-start makes
-    media, home = f"/run/media/{os.environ.get('USER', '')}", os.path.expanduser("~/External")
-    if where.startswith(media + "/") and os.path.realpath(home) == media:
-        where = home + where[len(media):]
+    link_external()
+    if where.startswith(MEDIA + "/") and os.path.realpath(EXTERNAL) == MEDIA:
+        where = EXTERNAL + where[len(MEDIA):]
     subprocess.Popen(["thunar", where], start_new_session=True)
 
 
@@ -163,6 +188,8 @@ def main(argv):
         open_drive()
     elif cmd == "eject":
         eject()
+    elif cmd == "link":
+        link_external()
     else:
         sys.exit(__doc__)
 

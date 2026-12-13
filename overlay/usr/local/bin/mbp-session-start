@@ -32,11 +32,9 @@ bg mako
 # the password prompt for system changes: polkit-gnome's agent
 bg /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 bg wl-paste --watch cliphist store
-# udisks mounts drives in /run/media/$USER/<label>; ~/External is a link to it,
-# so they show as ~/External/<label>. A real folder of that name is left alone.
-media=/run/media/$USER
-[[ -L ~/External || ! -e ~/External ]] && [[ $(readlink ~/External) != "$media" ]] &&
-    ln -sfn "$media" ~/External
+# ~/External: a link to where udisks mounts drives (mbp-drives link; the bar
+# checks it again whenever drives change)
+mbp-drives link 2>/dev/null
 # mounts drives as they're plugged in, and says so; no tray icon: the bar has
 # its own (custom/drives, mbp-drives)
 bg udiskie --no-tray
