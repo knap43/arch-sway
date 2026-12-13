@@ -121,6 +121,10 @@ def open_drive():
             notify(f"Couldn't mount {name(p, {})}: {(r.stderr if r else '').strip()}", urgent=True)
             return
         where = m.group(1)
+    # As ~/External/<label>, through the link mbp-session-start makes
+    media, home = f"/run/media/{os.environ.get('USER', '')}", os.path.expanduser("~/External")
+    if where.startswith(media + "/") and os.path.realpath(home) == media:
+        where = home + where[len(media):]
     subprocess.Popen(["thunar", where], start_new_session=True)
 
 
