@@ -23,6 +23,8 @@ set -euo pipefail
 # Temporary files on the disk: /tmp is in memory, at most half of it, and the
 # new files (LibreWolf alone ~300 MB unpacked) don't fit there on 1 GB machines
 export TMPDIR=/var/tmp
+# git prints straight to the terminal: no pager waiting for q in the middle
+export GIT_PAGER=cat
 
 REPO=${MBP_REPO:-https://github.com/knap43/arch-sway}
 BRANCH=${MBP_BRANCH:-main}
