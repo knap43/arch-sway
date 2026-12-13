@@ -72,7 +72,9 @@ if [[ $old == "$new" ]]; then
 elif [[ -n $old ]] && git -C "$CLONE" cat-file -e "$old^{commit}" 2>/dev/null; then
     n=$(git -C "$CLONE" rev-list --count "$old..$new")
     note "Installed: ${old:0:7}; newest: ${new:0:7}, $n commit$( ((n == 1)) || echo s) later:"
-    git -C "$CLONE" log --format="     $dim%h$off %s" "$old..$new" | head -40
+    # -n 40, not | head: head closing the pipe early kills git (SIGPIPE),
+    # and pipefail would end the script here without a word
+    git -C "$CLONE" log -n 40 --format="     $dim%h$off %s" "$old..$new"
     (( n <= 40 )) || note "     … and $((n - 40)) more"
 else
     note "Installed version unknown (installed before mbp-update existed); newest: ${new:0:7}."
@@ -85,7 +87,7 @@ fi
 flavour=$(cat "$SHARE/flavour" 2>/dev/null || true)
 if [[ -z $flavour ]]; then
     for f in mango sway; do
-        pkg=$(sed -E 's/#.*//; /^[[:space:]]*$/d' "$CLONE/compositors/$f/packages" | head -1 | tr -d '[:space:]')
+        pkg=$(sed -nE 's/#.*//; /^[[:space:]]*$/d; p; q' "$CLONE/compositors/$f/packages" | tr -d '[:space:]')
         pacman -Qq "$pkg" >/dev/null 2>&1 && { flavour=$f; break; }
     done
     [[ -n $flavour ]] || die "Couldn't tell which flavour this is (mango or sway)."
@@ -227,7 +229,7 @@ for r in "${removed[@]}"; do note "removed  ~/$r"; done
 # below. The new versions start in the session's environment, read from the
 # running copy (so this works from a terminal over SSH too).
 restart_helper() {    # cmdline pattern, command...
-    local pid; pid=$(pgrep -u "$UID" -f "$1" | head -1)
+    local pid; pid=$(pgrep -o -u "$UID" -f "$1" || true)
     [[ -n $pid && -r /proc/$pid/environ ]] || return 0
     shift
     (
