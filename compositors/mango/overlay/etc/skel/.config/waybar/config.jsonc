@@ -1,6 +1,6 @@
 // Waybar for the mango flavour; shared look in ~/.config/waybar/style.css
 {
-    // the tabs (custom/tab#0 ...), shared by the three flavours
+    // the tabs (custom/tab#0 ...), shared by both flavours
     "include": ["~/.config/waybar/tabs.jsonc", "~/.config/mbp/generated/waybar.jsonc"],
     // style.css and what it imports reload by themselves when they change
     // (the theme's colours, the islands on floating workspaces)

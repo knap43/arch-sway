@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The workspace's layout, the same way in sway, Hyprland and Mango: tiled,
+"""The workspace's layout, the same way in sway and Mango: tiled,
 tabbed, or floating, the floating mode none of them has as such: every
 window on the workspace floats, and so do windows opened on it or moved to
 it, until it's switched back to tabbed or tiled.
@@ -25,11 +25,11 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
                         floating mode, leaves it when a layout key is pressed
                         there; sway: gaps only in tiled mode. Started by
-                        mbp-session-start, once. (Hyprland's config does all this.)
+                        mbp-session-start, once.
                         Errors go to $XDG_RUNTIME_DIR/mbp-layout.log.
 
 Which workspaces are in floating mode is kept in $XDG_RUNTIME_DIR/mbp-floating
-(sway: workspace names, Hyprland: workspace ids, Mango: monitor:tag).
+(sway: workspace names, Mango: monitor:tag).
 
 The daemon also gives a window that opens floating the size the program's
 last floating window had when it closed. Kept, across sessions, in
@@ -38,8 +38,7 @@ first window counts: one that opens while the same process has another
 window open (a dialog, or a second window) keeps its own size and isn't
 remembered, since no compositor here says which windows are dialogs. A
 size is only taken from a window that has stayed floating since the last
-event, so a tiled size never passes for a floating one. (Hyprland's config
-does this itself, in the same file.)
+event, so a tiled size never passes for a floating one.
 """
 import fcntl, json, os, select, signal, socket, struct, subprocess, sys, time, traceback
 
@@ -57,8 +56,6 @@ MENU_CONFIG = "/usr/local/share/mbp/fuzzel-menu.ini"
 def compositor():
     if os.environ.get("SWAYSOCK"):
         return "sway"
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         return "mango"
     return None
@@ -315,30 +312,6 @@ def sway_set(target):
             swaymsg(f"[con_id={tiled[0]['id']}] layout {layout}")
 
 
-# ---- Hyprland ----------------------------------------------------------------------
-def hyprctl_json(what):
-    return load(out("hyprctl", "-j", what), {} if what.startswith("active") else [])
-
-
-def hypr_mode():
-    ws = hyprctl_json("activeworkspace")
-    wid = ws.get("id")
-    if wid is None:
-        return None
-    if is_floating(str(wid)):
-        return "floating"
-    tiled = [c for c in hyprctl_json("clients")
-             if c.get("mapped", True) and (c.get("workspace") or {}).get("id") == wid and not c.get("floating")]
-    if not tiled:
-        return default_mode()
-    grouped = [c.get("grouped") or [] for c in tiled]
-    return "tabbed" if all(g and len(g) == len(tiled) for g in grouped) else "tiled"
-
-
-def hypr_run(cmd):
-    subprocess.run(["hyprctl", "eval", f'mbp_layout("{cmd}")'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
 # ---- Mango --------------------------------------------------------------------------
 def find(node, key):
     """Every object in a reply that has key (monitors: layout_symbol, clients: appid)."""
@@ -455,8 +428,6 @@ def current():
     if wm == "sway":
         ws = sway_workspace()
         return ws and sway_mode(ws)
-    if wm == "hyprland":
-        return hypr_mode()
     if wm == "mango":
         return mango_mode()
     return None
@@ -525,7 +496,7 @@ def set_mode(target):
     if target == "toggle":
         target = "tiled" if mode == "tabbed" else "tabbed"
     if target in ("cycle", "float"):
-        if wm != "hyprland" and not windows_here():
+        if not windows_here():
             # An empty workspace: nothing to arrange, only floating mode to switch.
             key = workspace_key()
             if key:
@@ -538,8 +509,6 @@ def set_mode(target):
         ensure_daemon()
     if wm == "sway":
         sway_set(target)
-    elif wm == "hyprland":
-        hypr_run(target)
     elif wm == "mango":
         mango_set(target)
 
@@ -582,14 +551,6 @@ def events():
         return stream("swaymsg", "-t", "subscribe", "-m", '["window","workspace","binding","tick"]')
     if wm == "mango":
         return stream("mmsg", "watch", "all-monitors")
-    if wm == "hyprland":
-        sig = os.environ["HYPRLAND_INSTANCE_SIGNATURE"]
-        for base in (os.path.join(RUNTIME, "hypr"), "/tmp/hypr"):
-            path = os.path.join(base, sig, ".socket2.sock")
-            if os.path.exists(path):
-                s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-                s.connect(path)
-                return Lines(s)
     return None
 
 
@@ -680,24 +641,6 @@ def sway_tabs(output):
     return [(w["id"], w.get("name") or "", sway_app(w), w["id"] == last) for w in wins if "pid" in w]
 
 
-def hypr_tabs(output):
-    """As sway_tabs: a tab group's tabs, or else every window on the workspace."""
-    mon = next((m for m in hyprctl_json("monitors") if m.get("name") == output), None)
-    wid = mon and (mon.get("activeWorkspace") or {}).get("id")
-    if wid is None:
-        return []
-    every = [c for c in hyprctl_json("clients") if c.get("mapped", True)
-             and (c.get("workspace") or {}).get("id") == wid]
-    clients = [c for c in every if not c.get("floating")]
-    group = (clients[0].get("grouped") or []) if clients else []
-    if not is_floating(str(wid)) and group and all(c.get("address") in group for c in clients):
-        by_addr = {c["address"]: c for c in clients}
-        return [(a, by_addr[a].get("title") or "", by_addr[a].get("class") or "", not by_addr[a].get("hidden"))
-                for a in group if a in by_addr]
-    last = min(every, key=lambda c: c.get("focusHistoryID", 1 << 30))["address"] if every else None
-    return [(c["address"], c.get("title") or "", c.get("class") or "", c["address"] == last) for c in every]
-
-
 def mango_tabs(output, seen_focus):
     """[(window id, title, program, shown)]: a tabbed workspace's tabs, or else every
     window on it. seen_focus: workspace -> the window last focused there (an
@@ -734,8 +677,7 @@ def waybar_pid():
     pid = os.getppid()
     while pid > 1:
         try:
-            # NixOS runs it through a wrapper: .waybar-wrapped
-            if open(f"/proc/{pid}/comm").read().strip() in ("waybar", ".waybar-wrapped"):
+            if open(f"/proc/{pid}/comm").read().strip() == "waybar":
                 return pid
             pid = int(open(f"/proc/{pid}/stat").read().rsplit(")", 1)[1].split()[1])
         except (OSError, ValueError, IndexError):
@@ -852,8 +794,6 @@ def outputs():
     wm = compositor()
     if wm == "sway":
         return [o["name"] for o in sway_get("get_outputs", []) if o.get("active")]
-    if wm == "hyprland":
-        return [m["name"] for m in hyprctl_json("monitors") if m.get("name")]
     if wm == "mango":
         return [m["name"] for m in find(mmsg_get("all-monitors", []), "layout_symbol")
                 if m.get("name")]
@@ -937,8 +877,7 @@ def bar():
         mmsg_round()
         changed = set()
         for output in outputs():
-            tabs = (sway_tabs(output) if wm == "sway" else hypr_tabs(output) if wm == "hyprland"
-                    else mango_tabs(output, seen_focus))
+            tabs = sway_tabs(output) if wm == "sway" else mango_tabs(output, seen_focus)
             spaces = mango_workspaces(output) if wm == "mango" else None
             before = shown.get(output, (None, None))
             if (tabs, spaces) != before:
@@ -1004,8 +943,6 @@ def monitors():
     if wm == "sway":
         mons = [(o["rect"]["x"], o["rect"]["y"], o["name"], bool(o.get("focused")))
                 for o in sway_get("get_outputs", []) if o.get("active")]
-    elif wm == "hyprland":
-        mons = [(m.get("x", 0), m.get("y", 0), m["name"], bool(m.get("focused"))) for m in hyprctl_json("monitors")]
     elif wm == "mango":
         mons = [(m.get("x", 0), m.get("y", 0), m["name"], bool(m.get("active")))
                 for m in find(mmsg_get("all-monitors", []), "layout_symbol") if m.get("name")]
@@ -1025,8 +962,6 @@ def other_monitor(move=False):
     wm = compositor()
     if wm == "sway":
         swaymsg(*([f"move container to output {name}"] if move else []), f"focus output {name}")
-    elif wm == "hyprland":
-        out("hyprctl", "dispatch", "movewindow" if move else "focusmonitor", f"mon:{name}" if move else name)
     elif wm == "mango":
         if move:
             mmsg_dispatch(f"tagmon,{name}")
@@ -1035,14 +970,12 @@ def other_monitor(move=False):
 
 def pointer_output():
     """The display the pointer is on (a click on a bar is on its display);
-    sway and Hyprland: the focused one."""
+    sway: the focused one."""
     wm = compositor()
     if wm == "mango":
         return load(out("mmsg", "get", "cursorpos"), {}).get("monitor", "")
     if wm == "sway":
         return next((o.get("name", "") for o in sway_get("get_outputs", []) if o.get("focused")), "")
-    if wm == "hyprland":
-        return next((m.get("name", "") for m in hyprctl_json("monitors") if m.get("focused")), "")
     return ""
 
 
@@ -1060,9 +993,6 @@ def tab_focus(n, output=""):
         swaymsg(f"[con_id={ident}] focus")
     elif wm == "mango" and ident.isdigit():
         mmsg_dispatch("focusid", f"client,{ident}")
-    elif wm == "hyprland" and ident.startswith("0x") and all(ch in "0123456789abcdefx" for ch in ident):
-        subprocess.run(["hyprctl", "eval", f'mbp_focus("{ident}")'],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 # ---- sway: the daemon --------------------------------------------------------------------
@@ -1070,7 +1000,7 @@ def gaps_wanted(ws):
     """The same gaps in every layout (Settings → Appearance → Gaps): inner,
     outer. sway puts the inner gap at the screen's edges too and adds the
     outer one to it, so the outer is 0: windows keep one gap from the edges,
-    in line with the bar, as on Hyprland and Mango."""
+    in line with the bar, as on Mango."""
     try:
         g = max(5, int(setting("GAPS", "10")))
     except ValueError:
@@ -1406,7 +1336,7 @@ def main(argv):
         ws_view(int(argv[1]), argv[2] if len(argv) > 2 else "")
     elif cmd == "daemon":
         if wm not in ("sway", "mango"):
-            return                       # Hyprland's config does it itself
+            return
         # One per session: mbp-session-start starts it.
         os.makedirs(RUNTIME, exist_ok=True)
         lock = open(os.path.join(RUNTIME, "mbp-layout.lock"), "w")

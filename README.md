@@ -1,25 +1,24 @@
-# mbp — Arch Linux ISOs with sway, Hyprland or Mango
+# mbp — Arch Linux ISOs with Mango, and sway for netbooks
 
 Live USBs that boot straight into a configured tiling session, plus a one-shot installer
 that puts the same system on the internal disk. Made for the 2011 MacBook Pro 13″
 (A1278 / MacBookPro8,1) and the ThinkPad T460s, and fine on most Intel laptops.
 
-There are three flavours. Each has the same apps, keys and look; only the compositor differs.
-The desktop also comes for NixOS, as a module in this repo's flake (see [NixOS](#nixos)).
+There are two builds. They have the same keys, look and Settings; the mini is trimmed for small machines.
 
-| Flavour | Compositor | New workspaces open | Bar |
-|---|---|---|---|
-| `sway` (default) | sway | tabbed | Waybar |
-| `hyprland` | Hyprland 0.57 (Lua config) | tabbed | Waybar |
-| `mango` | Mango (mangowm) 0.18 | scrolling | Waybar |
+| Build | Compositor | For | New workspaces open | Bar |
+|---|---|---|---|---|
+| `mango` (default) | Mango (mangowm) 0.19 | the laptops above, most Intel laptops | scrolling | Waybar |
+| `mini` | sway | 1 GB netbooks (below) | tabbed | Waybar |
 
 ### The mini edition
 
-`./build.sh mini` makes `sway` for netbooks with 1 GB of memory and old graphics, such as the
-**Dell Inspiron Mini 1018** (Atom N455, GMA 3150). Keys, look and Settings are the same; it differs in:
+`./build.sh mini` makes a sway desktop for netbooks with 1 GB of memory and old graphics, such as the
+**Dell Inspiron Mini 1018** (Atom N455, GMA 3150). Keys, look and Settings are the same as the full
+build's; it differs in:
 
-- **Drawing.** Plain sway, whose OpenGL ES 2 renderer the GMA 3150 can run (Mango's and
-  Hyprland's effect shaders don't link on it). If sway can't start with GL, it starts again in
+- **Drawing.** Plain sway, whose OpenGL ES 2 renderer the GMA 3150 can run (Mango's effect
+  shaders don't link on it). If sway can't start with GL, it starts again in
   software (pixman) and keeps doing so; remove `~/.cache/mbp/pixman` to try GL again.
   GTK 4 apps draw with cairo.
 - **Memory.** zram as large as memory (zstd), the matching kernel settings
@@ -37,51 +36,15 @@ The desktop also comes for NixOS, as a module in this repo's flake (see [NixOS](
 It boots in BIOS mode, which the installer handles (GRUB). The edition is defined in
 `editions/mini`: `edition.conf`, `packages` (`-name` drops a shared package) and `overlay/`.
 
-#### On Debian
-
-The mini edition also comes for **Debian 13 (trixie)**, for a netbook you set up once and
-leave alone: a stable base, and security updates that install by themselves.
-
-**From its ISO.** `editions/mini/debian/build-iso.sh` makes `out/mbp-mini-debian-<version>-amd64.iso`
-(no root; needs xorriso, cpio and gpg): Debian's official netinst, checked against Debian's signed
-checksums, with our answers (`preseed.cfg`) and `setup.sh` on it. It boots straight into Debian's
-text installer, which asks only for language, keyboard, Wi-Fi, the computer's name, your user and
-password, timezone and disk: no root password (your user gets sudo), no desktop task. At the end
-it runs `setup.sh` by itself (its log: `/var/log/mbp-setup.log`), which takes a while on an Atom;
-installing needs the internet. Take the stick out at *Installation complete*.
-
-**On an installed Debian.** Install it from Debian's netinst with only *standard system
-utilities* (no desktop), then, on the console:
-
-```sh
-su -
-wget https://raw.githubusercontent.com/knap43/arch-sway/main/editions/mini/debian/setup.sh
-bash setup.sh            # or: bash setup.sh NAME, for a user other than the first
-```
-
-Either way, `setup.sh` installs the packages in `editions/mini/debian/packages` (Debian's names, no recommends),
-puts the desktop's files in place the way `mbp-update` does, and sets up zram, earlyoom,
-unattended-upgrades, TLP and Bluetooth. Your user joins `wheel` (the administrators, as on
-Arch) and gets fish. The network moves from ifupdown to NetworkManager at the next start,
-along with the Wi-Fi network you chose in the installer. Restart, log in on tty1, and sway
-starts. `mbp-update` keeps it current, with apt instead of pacman.
-
-It differs from the Arch mini in Debian's versions (sway 1.10, Waybar 0.12, libadwaita 1.7),
-lxpolkit in place of polkit-gnome, Zathura's poppler backend in place of mupdf, Debian's own
-kew (without our search patch), and the Nerd Font symbols, which Debian doesn't package:
-`setup.sh` fetches the official release into `/usr/local/share/fonts`.
-
 ## Build (on your Arch machine)
 
 ```sh
 sudo pacman -S --needed archiso
-./build.sh              # sway
-./build.sh hyprland
-./build.sh mango
+./build.sh              # mango, the full build
 ./build.sh mini         # sway for 1 GB netbooks (Dell Inspiron Mini 1018)
 ```
 
-The ISO lands in `out/` as `mbp-<flavour>-<date>-x86_64.iso`. The build needs ~15 GB free and
+The ISO lands in `out/` as `mbp-mango-<date>-x86_64.iso` or `mbp-mini-<date>-x86_64.iso`. The build needs ~15 GB free and
 internet access. The live system is text only (the walkthrough and the installer, on the
 console); besides it, the ISO carries a small package repository with everything the installed
 system needs (~1.5 GB), so installing works offline. Those packages land
@@ -92,7 +55,7 @@ It is layered on Arch's official `releng` profile, so it stays current with arch
 
 ```sh
 lsblk                                   # find the stick, e.g. /dev/sdb
-sudo dd bs=4M if=out/mbp-sway-*.iso of=/dev/sdX status=progress oflag=sync
+sudo dd bs=4M if=out/mbp-mango-*.iso of=/dev/sdX status=progress oflag=sync
 ```
 
 ## Boot & install
@@ -130,7 +93,8 @@ this repo from GitHub, shows the commits since your install or last update, and 
   a file **you have changed is kept**, with the new default saved beside it as `FILE.new` (the
   summary lists them). Your Settings and shortcuts are never touched, and are applied afterwards.
 
-`mbp-update --check` only shows what's new. It updates the flavour you installed;
+`mbp-update --check` only shows what's new. It updates the build you installed (mango or mini;
+a system installed as sway's full build or as Hyprland, both since dropped, has to be reinstalled);
 `MBP_REPO=` and `MBP_BRANCH=` point it at another fork or branch.
 
 **Installed before `mbp-update` existed?** Run it once from a fresh copy of the repo; from then on
@@ -140,103 +104,16 @@ it's installed:
 git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway/overlay/usr/local/bin/mbp-update
 ```
 
-## NixOS
-
-The same desktop for NixOS, as an ISO like the Arch one or as a module for a NixOS you
-already have.
-
-**The ISO.** On any machine with Nix (flakes on):
-
-```
-nix build .#iso-mango          # or .#iso-sway, .#iso-hyprland; ~3 GB, in result/iso/
-```
-
-Write it to a USB stick as above. Like the Arch ISO it is text only: it logs in as `live` (no
-password) and shows the walkthrough, where Enter (or `sudo mbp-install`) installs. The desktop is
-in the image, so installing doesn't download it, but it doesn't start on the stick. It asks what the
-Arch installer asks and partitions the disk the same way, then writes the system's
-configuration to `/etc/nixos`:
-- `flake.nix`: this desktop, pinned to the ISO's revision;
-- `configuration.nix`: the flavour, boot loader, hostname, timezone, language and user;
-- `hardware-configuration.nix`: what NixOS found.
-
-Broadcom Wi-Fi and Intel early KMS are switched on when the hardware has them. Then it runs
-`nixos-install`. It needs the internet: what the stick doesn't hold is downloaded. Saved
-Wi-Fi networks are carried over.
-
-**The module.** `flake.nix` at the top of the repo has a NixOS module
-(`nix/module.nix`) that sets up what the Arch installer does: the packages, the desktop's own
-files (scripts, Settings, launcher entries, wallpapers, default configs), and the services:
-NetworkManager, Bluetooth, PipeWire, TLP, zram, udisks, Flatpak, the lock screen.
-Add it to your system's flake (`/etc/nixos/flake.nix`):
-
-```nix
-{
-  inputs.mbp.url = "github:knap43/arch-sway";
-  inputs.nixpkgs.follows = "mbp/nixpkgs";
-  outputs = { nixpkgs, mbp, ... }: {
-    nixosConfigurations.mymac = nixpkgs.lib.nixosSystem {
-      system = "x86_64-linux";
-      modules = [
-        mbp.nixosModules.default
-        ./configuration.nix
-        { mbp.flavour = "mango"; }
-      ];
-    };
-  };
-}
-```
-
-Then `sudo nixos-rebuild switch --flake /etc/nixos`, and log in on the console (tty1). The
-first login puts the default configs in your home folder (on Arch the installer copies them
-from `/etc/skel`), and the desktop starts, as on Arch.
-
-| Option | Default | |
-|---|---|---|
-| `mbp.flavour` | `"sway"` | `"sway"`, `"hyprland"` or `"mango"` |
-| `mbp.broadcomWifi` | `false` | Broadcom's `wl` driver, for older MacBooks' Wi-Fi (BCM4331 and the like) |
-| `mbp.flatpakApps` | `true` | Zen Browser and DuckStation from Flathub (below) |
-| `mbp.enable` | `true` | |
-
-Where things come from:
-- **Mango, sway, Hyprland, PCSX2, toofan:** nixpkgs.
-- **kew:** built with the same patch as on Arch (`nix/kew.nix`).
-- **Tether, RetroHub and the five tiny games:** their repos, pinned in `flake.lock`
-  (`nix/apps.nix`).
-- **Zen Browser** (with uBlock Origin, Vimium and Dark Reader, as on Arch) **and DuckStation:**
-  Flathub, where the Arch ISO gets them too. On the installed system, `mbp-flatpak-apps`
-  installs them at the first boot with internet (about 2 GB), then Flatpak keeps them up to
-  date. The live ISO goes without them. `duckstation` runs the Flatpak, so RetroHub finds it.
-
-**Updates.** `mbp-update` (also Settings → About → *Update the desktop*) updates the flake's
-lock file, desktop and NixOS together, rebuilds the system (`nixos-rebuild switch`), then
-updates your config files the same way as on Arch: ones you haven't changed are replaced;
-where you have changed one, the new version goes next to it as `FILE.new`. `mbp-update --check`
-only shows what's new. The previous system stays in the boot menu.
-
-**Try it in a VM**, from this repo (user `test`, password `test`):
-
-```
-nix build .#nixosConfigurations.vm-mango.config.system.build.vm
-./result/bin/run-mbp-vm-vm
-```
-
-It draws in software, which suits sway and Mango; Hyprland needs QEMU's 3D
-(`QEMU_OPTS="-device virtio-vga-gl -display gtk,gl=on"`).
-
-The desktop and the apps move with this repo's `flake.lock`: `mbp-update` takes the newest
-commit, and with it the nixpkgs and app revisions it pins.
-
 ## What's in it
 
 | Area | Choice |
 |---|---|
 | Graphics | Intel HD 3000 (MacBook, Mesa crocus) and HD 520 (ThinkPad, Mesa iris), early KMS, VA-API video decoding, Xwayland |
 | Wi-Fi | NetworkManager, managed in Settings; its icon in the bar shows the signal (click for Settings, hover for the network). MacBook: `broadcom-wl-dkms` (BCM4331, built for the kernel at install); ThinkPad: iwlwifi from `linux-firmware`. `wheel` users manage networks without a password prompt, and Wi-Fi passwords are stored system-wide |
-| Session | sway, Hyprland or Mango; swayidle/gtklock (the time at the top, the password box at the bottom, over the blurred wallpaper, or the dimmed one: Settings → Wallpaper), mako, fuzzel, foot, a volume/brightness popup with the level in per cent (on machines with 4 GB or less, wob's plain bar) |
+| Session | Mango (the mini: sway); swayidle/gtklock (the time at the top, the password box at the bottom, over the blurred wallpaper, or the dimmed one: Settings → Wallpaper), mako, fuzzel, foot, a volume/brightness popup with the level in per cent (on machines with 4 GB or less, wob's plain bar) |
 | Shell | fish (starts the compositor on tty1) |
 | Audio | PipeWire + WirePlumber, pavucontrol |
-| Memory | kept low for older machines: effects (blur, shadows, animations, rounded corners, see-through) are off until turned on; the popup draws in software (~35 MB instead of ~200); Xwayland starts only when an X11 program opens; one process feeds every display's bar; Bluetooth's applet starts only when needed. sway is the lightest flavour |
+| Memory | kept low for older machines: effects (blur, shadows, animations, rounded corners, see-through) are off until turned on; the popup draws in software (~35 MB instead of ~200); Xwayland starts only when an X11 program opens; one process feeds every display's bar; Bluetooth's applet starts only when needed. The mini's sway is lighter still |
 | VPN | `VPN: on` / `VPN: off` in the bar, checked every 3 s: on while Happ's core is running (Happ in `/opt/happ`) or a VPN interface is up (tun, tap, WireGuard, PPP: OpenVPN, NetworkManager's VPNs); the tooltip says which |
 | Power | TLP, zram swap (zstd); lock at 5 min idle, screen off at 10, suspend at 15 on battery; battery warnings at 15% and 5% |
 | Devices | USB drives and SD cards auto-mount (udiskie) and show as an icon in the bar while plugged in: click opens one in Thunar, right-click ejects it (unmounts and powers it off), Bluetooth in Settings with an icon in the bar (on, off, connected; blueman handles pairing prompts and file transfers, started when Settings' Bluetooth page or the Bluetooth manager opens), touchpad tap-to-click, TrackPoint |
@@ -246,12 +123,12 @@ commit, and with it the nixpkgs and app revisions it pins.
 
 **Layouts.** Each workspace is *tiled*, *tabbed* or *floating*, and the bar shows which right of
 the workspaces: **TILE**, **TABS** or **FLOAT**; click it for the next one. Right of it are the
-workspace's windows (a tabbed one's tabs), the focused one highlighted; click one to focus it. None of the three
-compositors has a floating layout as such, so `mbp-layout` makes one: in floating mode every window
-on the workspace floats, and windows opened on it or moved to it float too. In every flavour
+workspace's windows (a tabbed one's tabs), the focused one highlighted; click one to focus it. Neither
+compositor has a floating layout as such, so `mbp-layout` makes one: in floating mode every window
+on the workspace floats, and windows opened on it or moved to it float too. In both builds
 one **gap** setting (Settings → Appearance → Gaps, 10 px by default, 5 px at least) sets the space between
 windows, at the screen's edges and around the bar, in every layout; every window keeps its border. The bar is
-three islands (left, the clock, right). New workspaces open tabbed (Mango: scrolling), tiled or floating
+three islands (left, the clock, right). New workspaces open scrolling (the mini: tabbed), tiled or floating
 (Settings → Appearance → *New workspaces open*).
 
 ## Keys (⌘ = Mod)
@@ -281,9 +158,9 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
 | ⌘ ⇧ C | layout menu for this workspace: tiled, tabbed or floating (Mango also scrolling: windows in a row that slides along; ⌘ H / L set a window's width) (every window floats, and so do new ones, until another layout is picked). J / K or the arrows, then Enter |
 | ⌘ O / ⌘ ⇧ O | focus the other display / move the window there (with three or more: the next, left to right) |
-| ⌘ C | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ C and ⌘ ⇧ C offer: at first scrolling and floating (outside Mango, tiled and floating) |
+| ⌘ C | the next layout: tiled → (scrolling →) tabbed → floating. Settings → Windows → In the menu picks which layouts ⌘ C and ⌘ ⇧ C offer: at first scrolling and floating (in the mini, tiled and floating) |
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
-| ⌘ ⇧ Tab | cycle through all windows (sway, Hyprland) |
+| ⌘ ⇧ Tab | cycle through all windows (the mini) |
 | ⌘ Space | Mango: overview of the workspaces in use (click one, or Esc or ⌘ Space to leave). The older overview of one workspace's windows has no key at first (Settings → Keyboard shortcuts) |
 | ⌘ \` / ⌘ ⇧ \` | show / stash scratchpad |
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
@@ -298,7 +175,7 @@ sheet always shows the keys as they are now. The defaults:
 
 ### Fixed
 
-These are the same in every flavour:
+These are the same in both builds:
 
 | Keys | Action |
 |---|---|
@@ -309,7 +186,14 @@ These are the same in every flavour:
 | F1/F2, F5/F6, F10–F12 | screen brightness, keyboard backlight, volume (with a popup bar; the volume step is in Settings → Sound) |
 | F7 / F8 / F9 | previous / play-pause / next, for any player |
 
-### sway
+### Mango
+
+| Keys | Action |
+|---|---|
+| ⌘ A / ⌘ S | tag (workspace) to the left / right |
+| ⌘ 1…9 / ⌘ ⇧ 1…9 | go to / send window to tag (Mango has nine) |
+
+### sway (the mini)
 
 | Keys | Action |
 |---|---|
@@ -317,22 +201,6 @@ These are the same in every flavour:
 | ⌘ 1…9 / ⌘ ⇧ 1…0 | go to / send window to workspace (⌘ 0 mutes, so workspace 10 is reached with ⌘ A / ⌘ S) |
 | ⌘ ⇧ Space | switch focus between floating and tiled |
 | ⌘ \\ | split side by side |
-
-### Hyprland
-
-| Keys | Action |
-|---|---|
-| ⌘ A / ⌘ S | previous / next workspace (past the last: a fresh empty one) |
-| ⌘ 1…9 / ⌘ ⇧ 1…0 | go to / send window to workspace (⌘ 0 mutes, so workspace 10 is reached with ⌘ A / ⌘ S) |
-| ⌘ ⇧ Space | switch focus between floating and tiled |
-| ⌘ \\ | open the next window to the right |
-
-### Mango
-
-| Keys | Action |
-|---|---|
-| ⌘ A / ⌘ S | tag (workspace) to the left / right |
-| ⌘ 1…9 / ⌘ ⇧ 1…9 | go to / send window to tag (Mango has nine) |
 
 Focus follows the mouse pointer, displays 1080p or taller are scaled 1.5× and brightness is set to
 100% at every login; all of that can be changed in *Settings* (below). Screenshots go to `~/Pictures/Screenshots`.
@@ -350,13 +218,13 @@ terminals opened afterwards get the new colours; the accent and wallpaper can st
 does it from a shell. Each theme has a light version, used when Settings → Appearance is Light. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in
 `~/.config/fish/functions/fish_prompt.fish`.
 
-Configs live in `~/.config/`: `sway`, `hypr/hyprland.lua` or `mango/config.conf`, and `waybar`; plus `foot`, `fuzzel`, `mako` and `fish` in every flavour.
-Autostart, idle and night light are shared by all three, in `/usr/local/bin/mbp-session-start`.
+Configs live in `~/.config/`: `mango/config.conf` (the mini: `sway`) and `waybar`; plus `foot`, `fuzzel`, `mako` and `fish` in both.
+Autostart, idle and night light are shared by both, in `/usr/local/bin/mbp-session-start`.
 
 ## Settings
 
 **Settings** in the launcher (or `mbp-settings [panel]`, e.g. `mbp-settings network`) is a GTK 4 app in the
-desktop's square, dark style. It works the same in all three flavours and changes take effect at once:
+desktop's square, dark style. It works the same in both builds and changes take effect at once:
 
 | Panel | What's in it |
 |---|---|
@@ -367,7 +235,7 @@ desktop's square, dark style. It works the same in all three flavours and change
 | Keyboard | layouts, Alt ⇄ Win swap, Caps Lock ⇄ Escape, key repeat; every shortcut for this flavour |
 | Keyboard shortcuts | change the keys of the main actions (apps, closing, fullscreen, floating, layouts, scratchpad, screenshots, power menu, lock, cheat sheet...): press the new keys, add a second one or turn one off; it warns when a key is taken and can take it over. Add your own shortcuts that run any command. Moving, resizing and workspace keys stay fixed |
 | Mouse & touchpad | pointer speed, left-handed, focus follows mouse, hiding the pointer when idle (3 s) and while typing, tap to click, natural scrolling, ignore while typing, three-finger swipe between workspaces |
-| Appearance | theme, light or dark (Light switches to the theme's light version too: Gruvbox light, Everforest light, a light Classic; terminal, bar, menus, notifications, Thunar, the popup), text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), borders, gaps (one setting for every layout: between windows, at the screen's edges and around the bar's islands; 10 px by default); in Hyprland and Mango also rounded corners, animations, shadows (the bar's islands too), blur (in Mango not behind the bar while its islands have a shadow: it would smear it); flat folder and file icons (on by default: plain silhouettes in the theme's colours, the file type cut out as a label: PDF, MP3, ZIP); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
+| Appearance | theme, light or dark (Light switches to the theme's light version too: Gruvbox light, Everforest light, a light Classic; terminal, bar, menus, notifications, Thunar, the popup), text size, accent and border colour (a swatch or any colour), background and text colour of the terminal, bar and menus (the theme's, or any colour; a theme puts its own back), borders, gaps (one setting for every layout: between windows, at the screen's edges and around the bar's islands; 10 px by default); in Mango (not the mini) also rounded corners, animations, shadows (the bar's islands too), blur (not behind the bar while its islands have a shadow: it would smear it); flat folder and file icons (on by default: plain silhouettes in the theme's colours, the file type cut out as a label: PDF, MP3, ZIP); terminal (foot), menu (fuzzel), bar and Thunar opacity (Thunar also takes the colours) |
 | Wallpaper | thumbnails from the folders you pick (several at once), or any image; on the lock screen blurred or dimmed |
 | Windows | whether new workspaces open tabbed, tiled, scrolling (Mango) or floating; the layouts ⌘ C and ⌘ ⇧ C offer |
 | Notifications | do not disturb, how long they stay, where they appear, show the last one again |
@@ -382,7 +250,7 @@ Wi-Fi and new VPNs; the Bluetooth manager (`blueman-manager`); and the volume co
 per-app volumes. The lid and user changes ask for an administrator's password (polkit).
 
 The desktop settings live in `~/.config/mbp/settings.conf`; `mbp-conf` turns them into
-`~/.config/mbp/generated/{sway.conf,sway-vars.conf,sway-binds.conf,hyprland.lua,mango.conf,mango-binds.conf,waybar.css,mako.conf}`, which the
+`~/.config/mbp/generated/{sway.conf,sway-vars.conf,sway-binds.conf,mango.conf,mango-binds.conf,waybar.css,mako.conf}`, which the
 compositors, Waybar and mako load after their own defaults (regenerated at every login for the machine it runs on).
 Edit the file by hand if you like, then run `mbp-conf apply`. In Mango, a rotated display isn't remembered
 after logging out: its display rules have no rotation.
@@ -473,12 +341,12 @@ without access the ISO is built without them. Best scores are kept in `~/.local/
 ## Layout
 
 ```
-build.sh                 builds the ISO: ./build.sh [sway|hyprland|mango]
-packages.system          packages shared by every flavour (live ISO and installed system)
+build.sh                 builds the ISO: ./build.sh [mango|mini]
+packages.system          packages shared by both builds (live ISO and installed system)
 pkgbuilds/               Arch packages with a patch of ours, built with the ISO and by mbp-update
   make.sh                builds them: make.sh [--outdated] FOLDER
   kew-mbp/               kew: Shift+Z, X, C, V switch views from the search too
-overlay/                 files copied onto every flavour's root filesystem
+overlay/                 files copied onto both builds' root filesystems
   etc/skel/.config       shared desktop configs (also copied to the installed system)
   usr/local/bin/mbp-install         the installer
   usr/local/bin/mbp-session-start   autostart, idle/lock, night light (all compositors)
@@ -490,23 +358,8 @@ overlay/                 files copied onto every flavour's root filesystem
   usr/local/bin/live-user-setup     creates the live user at boot
   usr/local/bin/live-welcome        the live ISO's walkthrough on the console, ending in the installer
   usr/local/bin/tether*             Tether launcher and the Thunar send action
-compositors/<flavour>/
+compositors/<flavour>/   mango (the full build), sway (the mini's base)
   packages               the compositor and its bar
   overlay/               its config, fish autostart and (sway) workspace/window helpers
 editions/mini/           sway for 1 GB netbooks: edition.conf, packages (+/- the shared ones), overlay/
-  debian/setup.sh        the same edition on Debian 13: makes a netinst install into it
-  debian/build-iso.sh    its ISO: Debian's netinst with preseed.cfg and setup.sh, to out/
-  debian/packages        its packages, in Debian's names (also read by mbp-update there)
-flake.nix                NixOS: the module, packages, ISOs (iso-<flavour>), test VMs (vm-<flavour>)
-nix/
-  module.nix             the desktop as a NixOS module (mbp.flavour, mbp.broadcomWifi, mbp.flatpakApps)
-  desktop.nix            the desktop's own files as a package, paths moved to the system profile
-  apps.nix               Tether, RetroHub, the tiny games, the duckstation command
-  iso.nix                the live and install ISO
-  mbp-install            its installer: partitions, writes /etc/nixos, nixos-install
-  mbp-flatpak-apps       Zen (with its extensions) and DuckStation from Flathub, at first boot
-  kew.nix                kew with our patch
-  mbp-update             updates on NixOS: flake lock, nixos-rebuild, your configs
-  mbp-home-update        puts the default configs in your home (first login, and mbp-update)
-  vm.nix                 the test VMs
 ```

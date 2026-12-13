@@ -5,7 +5,7 @@
    mbp-conf from the settings; Waybar reloads it by itself). */
 @import url("../mbp/generated/waybar-islands.css");
 
-/* Waybar, in all three flavours. */
+/* Waybar, in both flavours (Mango, and the mini's sway). */
 * {
     font-family: "JetBrains Mono", "Symbols Nerd Font", monospace;
     font-size: 12px;
@@ -59,9 +59,8 @@ window#waybar {
 #custom-layout { color: @bar_dim; }
 
 /* Tooltips as the right-click menus (mbp-conf's menus.css): the bar's
-   background and text, a thin border, square corners. Hyprland blurs what's
-   behind them (blur on); Mango blurs no pop-ups, so there they're solid
-   (tooltip_bg). */
+   background and text, a thin border, square corners. Mango blurs no
+   pop-ups, so they're solid (tooltip_bg). */
 .csd.tooltip decoration, .csd.popup decoration { border-radius: 0; box-shadow: none; }
 tooltip, tooltip.background {
     background: @tooltip_bg;

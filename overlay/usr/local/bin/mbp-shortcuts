@@ -2,7 +2,7 @@
 """Keyboard shortcuts cheat sheet (Mod+/), in the terminal.
 
 The shortcuts Settings can change, as they are now, then the README's fixed
-keys: the ones shared by every flavour, then the running compositor's. Type to filter, arrows / Page Up / Page Down to scroll, Escape
+keys: the ones shared by both builds, then the running compositor's. Type to filter, arrows / Page Up / Page Down to scroll, Escape
 clears the search or closes.
 
   mbp-shortcuts            show it here
@@ -18,7 +18,7 @@ import textwrap
 README = "/usr/local/share/mbp/README.md"
 SHORTCUTS_PY = "/usr/lib/mbp-settings/mbpsettings/shortcuts.py"
 APP_ID = "mbp-shortcuts"
-NAMES = {"sway": "sway", "hyprland": "Hyprland", "mango": "Mango"}
+NAMES = {"sway": "sway", "mango": "Mango"}
 # The accent colours as the nearest of the terminal's 256.
 ACCENT_256 = {"blue": 67, "teal": 110, "green": 144, "yellow": 222, "orange": 173,
               "red": 131, "purple": 139, "grey": 242, "everforest": 144, "gruvbox": 187}
@@ -27,14 +27,15 @@ ACCENT_256 = {"blue": 67, "teal": 110, "green": 144, "yellow": 222, "orange": 17
 def flavour():
     if os.environ.get("SWAYSOCK"):
         return "sway"
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
-    if subprocess.run(["pgrep", "-x", r"\.?mango(-wrap.*)?"], capture_output=True).returncode == 0:
+    if subprocess.run(["pgrep", "-x", "mango"], capture_output=True).returncode == 0:
         return "mango"
-    try:
-        return open("/etc/mbp-live").read().strip() or "sway"
-    except OSError:
-        return "sway"
+    # not in a session: the installed (or live) system's flavour; mango, the full build, else
+    for f in ("/usr/local/share/mbp/flavour", "/etc/mbp-live"):
+        try:
+            return open(f).read().strip() or "mango"
+        except OSError:
+            pass
+    return "mango"
 
 
 def changeable(fl):
@@ -56,7 +57,7 @@ def changeable(fl):
 
 def tables(fl):
     """[(title, [(keys, action)])]: the shortcuts Settings can change, as they are
-    now, then the README's fixed keys shared by every flavour, then this flavour's."""
+    now, then the README's fixed keys shared by both builds, then this flavour's."""
     out = changeable(fl)
     try:
         text = open(README).read()

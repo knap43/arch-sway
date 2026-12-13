@@ -41,9 +41,6 @@ def focused():
         node = walk(load(out("swaymsg", "-t", "get_tree")) or {}) or {}
         app = node.get("app_id") or (node.get("window_properties") or {}).get("class") or ""
         return app, node.get("name") or ""
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        w = load(out("hyprctl", "-j", "activewindow")) or {}
-        return w.get("class") or "", w.get("title") or ""
     if os.environ.get("MANGO_INSTANCE_SIGNATURE"):
         w = load(out("mmsg", "get", "focusing-client")) or {}
         return w.get("appid") or "", w.get("title") or ""

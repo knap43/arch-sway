@@ -258,8 +258,6 @@ def scaled_icon(name):
 def compositor():
     if os.environ.get("SWAYSOCK"):
         return "sway"
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
-    if run("pgrep", "-x", r"\.?mango(-wrap.*)?").returncode == 0:
+    if run("pgrep", "-x", "mango").returncode == 0:
         return "mango"
     return None

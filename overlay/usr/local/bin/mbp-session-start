@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Starts everything a desktop session needs, the same way under sway,
-# Hyprland and Mango. Each compositor's config runs this once at startup.
+# Starts everything a desktop session needs, the same way under sway and
+# Mango. Each compositor's config runs this once at startup.
 
 bg() { "$@" >/dev/null 2>&1 & }
 
 # User services (Tether, portals) need the Wayland session's environment.
 systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
-    SWAYSOCK HYPRLAND_INSTANCE_SIGNATURE 2>/dev/null
+    SWAYSOCK 2>/dev/null
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null
 systemctl --user restart tether.service 2>/dev/null
 
@@ -29,13 +29,8 @@ icons=$(sed -n 's/^gtk-icon-theme-name=//p' ~/.config/gtk-3.0/settings.ini 2>/de
 gsettings set org.gnome.desktop.interface text-scaling-factor "$(mbp-conf get TEXT_SCALE 2>/dev/null || echo 1)" 2>/dev/null
 
 bg mako
-# the password prompt for system changes: polkit-gnome's agent, or lxpolkit on
-# Debian, which has no polkit-gnome
-if [[ -x /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 ]]; then
-    bg /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
-else
-    bg lxpolkit
-fi
+# the password prompt for system changes: polkit-gnome's agent
+bg /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 bg wl-paste --watch cliphist store
 # mounts drives as they're plugged in, and says so; no tray icon: the bar has
 # its own (custom/drives, mbp-drives)
@@ -58,7 +53,7 @@ rm -f "$sock" && mkfifo "$sock" && bg mbp-osd-popup     # (wob on machines with 
 bg mbp-idle
 
 # Floating mode (Mod+Shift+C) for new windows too; in sway also gaps only in tiled
-# mode (Hyprland's config does both itself; there it exits at once)
+# mode
 bg mbp-layout daemon
 # Mango floats new windows on tags in floating mode itself: its config must
 # match this session's (after a reboot: none but the default)

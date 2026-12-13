@@ -1,14 +1,13 @@
 #!/usr/bin/env bash
 # Builds the ISO on top of Arch's official "releng" profile.
-# Usage: ./build.sh [sway|hyprland|mango|mini]     (default: sway)
+# Usage: ./build.sh [mango|mini]     (default: mango)
 #        needs the 'archiso' package; asks for sudo
-#        mini is an edition (editions/mini): the sway flavour, trimmed for
-#        1 GB netbooks such as the Dell Inspiron Mini 1018
+#        mango is the full build; mini is an edition (editions/mini): the sway
+#        flavour, trimmed for 1 GB netbooks such as the Dell Inspiron Mini 1018
 #        The live system is text only: a walkthrough on the console that ends
 #        in the installer; the desktop's packages are on the ISO for installing.
-#        (The mini on Debian has an ISO of its own: editions/mini/debian/build-iso.sh)
 #
-#        ./build.sh --stage DIR [flavour]
+#        ./build.sh --stage DIR [mango|mini]
 #        no ISO: puts our files and the bundled apps (Tether, RetroHub, toofan,
 #        the emulators, tiny-games, Zen's extensions) into DIR, laid out as on
 #        the live system. mbp-update uses it to update an installed machine;
@@ -21,7 +20,10 @@ if [[ ${1-} == --stage ]]; then
     STAGE=${2:?"--stage needs a directory"}
     shift 2
 fi
-FLAVOUR=${1:-sway}
+FLAVOUR=${1:-mango}
+# Two builds: mango (full) and mini. compositors/sway is only the mini's base.
+[[ $FLAVOUR == mango || $FLAVOUR == mini ]] \
+    || { echo "Unknown build '$FLAVOUR'. Choose mango (full) or mini." >&2; exit 1; }
 # An edition (editions/NAME) is a flavour with packages, apps and files of its
 # own; edition.conf sets FLAVOUR, TITLE, SKIP (bundled apps to leave out) and
 # EXTRA (bundled apps only it has). Its packages file adds names and drops
@@ -35,7 +37,6 @@ fi
 skip() { [[ " $SKIP " == *" $1 "* ]]; }
 extra() { [[ " $EXTRA " == *" $1 "* ]]; }
 FLAVOUR_DIR="$HERE/compositors/$FLAVOUR"
-[[ -d $FLAVOUR_DIR ]] || { echo "Unknown flavour '$FLAVOUR'. Choose one of: $(ls "$HERE/compositors" | tr '\n' ' ')" >&2; exit 1; }
 RELENG=/usr/share/archiso/configs/releng
 if [[ -n $STAGE ]]; then
     WORK=$(mktemp -d -p "${TMPDIR:-/var/tmp}" mbp-stage.XXXXXX)   # on disk: /tmp is in memory
@@ -161,11 +162,6 @@ cp -a "$HERE/overlay/." "$ROOT/"
 cp -a "$FLAVOUR_DIR/overlay/." "$ROOT/"
 [[ -n $EDITION ]] && cp -a "$EDITION_DIR/overlay/." "$ROOT/"
 pkg_list | install -Dm644 /dev/stdin "$ROOT/usr/local/share/mbp/packages.system"
-# The edition on Debian (mini: debian/setup.sh): its own package list, for mbp-update
-if [[ -f ${EDITION_DIR:-/nonexistent}/debian/packages ]]; then
-    sed -E 's/#.*//; s/[[:space:]]+$//; s/^[[:space:]]+//; /^$/d' "$EDITION_DIR/debian/packages" \
-        | install -Dm644 /dev/stdin "$ROOT/usr/local/share/mbp/packages.debian"
-fi
 # Marks the live system (the installer doesn't copy it); holds the flavour.
 iso && echo "$FLAVOUR" > "$ROOT/etc/mbp-live"
 install -Dm644 "$HERE/README.md" "$ROOT/usr/local/share/mbp/README.md"

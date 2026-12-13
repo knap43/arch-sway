@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Desktop settings shared by the sway, Hyprland and Mango flavours.
+"""Desktop settings shared by the Mango and sway (mini) flavours.
 
 The settings live in ~/.config/mbp/settings.conf (KEY=value lines). mbp-conf
 turns them into a snippet each compositor loads -- ~/.config/mbp/generated/
-sway.conf, hyprland.lua and mango.conf -- and the session scripts (idle,
+sway.conf and mango.conf -- and the session scripts (idle,
 night light, brightness, wallpaper) read them with `mbp-conf get`.
 mbp-settings is the friendly way to change them.
 
@@ -13,7 +13,7 @@ mbp-settings is the friendly way to change them.
   mbp-conf generate             write the compositor snippets
   mbp-conf apply                generate, then reload the running compositor
                                 and restart wallpaper, night light and idle
-  mbp-conf wallpaper            (re)start the wallpaper (Hyprland, Mango)
+  mbp-conf wallpaper            (re)start the wallpaper (Mango)
   mbp-conf theme [NAME]         switch theme (terminal colours, accent, wallpaper)
                                 and apply; without NAME, list them
   mbp-conf colours              the background, text and accent colours in use, as JSON
@@ -32,11 +32,10 @@ SYSFS = os.environ.get("MBP_SYSFS", "/sys")          # tests point this elsewher
 SCALES = ["auto", "1", "1.25", "1.5", "1.75", "2"]
 # Accent colours (focused borders, tabs, the bar's current workspace) and the
 # text colour that reads on each.
-# Blur strength: Hyprland's size and passes, Mango's radius and passes
-# (light is both compositors' own default)
-BLUR_LEVELS = {"light": {"hyprland": (8, 1), "mango": (5, 1)},
-               "medium": {"hyprland": (8, 2), "mango": (6, 2)},
-               "strong": {"hyprland": (10, 3), "mango": (8, 3)}}
+# Blur strength: Mango's radius and passes (light is Mango's own default)
+BLUR_LEVELS = {"light": {"mango": (5, 1)},
+               "medium": {"mango": (6, 2)},
+               "strong": {"mango": (8, 3)}}
 
 
 ACCENTS = {
@@ -98,7 +97,7 @@ THEMES = {
         },
     },
 }
-FX = "Hyprland and Mango only (sway has no such effects). Costs GPU time on older laptops."
+FX = "Mango only (sway, the mini, has no such effects). Costs GPU time on older laptops."
 
 # key, section, label, kind, default, extra (choices or (min, max)), help
 SCHEMA = [
@@ -377,23 +376,10 @@ def theme(v):
     return t
 
 
-def foot_colours_section():
-    """foot 1.26 renamed [colors] to [colors-dark], and 1.28 dropped the old
-    name; Debian 13 has foot 1.21. Unknown versions get the new name."""
-    try:
-        out = subprocess.run(["foot", "--version"], capture_output=True, text=True, timeout=5).stdout
-        m = re.search(r"version: (\d+)\.(\d+)", out)
-        if m and (int(m[1]), int(m[2])) < (1, 26):
-            return "[colors]"
-    except (OSError, subprocess.SubprocessError):
-        pass
-    return "[colors-dark]"
-
-
 def foot_colours(v):
     """The terminal's colours for the theme (foot.ini includes this file)."""
     t = theme(v)
-    lines = [f"# {HEADER}", foot_colours_section(), f"background={t['background']}", f"foreground={t['foreground']}",
+    lines = [f"# {HEADER}", "[colors-dark]", f"background={t['background']}", f"foreground={t['foreground']}",
              f"alpha={v['TERMINAL_OPACITY']}"]
     lines += [f"regular{i}={c}" for i, c in enumerate(t["colours"][:8])]
     lines += [f"bright{i}={c}" for i, c in enumerate(t["colours"][8:])]
@@ -491,69 +477,6 @@ def accel(v):
     return f"{int(v['POINTER_SPEED']) / 100:g}"
 
 
-def lua_str(s):
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
-
-
-def hypr_displays(v):
-    out = []
-    for name, c in displays(v).items():
-        fields = [f"output = {lua_str(name)}"]
-        if c.get("enabled") is False:
-            fields.append("disabled = true")
-        else:
-            mp = mode_parts(c.get("mode"))
-            mode = "preferred"
-            if mp:
-                mode = f"{mp[0]}x{mp[1]}" + (f"@{mp[2]:g}" if mp[2] else "")
-            position = f"{int(c['x'])}x{int(c['y'])}" if "x" in c and "y" in c else "auto"
-            fields += [f"mode = {lua_str(mode)}", f"position = {lua_str(position)}",
-                       f"scale = {fmt(float(c.get('scale') or 1))}"]
-            if c.get("transform") in TRANSFORMS:
-                fields.append(f"transform = {TRANSFORMS.index(c['transform'])}")
-        out.append("{ " + ", ".join(fields) + " }")
-    return ", ".join(out)
-
-
-def hyprland_lua(v):
-    mons = ", ".join(f"{{ output = {lua_str(n)}, scale = {fmt(s)} }}" for n, s in scales(v))
-    return "\n".join([
-        f"-- {HEADER}",
-        "return {",
-        f"    kb_layout = {lua_str(v['LAYOUTS'])},",
-        f"    kb_options = {lua_str(xkb_options(v))},",
-        f"    repeat_delay = {v['REPEAT_DELAY']},",
-        f"    repeat_rate = {v['REPEAT_RATE']},",
-        f"    follow_mouse = {1 if on(v, 'FOCUS_FOLLOWS_MOUSE') else 0},",
-        f"    natural_scroll = {str(on(v, 'NATURAL_SCROLL')).lower()},",
-        f"    tap_to_click = {str(on(v, 'TAP_TO_CLICK')).lower()},",
-        f"    tabbed = {str(v['DEFAULT_LAYOUT'] == 'tabbed').lower()},",
-        f"    floating = {str(v['DEFAULT_LAYOUT'] == 'floating').lower()},",
-        f"    monitors = {{ {mons} }},",
-        f"    accent = {lua_str(accent(v)[0])},",
-        f"    accent_text = {lua_str(accent(v)[1])},",
-        f"    accent_dim = {lua_str(accent_dim(v))},",          # inactive borders
-        f"    border_size = {v['BORDER_WIDTH']},",
-        f"    gaps_in = {v['GAPS']},",
-        f"    gaps_out = {v['GAPS']},",
-        f"    rounding = {v['ROUNDING']},",
-        f"    animations = {str(on(v, 'ANIMATIONS')).lower()},",
-        f"    blur = {str(on(v, 'BLUR')).lower()},",
-        f"    blur_size = {BLUR_LEVELS[v['BLUR_STRENGTH']]['hyprland'][0]},",
-        f"    blur_passes = {BLUR_LEVELS[v['BLUR_STRENGTH']]['hyprland'][1]},",
-        f"    shadows = {str(on(v, 'SHADOWS')).lower()},",
-        f"    sensitivity = {accel(v)},",
-        f"    left_handed = {str(on(v, 'LEFT_HANDED')).lower()},",
-        f"    disable_while_typing = {str(on(v, 'DISABLE_WHILE_TYPING')).lower()},",
-        f"    swipe = {str(on(v, 'SWIPE_WORKSPACES')).lower()},",
-        f"    hide_cursor_sec = {v['HIDE_CURSOR_SEC']},",
-        f"    hide_cursor_typing = {str(on(v, 'HIDE_CURSOR_TYPING')).lower()},",
-        f"    displays = {{ {hypr_displays(v)} }},",
-        shortcuts_module().hyprland_lua().rstrip("\n") if shortcuts_module() else "",
-        "}",
-    ]) + "\n"
-
-
 def regex_literal(s):
     """Escape regex characters, but not "-" (eDP-1 stays eDP-1)."""
     return re.sub(r"([.^$*+?()\[\]{}|\\])", r"\\\1", s)
@@ -618,15 +541,13 @@ def mango_conf(v):
               f"layer_shadows={1 if on(v, 'SHADOWS') else 0}",
               "layer_rule=layer_name:^notifications$,no_shadow:1",   # but not mako's
               # nor the popup's: it draws its own (osd.css), around its box; and no
-              # blur, which would fill that room too (as in Hyprland, which doesn't
-              # blur it), nor behind an opaque one
+              # blur, which would fill that room too, nor behind an opaque one
               "layer_rule=layer_name:^osd$,no_shadow:1" +
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
               # An opaque bar needs no blur behind it. Nor does one whose islands
               # have a shadow: Mango blurs behind every pixel that isn't fully
-              # transparent, the shadow's faint ones too (Hyprland's ignore_alpha
-              # has no equivalent here), so the shadow would turn into a blurred
-              # smear. As the popup above: with Shadows on, the shadow wins.
+              # transparent, the shadow's faint ones too (it has no alpha
+              # threshold), so the shadow would turn into a blurred smear. As the popup above: with Shadows on, the shadow wins.
               "layer_rule=layer_name:^waybar$,no_shadow:1" +
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
               # As macOS: a large, very soft shadow centred under the window and
@@ -691,9 +612,9 @@ ISLAND_SHADOW = "0 2px 5px alpha(black, 0.45)"   # fades out within that room
 
 def shadow_room(v):
     """Room below the islands for their shadow (Settings → Appearance →
-    Shadows, Hyprland and Mango): it overlaps the gap above the windows (the
+    Shadows, Mango): it overlaps the gap above the windows (the
     bar's negative margin, waybar.jsonc), so it can't be more than the gap."""
-    on_ = on(v, "SHADOWS") and flavour() in ("hyprland", "mango")
+    on_ = on(v, "SHADOWS") and flavour() == "mango"
     return min(SHADOW_ROOM, int(v["GAPS"])) if on_ else 0
 
 
@@ -740,11 +661,11 @@ OSD_SHADOW = "0 8px 20px alpha(black, 0.65)"
 def osd_css(v):
     """The volume and brightness popup (mbp-osd-popup): the bar's colours and
     see-through background, the level in the accent colour, its border too;
-    with Shadows on (Hyprland, Mango), a shadow GTK draws, with room for it
+    with Shadows on (Mango), a shadow GTK draws, with room for it
     around the box."""
     t, (acc, _) = theme(v), accent(v)
     shadow = (f" margin: {OSD_SHADOW_ROOM}px; box-shadow: {OSD_SHADOW};"
-              if on(v, "SHADOWS") and flavour() in ("hyprland", "mango") else "")
+              if on(v, "SHADOWS") and flavour() == "mango" else "")
     return (f"/* {HEADER} */\n"
             f".osd-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
             f"color: #{t['foreground']}; border: 2px solid #{acc};{shadow} }}\n"
@@ -966,9 +887,8 @@ def menus_css(v):
     """Every GTK 3 program's right-click (and menu bar) menus, the bar's tray
     menus included, in the desktop's colours, as the launcher (fuzzel_colours):
     the theme's background, as see-through as the terminal, its text, and the
-    item under the pointer in the accent colour. Square corners. Hyprland
-    blurs what's behind them (blur on); Mango blurs no pop-ups, so there
-    they're solid (popup_opacity)."""
+    item under the pointer in the accent colour. Square corners. Mango blurs
+    no pop-ups, so there they're solid (popup_opacity)."""
     t, (acc, acc_text) = theme(v), accent(v)
     bg, fg, op = t["background"], t["foreground"], popup_opacity(v)
     line, dim = t["line"], t["dim"]
@@ -1151,7 +1071,7 @@ def generate(v=None):
     v = v or load()
     os.makedirs(GENERATED, exist_ok=True)
     for name, text in (("sway-vars.conf", sway_vars(v)), ("sway.conf", sway_conf(v)),
-                       ("hyprland.lua", hyprland_lua(v)), ("mango.conf", mango_conf(v)),
+                       ("mango.conf", mango_conf(v)),
                        ("waybar.css", waybar_css(v)), ("waybar-islands.css", waybar_islands_css(v)),
                        ("waybar.jsonc", waybar_jsonc(v)), ("mako.conf", mako_conf(v)),
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
@@ -1191,9 +1111,7 @@ def popup_opacity(v):
 def compositor():
     if os.environ.get("SWAYSOCK"):
         return "sway"
-    if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
-        return "hyprland"
-    if subprocess.run(["pgrep", "-x", proc("mango")], capture_output=True).returncode == 0:
+    if subprocess.run(["pgrep", "-x", "mango"], capture_output=True).returncode == 0:
         return "mango"
     return None
 
@@ -1201,12 +1119,6 @@ def compositor():
 def detach(*cmd):
     subprocess.Popen(cmd, start_new_session=True, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
-def proc(name):
-    """pgrep/pkill -x pattern for a program, also under NixOS's wrapper
-    (.waybar-wrapped; the name cut to 15 characters)."""
-    return rf"\.?{name}(-wrap.*)?"
 
 
 def quiet(*cmd):
@@ -1218,7 +1130,7 @@ def quiet(*cmd):
 
 def wallpaper(v=None):
     v = v or load()
-    quiet("pkill", "-x", proc("swaybg"))
+    quiet("pkill", "-x", "swaybg")
     detach("swaybg", "-i", v["WALLPAPER"], "-m", "fill", "-c", "1e1e1e")
 
 
@@ -1226,13 +1138,13 @@ def restart_waybar():
     """Stop Waybar and start it again. Its in-place reload (SIGUSR2) can crash
     it, which left the bar gone after changing the accent colour."""
     import time
-    quiet("pkill", "-x", proc("waybar"))
+    quiet("pkill", "-x", "waybar")
     for _ in range(40):                                # up to 2 s for it to exit
-        if subprocess.run(["pgrep", "-x", proc("waybar")], capture_output=True).returncode != 0:
+        if subprocess.run(["pgrep", "-x", "waybar"], capture_output=True).returncode != 0:
             break
         time.sleep(0.05)
     else:
-        quiet("pkill", "-KILL", "-x", proc("waybar"))
+        quiet("pkill", "-KILL", "-x", "waybar")
     detach("waybar")
 
 
@@ -1243,9 +1155,6 @@ def apply():
     if wm == "sway":
         quiet("swaymsg", "reload")                     # also sets the wallpaper
         quiet("swaymsg", "-t", "send_tick", "mbp-gaps")  # mbp-layout daemon: new gap sizes
-    elif wm == "hyprland":
-        quiet("hyprctl", "reload")
-        wallpaper(v)
     elif wm == "mango":
         quiet("mmsg", "dispatch", "reload_config")
         wallpaper(v)
@@ -1256,7 +1165,7 @@ def apply():
     if wm:
         gsettings(v)
         quiet("makoctl", "reload")
-        quiet("pkill", "-x", proc("wlsunset"))
+        quiet("pkill", "-x", "wlsunset")
         detach("mbp-nightlight", "start")
         detach("mbp-idle")
     return wm
@@ -1326,8 +1235,6 @@ def main(argv):
         wm = compositor()
         if wm == "sway":
             quiet("swaymsg", "reload")
-        elif wm == "hyprland":
-            quiet("hyprctl", "reload")
         elif wm == "mango":
             quiet("mmsg", "dispatch", "reload_config")
         print(f"Shortcuts applied to {wm}." if wm else "Saved; applies from the next login.")

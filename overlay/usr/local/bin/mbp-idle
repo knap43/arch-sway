@@ -3,7 +3,7 @@
 # "Power & idle"): lock, screen off and suspend, each 0 = never. Suspend can
 # happen always, only on battery (mbp-suspend-if-battery) or never; the screen
 # locks before any suspend unless LOCK_ON_SUSPEND is off.
-pkill -x '\.?swayidle(-wrap.*)?'
+pkill -x swayidle
 
 get() { mbp-conf get "$1" 2>/dev/null; }
 lock=$(get LOCK_MIN) off=$(get SCREEN_OFF_MIN) susp=$(get SUSPEND_MIN) when=$(get SUSPEND_WHEN) sleeplock=$(get LOCK_ON_SUSPEND)

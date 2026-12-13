@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Layout helpers sway lacks, matching the Hyprland and Mango flavours.
+"""Layout helpers sway lacks, matching the Mango flavour.
 
   sway-layout left-half   in a tiled workspace, the focused window takes the
                           left half and the rest share the right (Mod+Return)

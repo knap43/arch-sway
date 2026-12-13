@@ -11,18 +11,16 @@ VIRTUAL = ("docker", "br-", "veth", "virbr", "vnet", "lxc", "lxd", "podman", "cn
 KEY_TYPES = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-", "sk-ssh-ed25519@", "sk-ecdsa-sha2-")
 
 
-def unit():
-    """The OpenSSH server's unit: sshd.service on Arch, ssh.service on Debian."""
-    return "sshd.service" if os.path.exists("/usr/lib/systemd/system/sshd.service") else "ssh.service"
+UNIT = "sshd.service"
 
 
 def available():
-    """openssh installed, and not on NixOS (there it's services.openssh)."""
-    return os.path.exists("/usr/lib/systemd/system/" + unit()) and not os.path.exists("/etc/NIXOS")
+    """openssh installed."""
+    return os.path.exists("/usr/lib/systemd/system/" + UNIT)
 
 
 def running():
-    return run("systemctl", "is-active", unit()).stdout.strip() == "active"
+    return run("systemctl", "is-active", UNIT).stdout.strip() == "active"
 
 
 def addresses():

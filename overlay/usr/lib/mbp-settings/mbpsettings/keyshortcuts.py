@@ -111,7 +111,7 @@ class Capture:
 class ShortcutsPage:
     def __init__(self, win):
         self.win = win
-        self.flavour = win.flavour or "sway"
+        self.flavour = win.flavour or "mango"
         self.changes, self.custom = sc.load()
         self._apply_source = 0
         self.rows = {}

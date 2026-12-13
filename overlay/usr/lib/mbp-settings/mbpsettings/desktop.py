@@ -8,7 +8,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 from .common import (action_row, button, combo_row, compositor, entry_row, group, page, run, run_async,
                      scale_row, spawn, spin_row, switch_row)
 
-FX_NOTE = "Hyprland and Mango only; sway has no such effects."
+FX_NOTE = "Mango only; sway (the mini) has no such effects."
 
 
 # ---- Keyboard ----------------------------------------------------------------
