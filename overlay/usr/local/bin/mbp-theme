@@ -2,11 +2,23 @@
 # Mod+T: pick a theme in a menu. A theme sets the terminal colours, the accent
 # colour and the wallpaper together (see THEMES in mbp-conf); Settings →
 # Appearance has the same switch. New terminals open in the new colours.
+# The last entry makes a theme from the wallpaper's colours (mbp-conf theme-from);
+# Settings makes one from any picture.
 # j and k move as the arrows (fuzzel-menu.ini).
+NEW="New from the wallpaper…"
 themes=$(mbp-conf theme) || exit 1
 current=$(printf '%s\n' "$themes" | awk -F'\t' '/\(current\)/ {print $1}')
-choice=$(printf '%s\n' "$themes" | cut -f2 | sed 's/  (current)$//' |
+choice=$({ printf '%s\n' "$themes" | cut -f2 | sed 's/  (current)$//'; printf '%s\n' "$NEW"; } |
     fuzzel --config=/usr/local/share/mbp/fuzzel-menu.ini --dmenu --prompt "Theme: " --select "$(printf '%s\n' "$themes" | awk -F'\t' '/\(current\)/ {sub(/  \(current\)$/, "", $2); print $2}')") || exit 0
+if [ "$choice" = "$NEW" ]; then
+    wallpaper=$(mbp-conf get WALLPAPER)
+    if err=$(mbp-conf theme-from "$wallpaper" 2>&1 >/dev/null); then
+        notify-send -a Theme "Theme made from the wallpaper" "New terminals open in its colours; ⌘T switches back."
+    else
+        notify-send -a Theme -u critical "Couldn't make a theme from the wallpaper" "${err#mbp-conf: }"
+    fi
+    exit 0
+fi
 name=$(printf '%s\n' "$themes" | awk -F'\t' -v c="$choice" '{l=$2; sub(/  \(current\)$/, "", l)} l == c {print $1}')
 [ -n "$name" ] && [ "$name" != "$current" ] || exit 0
 if mbp-conf theme "$name" >/dev/null 2>&1; then

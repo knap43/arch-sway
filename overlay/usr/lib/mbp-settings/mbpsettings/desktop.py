@@ -132,30 +132,101 @@ def wallpaper(win, conf):
 THEME_LABELS = {"default": "Classic", "everforest": "Everforest", "gruvbox": "Gruvbox"}
 
 
-def theme_row(win, conf):
-    """Terminal colours, accent and wallpaper at once, as Mod+T does (mbp-conf theme)."""
-    names = conf.spec("COLOUR_THEME").get("choices") or ["gruvbox"]
-    row = Adw.ComboRow(title="Theme")
-    row.set_subtitle("Terminal colours, accent colour and wallpaper together (also ⌘T)")
-    row.set_model(Gtk.StringList.new([THEME_LABELS.get(n, n.capitalize()) for n in names]))
-    current = conf.get("COLOUR_THEME", "gruvbox")
-    row.set_selected(names.index(current) if current in names else 0)
+PICTURE_THEMES = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp", "themes")
 
-    def done(result):
-        if result.returncode != 0:
-            win.toast(result.stderr.strip().removeprefix("mbp-conf: ") or "Couldn't switch the theme")
-            return
-        conf.refresh("COLOUR_THEME", "ACCENT", "WALLPAPER", "BG_COLOUR", "FG_COLOUR")
-        win.set_accent(conf.get("ACCENT"))
-        win.toast("Theme switched; new terminals use its colours")
+
+def theme_list(conf):
+    """[(name, label)] of every theme, the ones made from pictures too (mbp-conf theme)."""
+    themes = []
+    for line in run("mbp-conf", "theme").stdout.splitlines():
+        name, _, label = line.partition("\t")
+        if name:
+            themes.append((name, label.removesuffix("  (current)")))
+    return themes or [(n, THEME_LABELS.get(n, n.capitalize()))
+                      for n in conf.spec("COLOUR_THEME").get("choices") or ["gruvbox"]]
+
+
+def theme_row(win, conf):
+    """Terminal colours, accent and wallpaper at once, as Mod+T does (mbp-conf theme);
+    a theme made from a picture (mbp-conf theme-from), or one deleted."""
+    row = Adw.ComboRow(title="Theme")
+    row.set_subtitle("Terminal colours, accent colour and wallpaper together (also ⌘T); "
+                     "or make one from a picture")
+    names, busy = [], []
+
+    def show(name):
+        busy.append(1)
+        if name in names and row.get_selected() != names.index(name):
+            row.set_selected(names.index(name))
+        remove.set_visible(os.path.exists(os.path.join(PICTURE_THEMES, name + ".json")))
+        busy.pop()
+
+    def fill():
+        busy.append(1)
+        themes = theme_list(conf)
+        names[:] = [n for n, _ in themes]
+        row.set_model(Gtk.StringList.new([label for _, label in themes]))
+        show(conf.get("COLOUR_THEME", "gruvbox"))
+        busy.pop()
+
+    def finished(message, failed):
+        def done(result):
+            row.set_sensitive(True)
+            if result.returncode != 0:
+                win.toast(result.stderr.strip().removeprefix("mbp-conf: ") or failed)
+            else:
+                conf.refresh("COLOUR_THEME", "ACCENT", "WALLPAPER", "BG_COLOUR", "FG_COLOUR")
+                win.set_colours()                  # a theme made again keeps its name
+                win.set_accent()
+                win.toast(message)
+            fill()
+        return done
 
     def changed(r, _):
+        if busy or r.get_selected() >= len(names):
+            return
         name = names[r.get_selected()]
         if name != conf.get("COLOUR_THEME"):
-            run_async(["mbp-conf", "theme", name], done)
+            run_async(["mbp-conf", "theme", name],
+                      finished("Theme switched; new terminals use its colours", "Couldn't switch the theme"))
+
+    def make():
+        dialog = Gtk.FileDialog(title="Make a theme from a picture")
+        filt = Gtk.FileFilter()
+        filt.set_name("Images")
+        for ext in IMAGE_EXT:
+            filt.add_suffix(ext[1:])
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(filt)
+        dialog.set_filters(filters)
+        pics = os.path.expanduser("~/Pictures")
+        if os.path.isdir(pics):
+            dialog.set_initial_folder(Gio.File.new_for_path(pics))
+
+        def chosen(d, res):
+            try:
+                path = d.open_finish(res).get_path()
+            except GLib.Error:
+                return
+            if path:
+                row.set_sensitive(False)
+                run_async(["mbp-conf", "theme-from", path],
+                          finished("Theme made from the picture; new terminals use its colours",
+                                   "Couldn't make a theme from that picture"))
+        dialog.open(win, None, chosen)
+
+    def delete():
+        name = conf.get("COLOUR_THEME")
+        row.set_sensitive(False)
+        run_async(["mbp-conf", "theme-remove", name],
+                  finished("Theme deleted", "Couldn't delete the theme"))
+
+    remove = button(icon="user-trash-symbolic", tooltip="Delete this theme made from a picture", on_click=delete)
+    row.add_suffix(remove)
+    row.add_suffix(button(icon="insert-image-symbolic", tooltip="Make a theme from a picture…", on_click=make))
+    fill()
     row.connect("notify::selected", changed)
-    conf.on_change("COLOUR_THEME", lambda n: n in names and row.get_selected() != names.index(n)
-                   and row.set_selected(names.index(n)))
+    conf.on_change("COLOUR_THEME", show)
     return row
 
 

@@ -169,7 +169,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
 | ⌘ Esc | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter) |
-| ⌘ T | switch theme: Gruvbox (the default), Everforest or Classic (terminal colours, accent colour and wallpaper together; j and k move in the menu) |
+| ⌘ T | switch theme: Gruvbox (the default), Everforest, Classic or one made from a picture (terminal colours, accent colour and wallpaper together; j and k move in the menu); its last entry makes a theme from the wallpaper |
 | ⌘ N | night light on / off (on by default, 4000 K) |
 | ⌘ P / ⌘ [ / ⌘ ] | play-pause / previous / next, for any player |
 | ⌘ = / ⌘ - / ⌘ 0 | volume up / down / mute (with the popup bar) |
@@ -219,6 +219,14 @@ accent and a foggy forest (`/usr/share/backgrounds/mbp/everforest.jpg`). Menus a
 terminals opened afterwards get the new colours; the accent and wallpaper can still be changed on their own. `mbp-conf theme NAME`
 does it from a shell. Each theme has a light version, used when Settings → Appearance is Light. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in
 `~/.config/fish/functions/fish_prompt.fish`.
+
+**Themes from a picture.** *Settings* → Appearance → Theme's picture button (or ⌘ T → *New from the wallpaper*, or
+`mbp-conf theme-from PICTURE [NAME]`) makes a theme from any picture and switches to it: the background and text are
+greys tinted with the picture's most common hue, the accent is its most striking colour, and the terminal's colours lean
+towards the picture's hues near each of theirs; each colour keeps a fixed lightness (in OKLCH), so text reads whatever the
+picture. It has a light version too, and the picture, copied, becomes its wallpaper. They are saved in
+`~/.config/mbp/themes` (a JSON file and the picture each); making one again from the same name replaces it, and the
+bin button in Settings (or `mbp-conf theme-remove NAME`) deletes it.
 
 Configs live in `~/.config/`: `mango/config.conf` (the mini: `sway`) and `waybar`; plus `foot`, `fuzzel`, `mako` and `fish` in both.
 Autostart, idle and night light are shared by both, in `/usr/local/bin/mbp-session-start`.

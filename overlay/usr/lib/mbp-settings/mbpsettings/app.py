@@ -65,20 +65,23 @@ def set_colours(*_):
 
 def install_style():
     """The desktop's look for every window of the app."""
-    from .common import run
-    accent = run("mbp-conf", "get", "ACCENT").stdout.strip() or "gruvbox"
     set_colours()
     display = Gdk.Display.get_default()
     Gtk.StyleContext.add_provider_for_display(display, _base_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     Gtk.StyleContext.add_provider_for_display(display, _accent_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
-    set_accent(accent)
+    set_accent()
 
 
 def set_accent(name=None):
-    """The accent (name, or the one set), in its light version in light mode."""
+    """The accent (name, or the one in use: mbp-conf knows a picture theme's
+    own light version), in its light version in light mode."""
+    import json
     from .common import run
     if name is None:
-        name = run("mbp-conf", "get", "ACCENT").stdout.strip() or "gruvbox"
+        try:
+            name = json.loads(run("mbp-conf", "colours").stdout)["accent"]
+        except (ValueError, KeyError):
+            name = run("mbp-conf", "get", "ACCENT").stdout.strip() or "gruvbox"
     theme = run("mbp-conf", "get", "THEME").stdout.strip() or "dark"
     _accent_provider.load_from_string(accent_css(name, theme))
 
@@ -133,8 +136,11 @@ class Window(Adw.ApplicationWindow):
         ids = [p[0] for p in PANELS]
         self.listbox.select_row(self.listbox.get_row_at_index(ids.index(start) if start in ids else 0))
 
-    def set_accent(self, name):
+    def set_accent(self, name=None):
         set_accent(name)
+
+    def set_colours(self):
+        set_colours()
 
     def show_panel(self, pid):
         ids = [p[0] for p in PANELS]
