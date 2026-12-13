@@ -26,7 +26,7 @@ man-db
 man-pages
 less
 btop
-fastfetch
+pfetch-rs
 nnn
 dosfstools
 exfatprogs
