@@ -157,6 +157,8 @@ SCHEMA = [
     ("BLUR_STRENGTH", "Appearance", "Blur strength", "choice", "strong", list(BLUR_LEVELS),
      "How blurred what's behind is: more blur takes more passes, costing more GPU time."),
     ("SHADOWS", "Appearance", "Window and bar shadows", "bool", "off", None, FX),
+    ("POINTER", "Appearance", "Pointer", "choice", "crosshair", ["crosshair", "arrow"],
+     "Crosshair: a thin cross in the accent colour (the text bar, hands and resize arrows stay Adwaita's); arrow: Adwaita's."),
     ("MONO_ICONS", "Appearance", "Flat folder and file icons", "bool", "on", None,
      "Plain silhouettes in the background and text colours, file types as labels (mbp-icons); off: Adwaita's."),
     ("LOCK_BLUR", "Appearance", "Lock screen: blurred wallpaper (off: dimmed)", "bool", "on", None,
@@ -465,7 +467,8 @@ def sway_conf(v):
         if c.get("scale"):
             parts.append(f"scale {fmt(float(c['scale']))}")
         lines.append(" ".join(parts))
-    lines += [f"seat * hide_cursor {int(v['HIDE_CURSOR_SEC']) * 1000}",
+    lines += [f"seat * xcursor_theme {pointer_theme(v)} {POINTER_SIZE}",
+              f"seat * hide_cursor {int(v['HIDE_CURSOR_SEC']) * 1000}",
               f"seat * hide_cursor when-typing {'enable' if on(v, 'HIDE_CURSOR_TYPING') else 'disable'}"]
     if on(v, "SWIPE_WORKSPACES"):
         lines += ["bindgesture swipe:3:left exec sway-workspace-next",
@@ -567,6 +570,7 @@ def mango_conf(v):
               f"mouse_left_handed={1 if on(v, 'LEFT_HANDED') else 0}",
               f"trackpad_left_handed={1 if on(v, 'LEFT_HANDED') else 0}",
               f"trackpad_disable_while_typing={1 if on(v, 'DISABLE_WHILE_TYPING') else 0}",
+              f"cursor_theme={pointer_theme(v)}", f"cursor_size={POINTER_SIZE}",
               f"cursor_hide_timeout={v['HIDE_CURSOR_SEC']}",
               f"cursor_hide_on_keypress={1 if on(v, 'HIDE_CURSOR_TYPING') else 0}"]
     if on(v, "SWIPE_WORKSPACES"):
@@ -689,9 +693,11 @@ def gtk_settings(v):
         lines = open(path).read().splitlines()
     except OSError:
         lines = ["[Settings]"]
-    lines = [l for l in lines if not l.startswith(("gtk-application-prefer-dark-theme", "gtk-icon-theme-name"))]
+    lines = [l for l in lines if not l.startswith(("gtk-application-prefer-dark-theme", "gtk-icon-theme-name",
+                                                    "gtk-cursor-theme-name", "gtk-cursor-theme-size"))]
     at = 1 if lines and lines[0].startswith("[") else 0
-    lines[at:at] = [f"gtk-application-prefer-dark-theme={dark}", f"gtk-icon-theme-name={icon_theme(v)}"]
+    lines[at:at] = [f"gtk-application-prefer-dark-theme={dark}", f"gtk-icon-theme-name={icon_theme(v)}",
+                    f"gtk-cursor-theme-name={pointer_theme(v)}", f"gtk-cursor-theme-size={POINTER_SIZE}"]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -950,12 +956,117 @@ def icon_theme(v):
     return "Adwaita"
 
 
+# ---- the pointer --------------------------------------------------------------
+POINTER_SIZE = 24
+POINTER_THEME = "mbp-crosshair"
+# The shapes the crosshair stands for; every other one (text, hands, resizing,
+# busy) comes from Adwaita, which the theme inherits
+POINTER_NAMES = ("default", "left_ptr", "arrow", "top_left_arrow", "crosshair", "cross", "tcross")
+POINTER_SIZES = (24, 32, 36, 48, 64, 72)     # 1x, and the scales displays use (1.5x, 2x, 3x)
+
+
+def pointer_theme(v):
+    """The pointer theme's name; the crosshair is (re)drawn first when needed."""
+    if v.get("POINTER", "crosshair") != "crosshair":
+        return "Adwaita"
+    try:
+        write_crosshair(accent(v)[0])
+    except OSError:
+        return "Adwaita"
+    return POINTER_THEME
+
+
+def crosshair_pixels(size, rgb):
+    """A thin cross with a gap and a dot at its centre, in rgb, with a dark
+    outline so it shows on any background: size x size premultiplied ARGB,
+    drawn at 4x and averaged down."""
+    n = 4
+    c = size / 2
+    t = max(2, round(size / 16)) / 2           # half the arm's thickness
+    gap, arm = size * 0.16, size * 0.46
+    dot = t
+    o = max(1.0, size / 24)                    # the outline's width
+
+    def inside(x, y, grow):
+        dx, dy = abs(x - c), abs(y - c)
+        if dx <= t + grow and gap - grow <= dy <= arm + grow:
+            return True
+        if dy <= t + grow and gap - grow <= dx <= arm + grow:
+            return True
+        return dx * dx + dy * dy <= (dot + grow) ** 2
+
+    r_, g_, b_ = (int(rgb[i:i + 2], 16) for i in (0, 2, 4))
+    out = []
+    for py in range(size):
+        for px in range(size):
+            fill = edge = 0
+            for sy in range(n):
+                for sx in range(n):
+                    x, y = px + (sx + 0.5) / n, py + (sy + 0.5) / n
+                    if inside(x, y, 0):
+                        fill += 1
+                    elif inside(x, y, o):
+                        edge += 1
+            f, e = fill / (n * n), edge / (n * n) * 0.75   # the outline, a little see-through
+            a = f + e
+            out.append((round(a * 255) << 24) | (round(f * r_) << 16) | (round(f * g_) << 8) | round(f * b_))
+    return out
+
+
+def xcursor_file(images):
+    """An Xcursor file from [(nominal size, size, x hot, y hot, ARGB pixels)]."""
+    import struct
+    head = struct.pack("<4sIII", b"Xcur", 16, 0x10000, len(images))
+    pos = 16 + 12 * len(images)
+    toc, chunks = b"", b""
+    for nominal, size, xhot, yhot, pixels in images:
+        toc += struct.pack("<III", 0xfffd0002, nominal, pos)
+        chunk = struct.pack("<IIIIIIIII", 36, 0xfffd0002, nominal, 1, size, size, xhot, yhot, 0)
+        chunk += struct.pack(f"<{len(pixels)}I", *pixels)
+        chunks += chunk
+        pos += len(chunk)
+    return head + toc + chunks
+
+
+def write_crosshair(colour):
+    """~/.local/share/icons/mbp-crosshair in this colour; untouched if it is already."""
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+    folder = os.path.join(data, "icons", POINTER_THEME)
+    index = os.path.join(folder, "index.theme")
+    stamp = f"# colour {colour} v1\n"
+    try:
+        if open(index).read().endswith(stamp):
+            return
+    except OSError:
+        pass
+    cursors = os.path.join(folder, "cursors")
+    os.makedirs(cursors, exist_ok=True)
+    images = [(s, s, s // 2, s // 2, crosshair_pixels(s, colour)) for s in POINTER_SIZES]
+    target = os.path.join(cursors, "crosshair")
+    with open(target + ".tmp", "wb") as f:
+        f.write(xcursor_file(images))
+    os.replace(target + ".tmp", target)
+    for name in POINTER_NAMES:
+        if name != "crosshair":
+            link = os.path.join(cursors, name)
+            if not os.path.islink(link):
+                if os.path.lexists(link):
+                    os.remove(link)
+                os.symlink("crosshair", link)
+    with open(index + ".tmp", "w") as f:
+        f.write(f"# {HEADER}\n[Icon Theme]\nName=mbp crosshair\nComment=A crosshair in the accent colour\n"
+                f"Inherits=Adwaita\n{stamp}")
+    os.replace(index + ".tmp", index)
+
+
 def gsettings(v):
     iface = "org.gnome.desktop.interface"
     quiet("gsettings", "set", iface, "icon-theme", icon_theme(v))
     quiet("gsettings", "set", iface, "color-scheme", "prefer-dark" if v["THEME"] == "dark" else "default")
     quiet("gsettings", "set", iface, "gtk-theme", "Adwaita")
     quiet("gsettings", "set", iface, "text-scaling-factor", v["TEXT_SCALE"])
+    quiet("gsettings", "set", iface, "cursor-theme", pointer_theme(v))
+    quiet("gsettings", "set", iface, "cursor-size", str(POINTER_SIZE))
 
 
 def blurred_wallpaper(wall):

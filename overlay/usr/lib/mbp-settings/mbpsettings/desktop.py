@@ -83,6 +83,8 @@ def appearance(win, conf):
                      "The terminal, the bar and menus"))
     g.add(colour_row(conf, "FG_COLOUR", "foreground", "Text colour",
                      "The terminal, the bar and menus"))
+    g.add(combo_row(conf, "POINTER", {"crosshair": "Crosshair", "arrow": "Arrow"}, "Pointer",
+                    "Crosshair: a thin cross in the accent colour; the text bar, hands and resize arrows stay as they are"))
     g.add(switch_row(conf, "MONO_ICONS", "Flat folder and file icons",
                      "Plain shapes in the colours above, file types as labels (PDF, MP3); off: the usual colourful ones"))
     g.add(combo_row(conf, "TERMINAL_OPACITY", {"1": "Opaque", "0.95": "95%", "0.9": "90%", "0.85": "85%",
