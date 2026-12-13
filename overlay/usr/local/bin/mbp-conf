@@ -156,7 +156,8 @@ SCHEMA = [
      "Between windows, at the screen's edges, and around the bar's three islands; every layout."),
     ("ROUNDING", "Appearance", "Rounded corners (px)", "int", "0", (0, 20), FX.split(" Costs")[0]),
     ("ANIMATIONS", "Appearance", "Animations", "bool", "off", None,
-     FX + " Windows only: the launcher, menus, bar and notifications always appear at once."),
+     FX + " Windows, and their border colour fading as focus changes; the launcher, menus, bar and"
+     " notifications always appear at once."),
     ("BLUR", "Appearance", "Blur behind transparent windows", "bool", "off", None, FX),
     ("BLUR_STRENGTH", "Appearance", "Blur strength", "choice", "strong", list(BLUR_LEVELS),
      "How blurred what's behind is: more blur takes more passes, costing more GPU time."),
@@ -545,6 +546,9 @@ def mango_conf(v):
               "monocle_no_gap=0",             # tabbed windows have the same gaps
               f"border_radius={v['ROUNDING']}",
               f"animations={1 if on(v, 'ANIMATIONS') else 0}",
+              # and a window's border colour fades as focus changes (Mango's
+              # default, 0, switches it at once)
+              "animation_duration_focus=200",
               "layer_animations=0",          # menus, bar, notifications: always instant
               f"blur={1 if on(v, 'BLUR') else 0}",
               # and behind menus, notifications and the bar (not the wallpaper)
