@@ -132,7 +132,7 @@ fi
 # Arch packages with a patch of ours (pkgbuilds/): built and installed when
 # the repo has a version this system doesn't
 PKG_OUT=$(mktemp -d "$TMPDIR/mbp-pkgs.XXXXXX")
-bash "$CLONE/pkgbuilds/make.sh" --outdated "$PKG_OUT/built" > "$PKG_OUT/list" \
+bash "$CLONE/pkgbuilds/make.sh" --outdated --for "$STAGE$SHARE/packages.system" "$PKG_OUT/built" > "$PKG_OUT/list" \
     || { rm -rf "$PKG_OUT"; die "Building the patched packages failed."; }
 mapfile -t patched < "$PKG_OUT/list"
 if (( ${#patched[@]} )); then

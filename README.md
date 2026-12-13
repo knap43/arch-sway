@@ -86,8 +86,8 @@ this repo from GitHub, shows the commits since your install or last update, and 
   have **dropped** are only listed, with the `sudo pacman -Rns …` command to remove them;
 - replaces the scripts, Settings, launcher entries, wallpapers and the bundled apps (Tether,
   RetroHub, toofan, the emulators, the games, Zen's extensions), and removes files since dropped;
-- builds and installs the patched packages (`pkgbuilds/`, so far kew) when the repo has a new
-  version of one;
+- builds and installs the patched packages (`pkgbuilds/`: kew, and Mango in the Mango build) when
+  the repo has a new version of one;
 - updates Zen (`flatpak update`);
 - updates **your configs** in `~/.config`: files you never changed are replaced, new ones added;
   a file **you have changed is kept**, with the new default saved beside it as `FILE.new` (the
@@ -127,7 +127,9 @@ workspace's windows (a tabbed one's tabs), the focused one highlighted; click on
 compositor has a floating layout as such, so `mbp-layout` makes one: in floating mode every window
 on the workspace floats, and windows opened on it or moved to it float too. In both builds
 one **gap** setting (Settings → Appearance → Gaps, 10 px by default, 5 px at least) sets the space between
-windows, at the screen's edges and around the bar, in every layout; every window keeps its border. The bar is
+windows, at the screen's edges and around the bar, in every layout; every window keeps its border. In Mango
+the border can be double (Settings → Appearance → *Double border*): a second ring in the background colour
+around it or between it and the window, as wide as *Second ring width* (a patched build, `pkgbuilds/mangowm-mbp`). The bar is
 three islands (left, the clock, right). New workspaces open scrolling (the mini: tabbed), tiled or floating
 (Settings → Appearance → *New workspaces open*).
 
@@ -344,8 +346,9 @@ without access the ISO is built without them. Best scores are kept in `~/.local/
 build.sh                 builds the ISO: ./build.sh [mango|mini]
 packages.system          packages shared by both builds (live ISO and installed system)
 pkgbuilds/               Arch packages with a patch of ours, built with the ISO and by mbp-update
-  make.sh                builds them: make.sh [--outdated] FOLDER
+  make.sh                builds them: make.sh [--outdated] [--for LIST] FOLDER
   kew-mbp/               kew: Shift+Z, X, C, V switch views from the search too
+  mangowm-mbp/           Mango: double borders (border_ring_px, _color, _inside)
 overlay/                 files copied onto both builds' root filesystems
   etc/skel/.config       shared desktop configs (also copied to the installed system)
   usr/local/bin/mbp-install         the installer

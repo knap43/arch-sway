@@ -148,6 +148,10 @@ SCHEMA = [
     ("FG_COLOUR", "Appearance", "Text colour", "text", "", "^([0-9a-fA-F]{6})?$",
      "The terminal's, the bar's and menus' text, as rrggbb; empty: the theme's."),
     ("BORDER_WIDTH", "Appearance", "Border width (px)", "int", "2", (0, 10), ""),
+    ("BORDER_RING", "Appearance", "Double border", "choice", "off", ["off", "outside", "inside"],
+     "Mango: a second ring in the background colour, outside the accent border or between it and the window."),
+    ("BORDER_RING_WIDTH", "Appearance", "Double border: the second ring's width (px)", "int", "2", (1, 10),
+     "Added to the border width."),
     ("GAPS", "Appearance", "Gaps (px)", "int", "10", (5, 40),
      "Between windows, at the screen's edges, and around the bar's three islands; every layout."),
     ("ROUNDING", "Appearance", "Rounded corners (px)", "int", "0", (0, 20), FX.split(" Costs")[0]),
@@ -350,6 +354,13 @@ def accent(v):
     return ACCENTS["blue"]
 
 
+def mango_has_rings():
+    """Whether the Mango installed is ours, with the double border
+    (pkgbuilds/mangowm-mbp); Arch's mangowm doesn't know border_ring_*."""
+    return subprocess.run(["pacman", "-Qq", "mangowm-mbp"], stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode == 0
+
+
 def accent_dim(v):
     """Inactive window borders and the line under the bar: the accent colour,
     dimmed (45% of the way from the theme's background to it)."""
@@ -522,7 +533,12 @@ def mango_conf(v):
              f"trackpad_natural_scrolling={1 if on(v, 'NATURAL_SCROLL') else 0}",
              f"tap_to_click={1 if on(v, 'TAP_TO_CLICK') else 0}"]
     bg, fg = accent(v)
-    lines += [f"border_px={v['BORDER_WIDTH']}",
+    # Double border: a ring in the background colour, around the accent border
+    # or inside it. Only our Mango (pkgbuilds/mangowm-mbp) knows the settings;
+    # Arch's would stop at them, so they are left out where it runs.
+    ring = v["BORDER_RING"] != "off" and int(v["BORDER_WIDTH"]) > 0 and mango_has_rings()
+    ring_px = int(v["BORDER_RING_WIDTH"]) if ring else 0
+    lines += [f"border_px={int(v['BORDER_WIDTH']) + ring_px}",
               "monocle_no_border=0",          # every window keeps its border, tabbed ones too
               f"gap_inner_horizontal={v['GAPS']}", f"gap_inner_vertical={v['GAPS']}",
               f"gap_outer_horizontal={v['GAPS']}", f"gap_outer_vertical={v['GAPS']}",
@@ -564,6 +580,8 @@ def mango_conf(v):
               "shadows_position_x=-36", "shadows_position_y=-20",
               f"focus_color=0x{bg}ff", f"scratchpad_color=0x{bg}ff",
               f"border_color=0x{accent_dim(v)}ff",                  # inactive windows: the accent, dimmed
+              *([f"border_ring_px={ring_px}", f"border_ring_color=0x{theme(v)['background']}ff",
+                 f"border_ring_inside={1 if v['BORDER_RING'] == 'inside' else 0}"] if ring else []),
               f"tab_bar_decorate_focus_bg_color=0x{bg}ff",
               f"tab_bar_decorate_focus_fg_color=0x{fg}ff",
               f"mouse_accel_speed={accel(v)}", f"trackpad_accel_speed={accel(v)}",

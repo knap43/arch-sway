@@ -94,6 +94,14 @@ def appearance(win, conf):
 
     g = group(p, "Windows")
     g.add(spin_row(conf, "BORDER_WIDTH", "Border width (px)"))
+    if compositor() == "mango":           # only our Mango draws it (pkgbuilds/mangowm-mbp)
+        g.add(combo_row(conf, "BORDER_RING", {"off": "Off", "outside": "Outside", "inside": "Inside"},
+                        "Double border",
+                        "A second ring in the background colour: around the border, or between it and the window"))
+        ring_width = spin_row(conf, "BORDER_RING_WIDTH", "Second ring width (px)", "Added to the border width")
+        ring_width.set_sensitive(conf.get("BORDER_RING") != "off")
+        conf.on_change("BORDER_RING", lambda value: ring_width.set_sensitive(value != "off"))
+        g.add(ring_width)
     g.add(spin_row(conf, "GAPS", "Gaps (px)",
                    "Between windows, at the screen's edges and around the bar's islands, in every layout"))
 

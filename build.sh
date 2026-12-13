@@ -154,7 +154,7 @@ if iso; then
     # Arch packages with a patch of ours (pkgbuilds/), built here; the
     # installer puts them in place of Arch's own
     echo ":: Building the patched packages (pkgbuilds/)"
-    bash "$HERE/pkgbuilds/make.sh" "$ROOT/usr/local/share/mbp/pkgs" | sed 's|.*/|   |'
+    bash "$HERE/pkgbuilds/make.sh" --for <(pkg_list) "$ROOT/usr/local/share/mbp/pkgs" | sed 's|.*/|   |'
 fi
 
 # Overlay our files onto the live root filesystem.

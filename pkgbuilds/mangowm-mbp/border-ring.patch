@@ -1,0 +1,428 @@
+diff --git a/include/mango/config/parse.h b/include/mango/config/parse.h
+index 36bed7a..8b57154 100644
+--- a/include/mango/config/parse.h
++++ b/include/mango/config/parse.h
+@@ -557,6 +557,8 @@ typedef struct {
+ 	uint32_t special_gappoh;
+ 	uint32_t special_gappov;
+ 	uint32_t borderpx;
++	uint32_t border_ring_px;
++	int32_t border_ring_inside;
+ 	uint32_t group_bar_height;
+ 	uint32_t tab_bar_height;
+ 	uint32_t title_message_bar_height;
+@@ -571,6 +573,7 @@ typedef struct {
+ 	float special_dim;
+ 	float rootcolor[4];
+ 	float bordercolor[4];
++	float border_ring_color[4];
+ 	float dropcolor[4];
+ 	float splitcolor[4];
+ 	float focuscolor[4];
+diff --git a/include/mango/manage/client.h b/include/mango/manage/client.h
+index d8bd0f8..a06a673 100644
+--- a/include/mango/manage/client.h
++++ b/include/mango/manage/client.h
+@@ -72,6 +72,8 @@ struct Client {
+ 	Monitor *mon;
+ 	struct wlr_scene_tree *scene;
+ 	struct wlr_scene_rect *border; /* top, bottom, left, right */
++	/* A second ring over the border's outer edge (border_ring_px) */
++	struct wlr_scene_rect *border_ring;
+ 	struct wlr_scene_rect *droparea;
+ 	struct wlr_scene_rect *splitindicator[4];
+ 	struct wlr_scene_shadow *shadow;
+diff --git a/src/animation/client.c b/src/animation/client.c
+index 35a17d1..92117b6 100644
+--- a/src/animation/client.c
++++ b/src/animation/client.c
+@@ -747,6 +747,46 @@ void client_draw_split_border(Client *c, bool hit_no_border,
+ 	wlr_scene_node_set_position(&c->splitindicator[1]->node, border_right_x,
+ 								border_right_y);
+ }
++/* The outer ring of a double border (border_ring_px): the border's rect, with
++ * a hole that is the border's own, grown by the inner ring's width, so only
++ * the outer `ring` pixels show. Sides the border hides (a clipped window's
++ * edge) the hole already reaches, so the ring hides there too. */
++static void client_draw_border_ring(Client *c, int32_t rect_x, int32_t rect_y,
++									int32_t rect_width, int32_t rect_height,
++									struct clipped_region border_hole) {
++	int32_t bw = (int32_t)c->bw;
++	int32_t ring_px = (int32_t)config.border_ring_px;
++	int32_t ring = config.border_ring_inside ? bw - ring_px : ring_px;
++
++	bool show = ring_px > 0 && bw > 0 && ring > 0;
++	if (show != c->border_ring->node.enabled) {
++		wlr_scene_node_set_enabled(&c->border_ring->node, show);
++		/* which rect takes which colour changes with it: set them again */
++		client_set_border_color(c,
++								c->opacity_animation.current_border_color);
++	}
++	if (!show)
++		return;
++	if (ring > bw)
++		ring = bw;
++
++	int32_t grow = bw - ring;
++	struct wlr_box hole = border_hole.area;
++	int32_t x1 = MANGO_MAX(0, hole.x - grow);
++	int32_t y1 = MANGO_MAX(0, hole.y - grow);
++	int32_t x2 = MANGO_MIN(rect_width, hole.x + hole.width + grow);
++	int32_t y2 = MANGO_MIN(rect_height, hole.y + hole.height + grow);
++	struct clipped_region ring_hole = {
++		.area = {x1, y1, GEZERO(x2 - x1), GEZERO(y2 - y1)},
++		.corners = border_hole.corners,
++	};
++
++	wlr_scene_rect_set_size(c->border_ring, rect_width, rect_height);
++	wlr_scene_node_set_position(&c->border_ring->node, rect_x, rect_y);
++	wlr_scene_rect_set_corner_radii(c->border_ring, border_hole.corners);
++	wlr_scene_rect_set_clipped_region(c->border_ring, ring_hole);
++}
++
+ void client_draw_border(Client *c, struct ivec2 offsets) {
+ 	if (!c || c->iskilling || !client_surface(c)->mapped)
+ 		return;
+@@ -756,6 +796,7 @@ void client_draw_border(Client *c, struct ivec2 offsets) {
+ 			wlr_scene_node_set_enabled(&c->splitindicator[0]->node, false);
+ 			wlr_scene_node_set_enabled(&c->splitindicator[1]->node, false);
+ 			wlr_scene_node_set_enabled(&c->border->node, false);
++			wlr_scene_node_set_enabled(&c->border_ring->node, false);
+ 			wlr_scene_node_set_position(&c->scene_surface->node, 0, 0);
+ 		}
+ 		return;
+@@ -806,6 +847,9 @@ void client_draw_border(Client *c, struct ivec2 offsets) {
+ 	wlr_scene_node_set_position(&c->border->node, rect_x, rect_y);
+ 	wlr_scene_rect_set_corner_radii(c->border, current_corner_location);
+ 	wlr_scene_rect_set_clipped_region(c->border, clipped_region);
++
++	client_draw_border_ring(c, rect_x, rect_y, rect_width, rect_height,
++							clipped_region);
+ }
+ struct ivec2 clip_to_hide(Client *c, struct wlr_box *clip_box,
+ 						  struct ivec2 offsets) {
+@@ -1954,6 +1998,7 @@ bool client_step_focus_animation(Client *c, double linear_progress) {
+ 
+ void client_set_unfocused_opacity_animation(Client *c) {
+ 	wlr_scene_node_raise_to_top(&c->border->node);
++	wlr_scene_node_place_above(&c->border_ring->node, &c->border->node);
+ 	if (!config.animations) {
+ 		client_update_border_color(c);
+ 		return;
+@@ -1963,6 +2008,7 @@ void client_set_unfocused_opacity_animation(Client *c) {
+ }
+ void client_set_focused_opacity_animation(Client *c) {
+ 	wlr_scene_node_lower_to_bottom(&c->border->node);
++	wlr_scene_node_place_above(&c->border_ring->node, &c->border->node);
+ 	if (c->shadow) {
+ 		wlr_scene_node_lower_to_bottom(&c->shadow->node);
+ 	}
+diff --git a/src/config/option_defs.c b/src/config/option_defs.c
+index 2a04202..4221f34 100644
+--- a/src/config/option_defs.c
++++ b/src/config/option_defs.c
+@@ -1068,6 +1068,10 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
+ 		config->special_gappov = atoi(value);
+ 	} else if (strcmp(key, "border_px") == 0) {
+ 		config->borderpx = atoi(value);
++	} else if (strcmp(key, "border_ring_px") == 0) {
++		config->border_ring_px = atoi(value);
++	} else if (strcmp(key, "border_ring_inside") == 0) {
++		config->border_ring_inside = atoi(value);
+ 	} else if (strcmp(key, "group_bar_height") == 0) {
+ 		config->group_bar_height = atoi(value);
+ 	} else if (strcmp(key, "tab_bar_height") == 0) {
+@@ -1154,6 +1158,17 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
+ 		} else {
+ 			convert_hex_to_rgba(config->bordercolor, color);
+ 		}
++	} else if (strcmp(key, "border_ring_color") == 0) {
++		int64_t color = parse_color(value);
++		if (color == -1) {
++			mango_error(false, WLR_ERROR,
++						"Invalid border_ring_color "
++						"format: \033[1m\033[31m%s\033[0m\n",
++						value);
++			return false;
++		} else {
++			convert_hex_to_rgba(config->border_ring_color, color);
++		}
+ 	} else if (strcmp(key, "drop_color") == 0) {
+ 		int64_t color = parse_color(value);
+ 		if (color == -1) {
+@@ -2647,6 +2662,8 @@ void set_value_default() {
+ 	config.idleinhibit_when_fullscreen = 0;
+ 
+ 	config.borderpx = 4;
++	config.border_ring_px = 0;
++	config.border_ring_inside = 0;
+ 	config.group_bar_height = 33;
+ 	config.tab_bar_height = 33;
+ 	config.title_message_bar_height = 52;
+@@ -2850,6 +2867,10 @@ void set_value_default() {
+ 	config.bordercolor[1] = 0x44 / 255.0f;
+ 	config.bordercolor[2] = 0x44 / 255.0f;
+ 	config.bordercolor[3] = 1.0f;
++	config.border_ring_color[0] = 0x00 / 255.0f;
++	config.border_ring_color[1] = 0x00 / 255.0f;
++	config.border_ring_color[2] = 0x00 / 255.0f;
++	config.border_ring_color[3] = 1.0f;
+ 	config.dropcolor[0] = 0x8f / 255.0f;
+ 	config.dropcolor[1] = 0xba / 255.0f;
+ 	config.dropcolor[2] = 0x7c / 255.0f;
+@@ -3107,6 +3128,8 @@ void override_config(void) {
+ 	config.special_gappoh = CLAMP_INT(config.special_gappoh, 0, 1000);
+ 	config.special_gappov = CLAMP_INT(config.special_gappov, 0, 1000);
+ 	config.borderpx = CLAMP_INT(config.borderpx, 0, 200);
++	config.border_ring_px = CLAMP_INT(config.border_ring_px, 0, 200);
++	config.border_ring_inside = CLAMP_INT(config.border_ring_inside, 0, 1);
+ 	config.group_bar_height = CLAMP_INT(config.group_bar_height, 0, 500);
+ 	config.tab_bar_height = CLAMP_INT(config.tab_bar_height, 0, 500);
+ 	config.title_message_bar_height =
+diff --git a/src/config/reapply.c b/src/config/reapply.c
+index 68ef866..2d313e5 100644
+--- a/src/config/reapply.c
++++ b/src/config/reapply.c
+@@ -130,6 +130,10 @@ void reapply_property(void) {
+ 			}
+ 			client_set_group_config(c);
+ 			client_set_tab_bar_config(c);
++			/* border_ring_color or _inside may have changed */
++			if (c->border)
++				client_set_border_color(
++					c, c->opacity_animation.current_border_color);
+ 
+ 			const char *appid = client_get_appid(c);
+ 			const char *title = client_get_title(c);
+diff --git a/src/manage/client.c b/src/manage/client.c
+index fd2ef61..0956bba 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -392,8 +392,18 @@ void client_send_close(Client *c) {
+ 	if (c->surface.xdg && c->surface.xdg->toplevel)
+ 		wlr_xdg_toplevel_send_close(c->surface.xdg->toplevel);
+ }
++/* With border_ring_px, the border has two rings. The border_ring rect always
++ * covers the outer one: border_ring_color with the ring outside, the state's
++ * colour with it inside (and the border, under it, then shows the ring colour
++ * next to the window). */
+ void client_set_border_color(Client *c, const float color[4]) {
+-	wlr_scene_rect_set_color(c->border, color);
++	bool inside = c->border_ring && c->border_ring->node.enabled &&
++				  config.border_ring_inside;
++	wlr_scene_rect_set_color(c->border,
++							 inside ? config.border_ring_color : color);
++	if (c->border_ring)
++		wlr_scene_rect_set_color(c->border_ring,
++								 inside ? color : config.border_ring_color);
+ }
+ 
+ void client_set_state_colors(Client *c, const float border_color[4],
+@@ -2439,6 +2449,13 @@ void handle_client_map(struct wl_listener *listener, void *data) {
+ 									corner_radii_all(config.border_radius));
+ 	wlr_scene_node_set_enabled(&c->border->node, true);
+ 
++	c->border_ring =
++		wlr_scene_rect_create(c->scene, 0, 0, config.border_ring_color);
++	wlr_scene_node_place_above(&c->border_ring->node, &c->border->node);
++	wlr_scene_rect_set_corner_radii(c->border_ring,
++									corner_radii_all(config.border_radius));
++	wlr_scene_node_set_enabled(&c->border_ring->node, false);
++
+ 	c->shadow =
+ 		wlr_scene_shadow_create(c->scene, 0, 0, config.border_radius,
+ 								config.shadows_blur, config.shadowscolor);
+diff --git a/src/workspace_overview/client_effects.c b/src/workspace_overview/client_effects.c
+index 2d86e91..ed6af4c 100644
+--- a/src/workspace_overview/client_effects.c
++++ b/src/workspace_overview/client_effects.c
+@@ -16,6 +16,7 @@ struct wsov_live_effects {
+ 	struct wlr_scene_shadow *shadow;
+ 	struct wlr_scene_blur *blur;
+ 	struct wlr_scene_rect *border;
++	struct wlr_scene_rect *border_ring; /* border_ring_px, as on the window */
+ 	bool layout_valid;
+ 	bool layout_hidden;
+ 	struct wlr_box window_box;
+@@ -128,6 +129,10 @@ wsov_live_effects_create(struct wlr_scene_tree *parent, struct Client *client) {
+ 		wlr_scene_rect_create(parent, 0, 0, get_border_color(client));
+ 	if (effects->border)
+ 		wlr_scene_node_set_enabled(&effects->border->node, false);
++	effects->border_ring =
++		wlr_scene_rect_create(parent, 0, 0, config.border_ring_color);
++	if (effects->border_ring)
++		wlr_scene_node_set_enabled(&effects->border_ring->node, false);
+ 	return effects;
+ }
+ 
+@@ -156,6 +161,8 @@ static void wsov_live_effects_update_impl(struct wsov_live_effects *effects,
+ 		wlr_scene_node_set_enabled(&effects->blur->node, false);
+ 	if (effects->border)
+ 		wlr_scene_node_set_enabled(&effects->border->node, false);
++	if (effects->border_ring)
++		wlr_scene_node_set_enabled(&effects->border_ring->node, false);
+ 	if (!window_box || !monitor_clip || window_box->width <= 0 ||
+ 		window_box->height <= 0 || monitor_clip->width <= 0 ||
+ 		monitor_clip->height <= 0 || !isfinite(scale) || scale <= 0.0)
+@@ -289,6 +296,43 @@ static void wsov_live_effects_update_impl(struct wsov_live_effects *effects,
+ 			wlr_scene_rect_set_color(effects->border, get_border_color(client));
+ 		}
+ 		wlr_scene_node_set_enabled(&effects->border->node, enabled);
++
++		/* The outer ring of a double border, as client_draw_border_ring */
++		int32_t bw = (int32_t)client->bw;
++		int32_t ring_px = (int32_t)config.border_ring_px;
++		int32_t ring = config.border_ring_inside ? bw - ring_px : ring_px;
++		bool ring_on =
++			enabled && effects->border_ring && ring_px > 0 && ring > 0;
++		if (ring_on) {
++			int grow = (int)lround(GEZERO(bw - ring) * scale);
++			int x1 = MANGO_MAX(0, inner.x - border_box.x - grow);
++			int y1 = MANGO_MAX(0, inner.y - border_box.y - grow);
++			int x2 = MANGO_MIN(border_box.width,
++							   inner.x - border_box.x + inner.width + grow);
++			int y2 = MANGO_MIN(border_box.height,
++							   inner.y - border_box.y + inner.height + grow);
++			struct clipped_region ring_hole = {
++				.area = {x1, y1, GEZERO(x2 - x1), GEZERO(y2 - y1)},
++				.corners = corners,
++			};
++			bool inside = config.border_ring_inside;
++			wlr_scene_node_place_above(&effects->border_ring->node,
++									   &effects->border->node);
++			wlr_scene_node_set_position(&effects->border_ring->node,
++										border_box.x, border_box.y);
++			wlr_scene_rect_set_size(effects->border_ring, border_box.width,
++									border_box.height);
++			wlr_scene_rect_set_corner_radii(effects->border_ring, corners);
++			wlr_scene_rect_set_clipped_region(effects->border_ring, ring_hole);
++			wlr_scene_rect_set_color(effects->border,
++									 inside ? config.border_ring_color
++											: get_border_color(client));
++			wlr_scene_rect_set_color(effects->border_ring,
++									 inside ? get_border_color(client)
++											: config.border_ring_color);
++		}
++		if (effects->border_ring)
++			wlr_scene_node_set_enabled(&effects->border_ring->node, ring_on);
+ 	}
+ }
+ 
+@@ -324,6 +368,8 @@ void wsov_live_effects_destroy(struct wsov_live_effects *effects) {
+ 		wlr_scene_node_destroy(&effects->blur->node);
+ 	if (effects->border)
+ 		wlr_scene_node_destroy(&effects->border->node);
++	if (effects->border_ring)
++		wlr_scene_node_destroy(&effects->border_ring->node);
+ 	free(effects);
+ }
+ 
+diff --git a/src/workspace_overview/offscreen_texture.c b/src/workspace_overview/offscreen_texture.c
+index 842fd62..4d51513 100644
+--- a/src/workspace_overview/offscreen_texture.c
++++ b/src/workspace_overview/offscreen_texture.c
+@@ -689,6 +689,48 @@ void wsov_add_rect(struct wlr_render_pass *pass, struct wlr_box box,
+ 			  });
+ }
+ 
++static void wsov_add_frame_rects(struct wlr_render_pass *pass,
++								 struct wlr_box box, int bx, int by,
++								 const float color[4]) {
++	wsov_add_rect(pass, (struct wlr_box){box.x, box.y, box.width, by}, color,
++				  WLR_RENDER_BLEND_MODE_NONE);
++	wsov_add_rect(pass,
++				  (struct wlr_box){box.x, box.y + box.height - by, box.width,
++								   by},
++				  color, WLR_RENDER_BLEND_MODE_NONE);
++	wsov_add_rect(pass, (struct wlr_box){box.x, box.y, bx, box.height}, color,
++				  WLR_RENDER_BLEND_MODE_NONE);
++	wsov_add_rect(pass,
++				  (struct wlr_box){box.x + box.width - bx, box.y, bx,
++								   box.height},
++				  color, WLR_RENDER_BLEND_MODE_NONE);
++}
++
++/* A window's frame, border_x by border_y wide, in its border colour; with
++ * border_ring_px, in two rings, as client_draw_border_ring draws them: the
++ * whole frame in the inner ring's colour, then the outer ring over it. */
++static void wsov_add_window_frame(struct wlr_render_pass *pass,
++								  struct wlr_box box, int border_x,
++								  int border_y, double scale_x,
++								  double scale_y, int32_t bw,
++								  const float state_color[4]) {
++	int32_t ring_px = (int32_t)config.border_ring_px;
++	bool inside = config.border_ring_inside;
++	int32_t ring = inside ? bw - ring_px : ring_px;
++	if (ring_px <= 0 || bw <= 0 || ring <= 0) {
++		wsov_add_frame_rects(pass, box, border_x, border_y, state_color);
++		return;
++	}
++	if (ring > bw)
++		ring = bw;
++	int rx = MANGO_MIN(border_x, MANGO_MAX(1, (int)lround(ring * scale_x)));
++	int ry = MANGO_MIN(border_y, MANGO_MAX(1, (int)lround(ring * scale_y)));
++	wsov_add_frame_rects(pass, box, border_x, border_y,
++						 inside ? config.border_ring_color : state_color);
++	wsov_add_frame_rects(pass, box, rx, ry,
++						 inside ? state_color : config.border_ring_color);
++}
++
+ bool wsov_fadeout_client_alive(const Client *client) {
+ 	Client *c;
+ 	wl_list_for_each(c, &server.fadeout_clients, fadeout_link) {
+@@ -744,25 +786,9 @@ void wsov_render_client(struct wlr_render_pass *pass, struct wsov_cell *cell,
+ 		.height = MANGO_MAX(0, window_box.height - 2 * border_y),
+ 	};
+ 	if (!wsov_item_has_effect_border(cell, item)) {
+-		wsov_add_rect(pass,
+-					  (struct wlr_box){window_box.x, window_box.y,
+-									   window_box.width, border_y},
+-					  frame_color, WLR_RENDER_BLEND_MODE_NONE);
+-		wsov_add_rect(
+-			pass,
+-			(struct wlr_box){window_box.x,
+-							 window_box.y + window_box.height - border_y,
+-							 window_box.width, border_y},
+-			frame_color, WLR_RENDER_BLEND_MODE_NONE);
+-		wsov_add_rect(pass,
+-					  (struct wlr_box){window_box.x, window_box.y, border_x,
+-									   window_box.height},
+-					  frame_color, WLR_RENDER_BLEND_MODE_NONE);
+-		wsov_add_rect(
+-			pass,
+-			(struct wlr_box){window_box.x + window_box.width - border_x,
+-							 window_box.y, border_x, window_box.height},
+-			frame_color, WLR_RENDER_BLEND_MODE_NONE);
++		wsov_add_window_frame(pass, window_box, border_x, border_y,
++							  render_scale_x, render_scale_y,
++							  (int32_t)item->border_width, frame_color);
+ 	}
+ 
+ 	if (!item->is_snapshot && (window_box.width <= 2 || window_box.height <= 2))
+@@ -934,23 +960,9 @@ void wsov_render_client_unclipped(struct wlr_render_pass *pass,
+ 		border_x = 0;
+ 		border_y = 0;
+ 	}
+-	wsov_add_rect(pass,
+-				  (struct wlr_box){window_box.x, window_box.y, window_box.width,
+-								   border_y},
+-				  frame_color, WLR_RENDER_BLEND_MODE_NONE);
+-	wsov_add_rect(pass,
+-				  (struct wlr_box){window_box.x,
+-								   window_box.y + window_box.height - border_y,
+-								   window_box.width, border_y},
+-				  frame_color, WLR_RENDER_BLEND_MODE_NONE);
+-	wsov_add_rect(pass,
+-				  (struct wlr_box){window_box.x, window_box.y, border_x,
+-								   window_box.height},
+-				  frame_color, WLR_RENDER_BLEND_MODE_NONE);
+-	wsov_add_rect(pass,
+-				  (struct wlr_box){window_box.x + window_box.width - border_x,
+-								   window_box.y, border_x, window_box.height},
+-				  frame_color, WLR_RENDER_BLEND_MODE_NONE);
++	wsov_add_window_frame(pass, window_box, border_x, border_y,
++						  render_scale_x, render_scale_y,
++						  (int32_t)item->border_width, frame_color);
+ 
+ 	struct wlr_box client_clip;
+ 	wsov_live_client_clip(c, &client_clip);
