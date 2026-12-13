@@ -25,7 +25,6 @@
 -lib32-mangohud
 -mupen64plus
 -python-pygame
--python-textual
 -flatpak
 
 # Kills the biggest process before 1 GB fills up and the machine stalls

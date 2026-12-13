@@ -121,8 +121,6 @@ python-httpx
 libpulse
 yt-dlp
 ethtool
-# RetroHub's interface (Textual, which brings rich)
-python-textual
 # Settings: display layout and the graphics card's name
 wlr-randr
 pciutils

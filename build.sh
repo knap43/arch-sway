@@ -175,7 +175,7 @@ fi
 skip toofan && rm -f "$ROOT/usr/local/share/applications/toofan.desktop"
 # Which entry opens which file type (GLib reads it only from this cache)
 command -v update-desktop-database >/dev/null && update-desktop-database -q "$ROOT/usr/local/share/applications"
-skip retrohub && rm -f "$ROOT/usr/share/applications/retrohub.desktop" "$ROOT/usr/local/bin/retrohub"
+skip retrohub && rm -f "$ROOT/usr/share/applications/io.github.knap43.RetroHub.desktop" "$ROOT/usr/local/bin/retrohub"
 git -C "$HERE" rev-parse HEAD > "$ROOT/usr/local/share/mbp/version" 2>/dev/null \
     || date -u +%Y-%m-%dT%H:%M:%SZ > "$ROOT/usr/local/share/mbp/version"
 
@@ -188,7 +188,7 @@ find "$ROOT/usr/lib/tether" -name __pycache__ -prune -exec rm -rf {} +
 install -Dm644 "$WORK/tether/linux/desktop/dev.tether.Tether.svg" \
     "$ROOT/usr/share/icons/hicolor/scalable/apps/dev.tether.Tether.svg"
 
-# RetroHub (terminal game launcher: Proton through umu-launcher, Wine, native).
+# RetroHub (GTK game launcher: Proton through umu-launcher, Wine, native, emulators).
 if ! skip retrohub; then
     echo ":: Fetching RetroHub from $RETROHUB_REPO"
     git clone -q --depth 1 "$RETROHUB_REPO" "$WORK/retrohub"

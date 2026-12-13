@@ -275,7 +275,7 @@ To build with a different copy of Tether: `TETHER_REPO=/path/or/url ./build.sh`.
 
 ## RetroHub (game launcher)
 
-[RetroHub](https://github.com/knap43/retrohub) is a terminal game launcher, fetched when the ISO is built.
+[RetroHub](https://github.com/knap43/retrohub) is a game launcher (GTK 4, in the desktop's look), fetched when the ISO is built.
 It scans `~/Games` (`Windows/` and `Linux/` inside it), runs Windows games through Proton via
 umu-launcher, falls back to Wine, and starts native Linux ports directly. It also plays the consoles
 below: put ROMs in `~/Games/PS1`, `PS2` or `N64` (sub-folders are categories), and RetroHub starts
@@ -283,7 +283,7 @@ them fullscreen in DuckStation, PCSX2 or Mupen64Plus. Open it from the launcher
 or run `retrohub` (fish completions included); `retrohub doctor` shows the paths and runners.
 
 - **Proton needs Vulkan**, so it works on the ThinkPad (HD 520) but not on the MacBook (HD 3000 has
-  no Vulkan driver). There, set a game's runner to *Wine* with `e`, or rely on native ports.
+  no Vulkan driver). There, set a game's runner to *Wine* in its **Edit** dialog, or rely on native ports.
 - umu downloads UMU-Proton (or GE-Proton) on the first Windows launch, so that needs a connection.
 - `winetricks`, `gamemode` (`gamemoderun %command%`) and `mangohud` (`MANGOHUD=1 %command%`) are
   installed; users are in the `gamemode` group.

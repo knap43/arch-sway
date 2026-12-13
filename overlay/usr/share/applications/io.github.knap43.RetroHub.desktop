@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=RetroHub
+Comment=Game launcher: Windows games through Proton or Wine, native ports, and console games
+Exec=/usr/local/bin/retrohub
+Icon=applications-games
+Terminal=false
+Categories=Game;
+Keywords=games;proton;wine;umu;steam;launcher;emulator;
+StartupNotify=true

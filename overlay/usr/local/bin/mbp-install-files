@@ -102,7 +102,7 @@ tree core usr/lib/tether
 tree core usr/lib/retrohub
 file core usr/share/applications/dev.tether.Tether.desktop 644
 file core usr/share/icons/hicolor/scalable/apps/dev.tether.Tether.svg 644
-file core usr/share/applications/retrohub.desktop 644
+file core usr/share/applications/io.github.knap43.RetroHub.desktop 644
 file core usr/share/fish/vendor_completions.d/retrohub.fish 644
 file core etc/systemd/user/tether.service 644
 
