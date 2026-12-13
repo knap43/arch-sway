@@ -96,6 +96,10 @@ files_in core usr/local/share/applications 644 -name '*.desktop'
 # mimeinfo.cache, so without a current one new entries (vim) open nothing and
 # are missing from Settings' Default apps
 update-desktop-database -q "$DEST/usr/local/share/applications" 2>/dev/null || true
+# .txt as a type of its own (Write opens it, vim other plain text): the
+# database built from it is what programs read
+file core usr/local/share/mime/packages/mbp-txt.xml 644
+update-mime-database "$DEST/usr/local/share/mime" 2>/dev/null || true
 
 # Tether and RetroHub
 tree core usr/lib/tether

@@ -175,6 +175,7 @@ fi
 skip toofan && rm -f "$ROOT/usr/local/share/applications/toofan.desktop"
 # Which entry opens which file type (GLib reads it only from this cache)
 command -v update-desktop-database >/dev/null && update-desktop-database -q "$ROOT/usr/local/share/applications"
+command -v update-mime-database >/dev/null && update-mime-database "$ROOT/usr/local/share/mime"
 skip retrohub && rm -f "$ROOT/usr/share/applications/io.github.knap43.RetroHub.desktop" "$ROOT/usr/local/bin/retrohub"
 git -C "$HERE" rev-parse HEAD > "$ROOT/usr/local/share/mbp/version" 2>/dev/null \
     || date -u +%Y-%m-%dT%H:%M:%SZ > "$ROOT/usr/local/share/mbp/version"

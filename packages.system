@@ -100,6 +100,7 @@ mousepad
 xarchiver
 openssh                 # remote login, off unless turned on in Settings → Network
 desktop-file-utils      # update-desktop-database: which launcher entry opens which file type
+perl-file-mimeinfo      # mimetype: xdg-open tells a .md or .txt from other text (file(1) cannot)
 
 # --- development ---
 git

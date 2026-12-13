@@ -3,8 +3,12 @@ inode/directory=thunar.desktop
 x-scheme-handler/dav=thunar.desktop
 x-scheme-handler/davs=thunar.desktop
 text/html=app.zen_browser.zen.desktop
-# Text in vim (in a terminal: vim.desktop): each text type, so that a program
-# claiming one (an IDE, the browser for JSON) doesn't take it
+# Prose in Write: .txt (a type of its own: /usr/local/share/mime) and Markdown
+text/x-mbp-txt=org.mbp.Write.desktop
+text/markdown=org.mbp.Write.desktop
+# Other text in vim (in a terminal: vim.desktop): each text type, so that a
+# program claiming one (an IDE, the browser for JSON) doesn't take it, and so
+# that none falls back to Write through .txt
 text/plain=vim.desktop
 text/english=vim.desktop
 text/x-makefile=vim.desktop
@@ -20,7 +24,6 @@ text/x-tex=vim.desktop
 application/x-shellscript=vim.desktop
 text/x-c=vim.desktop
 text/x-c++=vim.desktop
-text/markdown=vim.desktop
 text/x-python=vim.desktop
 text/x-python3=vim.desktop
 application/json=vim.desktop
@@ -29,6 +32,39 @@ application/toml=vim.desktop
 application/x-yaml=vim.desktop
 application/xml=vim.desktop
 text/x-ini=vim.desktop
+text/rust=vim.desktop
+text/x-go=vim.desktop
+text/javascript=vim.desktop
+text/css=vim.desktop
+text/x-scss=vim.desktop
+text/x-sass=vim.desktop
+text/x-csharp=vim.desktop
+text/x-kotlin=vim.desktop
+text/x-haskell=vim.desktop
+text/x-vala=vim.desktop
+text/x-lua=vim.desktop
+text/x-matlab=vim.desktop
+application/x-ruby=vim.desktop
+application/x-perl=vim.desktop
+application/x-php=vim.desktop
+application/x-fishscript=vim.desktop
+text/x-csh=vim.desktop
+text/x-patch=vim.desktop
+application/sql=vim.desktop
+text/csv=vim.desktop
+text/x-cmake=vim.desktop
+text/x-meson=vim.desktop
+text/x-dockerfile=vim.desktop
+application/x-desktop=vim.desktop
+text/x-systemd-unit=vim.desktop
+application/yaml=vim.desktop
+text/x-gettext-translation=vim.desktop
+text/x-readme=vim.desktop
+text/x-authors=vim.desktop
+text/x-copying=vim.desktop
+text/x-install=vim.desktop
+text/x-changelog=vim.desktop
+text/x-nfo=vim.desktop
 x-scheme-handler/http=app.zen_browser.zen.desktop
 x-scheme-handler/https=app.zen_browser.zen.desktop
 # Documents open in Zathura. Its own launcher entry lists no file types; the

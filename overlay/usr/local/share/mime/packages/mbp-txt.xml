@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- .txt files as a type of their own, so that they open in Write while other
+     plain text (fstab, a file with no extension, a .conf) stays in vim:
+     mimeapps.list chooses by type, and both are text/plain otherwise. Still a
+     kind of text/plain to every other program. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="text/x-mbp-txt">
+    <sub-class-of type="text/plain"/>
+    <comment>Text file</comment>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.txt" weight="60"/>
+  </mime-type>
+</mime-info>

@@ -10,4 +10,4 @@ Exec=foot --app-id=vim vim %F
 Terminal=false
 NoDisplay=true
 Categories=Utility;TextEditor;
-MimeType=text/english;text/plain;text/x-makefile;text/x-c++hdr;text/x-c++src;text/x-chdr;text/x-csrc;text/x-java;text/x-moc;text/x-pascal;text/x-tcl;text/x-tex;application/x-shellscript;text/x-c;text/x-c++;
+MimeType=text/english;text/plain;text/x-makefile;text/x-c++hdr;text/x-c++src;text/x-chdr;text/x-csrc;text/x-java;text/x-moc;text/x-pascal;text/x-tcl;text/x-tex;application/x-shellscript;text/x-c;text/x-c++;text/markdown;text/rust;text/x-go;text/javascript;text/css;text/x-scss;text/x-sass;text/x-csharp;text/x-kotlin;text/x-haskell;text/x-vala;text/x-lua;text/x-matlab;application/x-ruby;application/x-perl;application/x-php;application/x-fishscript;text/x-csh;text/x-patch;application/sql;text/csv;text/x-cmake;text/x-meson;text/x-dockerfile;application/x-desktop;text/x-systemd-unit;application/yaml;text/x-gettext-translation;text/x-readme;text/x-authors;text/x-copying;text/x-install;text/x-changelog;text/x-nfo;
