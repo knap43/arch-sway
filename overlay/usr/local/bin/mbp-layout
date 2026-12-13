@@ -40,7 +40,7 @@ remembered, since no compositor here says which windows are dialogs. A
 size is only taken from a window that has stayed floating since the last
 event, so a tiled size never passes for a floating one.
 """
-import fcntl, json, os, select, signal, socket, struct, subprocess, sys, time, traceback
+import fcntl, glob, json, os, re, select, signal, socket, struct, subprocess, sys, time, traceback
 
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/mbp-{os.getuid()}"
 STATE = os.path.join(RUNTIME, "mbp-floating")
@@ -598,8 +598,11 @@ def watch():
 # each display's bar starts one, the first runs and the others wait), writes
 # for every display the tabs of its workspace to
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
-# window), and mbp-tabs/layout, mbp-tabs/drives and mbp-tabs/vpn, then signals Waybar to
-# read them again (cat, no Python): one Python process for every bar.
+# window), and mbp-tabs/layout, mbp-tabs/drives and mbp-tabs/vpn, and pushes each
+# new version down the pipes of the modules that show it (mbp-bar-read, one
+# reader per module and display, no Python), so they all change in the same
+# frame. Bars from before the pipes read the files again when signalled.
+# One Python process for every bar.
 TAB_SLOTS = 8
 TAB_SIGNAL = 9                      # Waybar's "signal": SIGRTMIN + 9: the layout,
 SIGNALS = {"layout": 9, "drives": 27, "vpn": 28}     # and in tabs.jsonc, each module its own:
@@ -764,7 +767,8 @@ def ws_view(n, output=""):
 
 
 def write_file(path, data):
-    """Replaces the file if its content differs; True if it did."""
+    """Replaces the file if its content differs, and passes the new content to
+    its readers (mbp-bar-read); True if it did."""
     try:
         with open(path) as f:
             if f.read() == data:
@@ -775,18 +779,49 @@ def write_file(path, data):
     with open(path + ".tmp", "w") as f:
         f.write(data)
     os.replace(path + ".tmp", path)
+    line = (data.strip() or '{"text": ""}') + "\n"     # an empty file hides the module
+    PENDING.extend((pipe, line.encode()) for pipe in glob.glob(glob.escape(path) + ".*.fifo"))
     return True
 
 
-def own_signals():
-    """Whether this user's bar has a signal per module (tabs.jsonc since they
-    did); an older one has them all on TAB_SIGNAL, and gets that."""
-    path = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"),
-                        "waybar", "tabs.jsonc")
-    try:
-        return '"signal": 10' in open(path).read()
-    except OSError:
-        return False
+PENDING = []     # (pipe, line): what the files written in this round have for their readers
+
+
+def push_pending():
+    """Every new line down its reader's pipe (FILE.<display>.fifo), all at once
+    when the round's files are written, so the modules change together: one
+    line each, which is atomic in a pipe. A pipe no module reads any more is
+    skipped (ENXIO), and so is a full one."""
+    lines, PENDING[:] = list(PENDING), []
+    fds = []
+    for pipe, line in lines:
+        try:
+            fds.append((os.open(pipe, os.O_WRONLY | os.O_NONBLOCK), line))
+        except OSError:
+            pass
+    for fd, line in fds:
+        try:
+            os.write(fd, line)
+        except OSError:
+            pass
+    for fd, _ in fds:
+        os.close(fd)
+
+
+def bar_signals():
+    """{file name: signal} for the modules that still need one: none in a bar
+    whose modules read their pipes (mbp-bar-read); in an older one a signal per
+    module (tabs.jsonc since they had one), or all on TAB_SIGNAL."""
+    folder = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "waybar")
+    text = ""
+    for name in ("tabs.jsonc", "config.jsonc"):
+        try:
+            text += open(os.path.join(folder, name)).read()
+        except OSError:
+            pass
+    piped = set(re.findall(r"mbp-bar-read (\w+)", text))
+    each = '"signal": 10' in text
+    return {name: (n if each else TAB_SIGNAL) for name, n in SIGNALS.items() if name not in piped}
 
 
 def outputs():
@@ -872,7 +907,7 @@ def bar():
         streams.append(udisks)
     seen_focus, shown, drives_due = {}, {}, bool(drives)
     vpn, vpn_at = vpn_state(), time.monotonic()
-    each = own_signals()
+    signals = bar_signals()
     while True:
         mmsg_round()
         changed = set()
@@ -905,9 +940,10 @@ def bar():
             if write_file(os.path.join(top, "vpn"), vpn_json(vpn)):
                 changed.add("vpn")
             shown["vpn"] = vpn
+        push_pending()
         if changed and waybar:
             try:
-                for n in sorted({SIGNALS[c] for c in changed} if each else {TAB_SIGNAL}):
+                for n in sorted({signals[c] for c in changed if c in signals}):
                     os.kill(waybar, signal.SIGRTMIN + n)
             except OSError:
                 return

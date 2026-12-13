@@ -40,10 +40,9 @@
     "custom/layout": {
         // the workspace's layout: TILE, TABS or FLOAT; click: the next one (the
         // file: mbp-layout bar, see tabs.jsonc)
-        "exec": "cat \"$XDG_RUNTIME_DIR/mbp-tabs/layout\" 2>/dev/null",
+        "exec": "mbp-bar-read layout",
         "return-type": "json",
-        "interval": "once",
-        "signal": 9,
+        "restart-interval": 1,
         "on-click": "mbp-layout cycle"
     },
     "mango/keymode": {

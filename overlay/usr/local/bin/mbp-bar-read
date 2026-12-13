@@ -1,0 +1,23 @@
+#!/bin/sh
+# One bar module's feed (Waybar's custom modules, tabs.jsonc): prints the
+# module's file, then every new version mbp-layout pushes down a pipe of this
+# module's own, as it happens. One process per module that stays, rather than
+# one started per change: every module gets its new content at the same moment,
+# so the bar redraws once, instead of piece by piece (the left side jumped as a
+# workspace's buttons, layout and tabs each caught up in turn).
+#
+#   mbp-bar-read NAME [DISPLAY]   NAME's file in $XDG_RUNTIME_DIR/mbp-tabs[/DISPLAY]
+#
+# The pipe is NAME.<this bar's display>.fifo next to the file, so the bars of
+# several displays each have their own. It is opened read-write: it never ends,
+# even while mbp-layout restarts, and what's written between the opening and
+# the file being read isn't lost.
+top="${XDG_RUNTIME_DIR:-/tmp}/mbp-tabs"
+dir="$top${2:+/$2}"
+file="$dir/$1"
+pipe="$file.${WAYBAR_OUTPUT_NAME:-bar}.fifo"
+mkdir -p "$dir"
+[ -p "$pipe" ] || mkfifo "$pipe" 2>/dev/null || [ -p "$pipe" ] || exit 1
+exec 3<>"$pipe"
+cat "$file" 2>/dev/null
+exec cat <&3
