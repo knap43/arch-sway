@@ -1195,7 +1195,8 @@ def sway_daemon():
                     swaymsg(f"[con_id={con['id']}] floating enable")
                 if change == "new":
                     size_opened(con["id"])
-                    if name and is_floating(name) and con["id"] in firsts and place_freely():
+                    # (one that opened tiled: sway floats dialogs itself, over their window)
+                    if name and is_floating(name) and place_freely():
                         place_opened(con["id"])
         elif "container" in event and change == "close":
             con = event["container"] or {}
@@ -1264,7 +1265,7 @@ def mango_daemon():
         c_id, now_t = c["id"], time.monotonic()
         if not free(c) or min(int(c.get("width") or 0), int(c.get("height") or 0)) <= 0:
             return
-        if c_id not in sized_open:
+        if c_id not in sized or (c_id in firsts and c_id not in sized_open):
             return                                   # first given its program's last size (sizes)
         if placing[c_id] is None:
             placing[c_id] = now_t                    # at its final size: centre it, then look again
@@ -1400,11 +1401,14 @@ def mango_daemon():
                     on_floating = any(is_floating(f"{place[0]}:{t}", keys, default) for t in place[1])
                     if not c.get("is_floating") and not c.get("is_scratchpad") and on_floating:
                         mmsg_dispatch("togglefloating", f"client,{c['id']}")
-                    # a window just opened (not one moved here), its process's
-                    # only one (not a dialog, which Mango centres on its parent)
+                    # a window just opened (not one moved here), and not a dialog:
+                    # Mango floats those itself (and centres them on their window),
+                    # where others open tiled and are floated above. One that opens
+                    # floating by a window rule is placed if its process's only one.
                     if c["id"] not in seen and on_floating and born.get(c["id"]) \
                             and not c.get("is_scratchpad") and place_freely() \
-                            and not any(o.get("pid") == c.get("pid") and o["id"] != c["id"] for o in clients):
+                            and (not c.get("is_floating") or not any(
+                                o.get("pid") == c.get("pid") and o["id"] != c["id"] for o in clients)):
                         placing[c["id"]] = None
                 leave_fullscreen(clients)
                 for c_id in set(seen) - set(now):
