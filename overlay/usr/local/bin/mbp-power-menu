@@ -8,7 +8,8 @@ case $choice in
     Lock)        mbp-lock ;;
     Suspend)     systemctl suspend ;;
     "Log out")
-        if   [[ -n ${SWAYSOCK-} ]]; then swaymsg exit
+        # (sway quits before it can answer: swaymsg would say so)
+        if   [[ -n ${SWAYSOCK-} ]]; then swaymsg exit >/dev/null 2>&1
         else loginctl terminate-session "${XDG_SESSION_ID:-self}"
         fi ;;
     Reboot)      systemctl reboot ;;
