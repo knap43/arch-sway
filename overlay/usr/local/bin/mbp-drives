@@ -10,7 +10,8 @@ one is plugged in (custom/drives, in waybar/tabs.jsonc).
                      off, so it can be pulled out
   mbp-drives link    make ~/External the link to where drives are mounted
                      (also at login, and whenever drives change)
-With several drives (or a drive with several partitions) a menu asks which.
+With several drives (or a drive with several partitions) a menu asks which;
+in the eject menu Space ticks drives, and Enter ejects them all.
 udiskie (mbp-session-start) mounts what's plugged in and says so."""
 import json
 import os
@@ -116,17 +117,55 @@ def watch():
         show()
 
 
+def menu(lines, prompt, select=0, config=None):
+    """fuzzel over lines: (exit code, index of the entry it ended on or None)."""
+    # as wide as the longest line (drive names are long), up to 40 characters
+    width = min(40, max(len(prompt), *(len(k) for k in lines)) + 2)
+    cmd = ["fuzzel", "--dmenu", "--index", "--prompt", prompt, "--lines", str(len(lines)),
+           "--width", str(width), "--select-index", str(select)]
+    config = config or (MENU_CONFIG if os.path.isfile(MENU_CONFIG) else None)
+    if config:
+        cmd.insert(1, f"--config={config}")
+    r = subprocess.run(cmd, input="".join(k + "\n" for k in lines), capture_output=True, text=True)
+    try:
+        return r.returncode, int(r.stdout.strip())
+    except ValueError:
+        return r.returncode, None
+
+
 def choose(options, prompt):
     """One of {label: value}: the only one, or what the menu picks (None: none)."""
     if len(options) <= 1:
         return next(iter(options.values()), None)
-    # as wide as the longest line (drive names are long), up to 40 characters
-    width = min(40, max(len(prompt), *(len(k) for k in options)) + 2)
-    cmd = ["fuzzel", "--dmenu", "--prompt", prompt, "--lines", str(len(options)), "--width", str(width)]
-    if os.path.isfile(MENU_CONFIG):
-        cmd.insert(1, f"--config={MENU_CONFIG}")
-    picked = subprocess.run(cmd, input="".join(k + "\n" for k in options), capture_output=True, text=True).stdout.strip()
-    return options.get(picked)
+    _, i = menu(list(options), prompt)
+    return None if i is None else list(options.values())[i]
+
+
+def choose_several(options, prompt):
+    """[value, ...] of {label: value}: the only one, or what the menu picks.
+    Space ticks the entry and keeps the menu open; Enter takes the ticked ones
+    and the one it is on (Escape: none)."""
+    if len(options) <= 1:
+        return list(options.values())
+    labels, values = list(options), list(options.values())
+    # Space as fuzzel's custom-1: it ends with exit code 10 on the entry, and
+    # the menu opens again with it ticked, the cursor where it was
+    config = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "mbp-drives-fuzzel.ini")
+    with open(config, "w") as f:
+        if os.path.isfile(MENU_CONFIG):
+            f.write(f"include={MENU_CONFIG}\n")
+        f.write("[key-bindings]\ncustom-1=space\n")
+    ticked, at = set(), 0
+    while True:
+        code, i = menu([("\u25cf " if n in ticked else "\u25cb ") + k for n, k in enumerate(labels)],
+                       prompt, at, config)
+        if i is None:
+            return []
+        if code == 10:
+            ticked ^= {i}
+            at = i
+            continue
+        return [values[n] for n in sorted(ticked | {i})] if code == 0 else []
 
 
 def notify(text, urgent=False):
@@ -162,10 +201,11 @@ def eject():
     for d, ps in found:
         label = ", ".join(name(p, d) for p in ps)
         labels[f"{label} ({d.get('size')})"] = (d, ps)
-    picked = choose(labels, "Eject: ")
-    if not picked:
-        return
-    disk, parts = picked
+    for disk, parts in choose_several(labels, "Eject: "):
+        eject_one(disk, parts)
+
+
+def eject_one(disk, parts):
     for p in parts:
         if p.get("mountpoint"):
             r = run("udisksctl", "unmount", "-b", p["path"])
