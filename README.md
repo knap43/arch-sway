@@ -184,7 +184,7 @@ These are the same in both builds:
 
 | Keys | Action |
 |---|---|
-| ⌘ arrows | focus; add ⇧ to move the window (⌘ ⇧ J K too) |
+| ⌘ arrows | focus; add ⇧ to move the window (⌘ ⇧ J K too; ⌘ ⇧ H J K L move a floating window 20 px) |
 | ⌘ H J K L | resize: narrower, taller, shorter, wider (hold to repeat) |
 | ⌘ ⇧ A / ⌘ ⇧ S | take the window to the previous / next workspace |
 | Win ⇧ (Mac: Option ⇧) | switch US ⇄ RU (the key just left of ⌘, plus Shift) |
@@ -360,7 +360,8 @@ pkgbuilds/               Arch packages with a patch of ours, built with the ISO 
   make.sh                builds them: make.sh [--outdated] [--for LIST] FOLDER
   kew-mbp/               kew: Shift+Z, X, C, V switch views from the search too
   mangowm-mbp/           Mango: double borders (border_ring_px, _color, _inside); tells mbp-layout of resizes;
-                         animated resizing of tiled windows, animations per layout; new windows next to the focused one
+                         animated resizing of tiled windows, animations per layout; new windows next to the focused one;
+                         ⌘ ⇧ H J K L move a floating window
   thunar-mbp/            Thunar: a folder opens with its top item selected
 overlay/                 files copied onto both builds' root filesystems
   etc/skel/.config       shared desktop configs (also copied to the installed system)

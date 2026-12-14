@@ -121,7 +121,7 @@ _dirs = [("h", "Left"), ("j", "Down"), ("k", "Up"), ("l", "Right")]
 FIXED = [
     ("Resize the window", [f"Mod+{k}" for k, _ in _dirs]),
     ("Focus", [f"Mod+{a}" for _, a in _dirs]),
-    ("Move the window", ["Mod+Shift+j", "Mod+Shift+k"] + [f"Mod+Shift+{a}" for _, a in _dirs]),
+    ("Move the window", [f"Mod+Shift+{k}" for k, _ in _dirs] + [f"Mod+Shift+{a}" for _, a in _dirs]),
     ("Workspaces", [f"Mod+{n}" for n in "123456789"] + [f"Mod+Shift+{n}" for n in "1234567890"]),
     ("Workspace left / right", ["Mod+a", "Mod+s", "Mod+Shift+a", "Mod+Shift+s"]),
     ("Layouts", ["Mod+backslash"]),

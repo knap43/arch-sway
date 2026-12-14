@@ -1,0 +1,61 @@
+diff --git a/include/mango/dispatch/bind.h b/include/mango/dispatch/bind.h
+index 9366193..49b6085 100644
+--- a/include/mango/dispatch/bind.h
++++ b/include/mango/dispatch/bind.h
+@@ -81,6 +81,7 @@ int32_t quit(const Arg *arg);
+ int32_t move_resize(const Arg *arg);
+ int32_t exchange_client(const Arg *arg);
+ int32_t move_client(const Arg *arg);
++int32_t move_floating(const Arg *arg);
+ int32_t exchange_stack_client(const Arg *arg);
+ int32_t kill_client(const Arg *arg);
+ int32_t smart_kill_client(const Arg *arg);
+diff --git a/src/config/binding_parse.c b/src/config/binding_parse.c
+index 568f1da..60b3852 100644
+--- a/src/config/binding_parse.c
++++ b/src/config/binding_parse.c
+@@ -551,6 +551,9 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
+ 	} else if (strcmp(func_name, "exchange_client") == 0) {
+ 		func = exchange_client;
+ 		(*arg).i = parse_direction(arg_value);
++	} else if (strcmp(func_name, "move_floating") == 0) {
++		func = move_floating;
++		(*arg).i = parse_direction(arg_value);
+ 	} else if (strcmp(func_name, "move_client") == 0) {
+ 		func = move_client;
+ 		(*arg).i = parse_direction(arg_value);
+diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
+index 94b877b..dac493e 100644
+--- a/src/dispatch/bind.c
++++ b/src/dispatch/bind.c
+@@ -195,11 +195,30 @@ int32_t exchange_client(const Arg *arg) {
+ 	return 0;
+ }
+ 
++/* mbp: a floating window moves a step in that direction; a tiled one stays */
++int32_t move_floating(const Arg *arg) {
++	if (!server.selected_monitor)
++		return 0;
++	Client *c = arg->tc ? arg->tc : server.selected_monitor->sel;
++	if (!c || !c->mon || !c->isfloating || c->isfullscreen ||
++		c->ismaximizescreen)
++		return 0;
++	const int32_t step = 20;
++	Arg a = {0};
++	a.tc = c;
++	a.ui = a.ui2 = NUM_TYPE_PLUS;
++	a.i = arg->i == LEFT ? -step : arg->i == RIGHT ? step : 0;
++	a.i2 = arg->i == UP ? -step : arg->i == DOWN ? step : 0;
++	return move_window(&a);
++}
++
+ int32_t move_client(const Arg *arg) {
+ 	if (!server.selected_monitor)
+ 		return 0;
+ 
+ 	Client *c = arg->tc ? arg->tc : server.selected_monitor->sel;
++	if (c && c->isfloating) /* mbp: moves it instead of doing nothing */
++		return move_floating(arg);
+ 	if (!c || !c->mon || c->isfloating)
+ 		return 0;
+ 
