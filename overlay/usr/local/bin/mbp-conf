@@ -143,6 +143,8 @@ SCHEMA = [
     ("LAYOUT_MENU", "Look & behaviour", "Layouts in the menu", "text", "scrolling,floating",
      r"(tiled|scrolling|tabbed|floating)(,(tiled|scrolling|tabbed|floating))*",
      "The ones Mod+Shift+C offers and Mod+C goes through, comma-separated (scrolling: tiled outside Mango)."),
+    ("FLOAT_FREE_SPACE", "Look & behaviour", "New windows find free space", "bool", "on", None,
+     "In the floating layout, a window that opens goes where it covers the others least, not in the middle."),
     ("FOCUS_FOLLOWS_MOUSE", "Look & behaviour", "Focus follows the mouse", "bool", "on", None, ""),
     ("POINTER_SPEED", "Mouse & touchpad", "Pointer speed", "int", "0", (-100, 100), "-100 slowest, 100 fastest."),
     ("LEFT_HANDED", "Mouse & touchpad", "Left-handed buttons", "bool", "off", None, ""),

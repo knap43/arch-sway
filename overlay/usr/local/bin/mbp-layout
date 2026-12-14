@@ -1060,6 +1060,42 @@ def sway_app(con):
     return con.get("app_id") or (con.get("window_properties") or {}).get("class") or ""
 
 
+def place_freely():
+    """Settings → Windows → New windows find free space (FLOAT_FREE_SPACE)."""
+    return setting("FLOAT_FREE_SPACE", "on") == "on"
+
+
+def free_spot(size, area, others, gap):
+    """Where a window of size (w, h) goes in area (x, y, w, h), its edges a
+    gap in from the screen's: the place it overlaps the others (x, y, w, h)
+    least, each kept a gap away; of those equally free, the nearest the
+    middle (so a window alone is centred, as before). The places tried: the
+    middle, the area's edges, and beside each other window."""
+    w, h = size
+    ax, ay, aw, ah = area[0] + gap, area[1] + gap, area[2] - 2 * gap, area[3] - 2 * gap
+
+    def fit(v, lo, span, length):
+        return lo if length >= span else min(max(v, lo), lo + span - length)
+
+    xs = {ax, ax + aw - w, ax + (aw - w) // 2}
+    ys = {ay, ay + ah - h, ay + (ah - h) // 2}
+    for ox, oy, ow, oh in others:
+        xs |= {ox + ow + gap, ox - gap - w, ox, ox + ow - w}
+        ys |= {oy + oh + gap, oy - gap - h, oy, oy + oh - h}
+    xs = {fit(x, ax, aw, w) for x in xs}
+    ys = {fit(y, ay, ah, h) for y in ys}
+    # the others with their gap around them: closer than a gap counts as overlap
+    grown = [(ox - gap, oy - gap, ox + ow + gap, oy + oh + gap) for ox, oy, ow, oh in others]
+    mx, my = ax + aw / 2, ay + ah / 2
+
+    def cost(x, y):
+        over = sum(max(0, min(x + w, r) - max(x, l)) * max(0, min(y + h, b) - max(y, t))
+                   for l, t, r, b in grown)
+        return over, (x + w / 2 - mx) ** 2 + (y + h / 2 - my) ** 2
+
+    return min(((x, y) for x in xs for y in ys), key=lambda p: cost(*p))
+
+
 def sway_daemon():
     applied = {}                      # workspace name -> gaps last set
     where = {}                        # window id -> its workspace's name
@@ -1092,6 +1128,22 @@ def sway_daemon():
         if size and size != (rect.get("width"), rect.get("height")):
             swaymsg(f"[con_id={con_id}] resize set width {size[0]} px height {size[1]} px",
                     f"[con_id={con_id}] move position center")
+
+    def place_opened(con_id):
+        """A window that opened on a workspace in floating mode goes where it
+        overlaps the others least (free_spot), within the workspace's area
+        (the screen less the bar)."""
+        node, ws = find_con(sway_tree(), con_id)
+        if not node or not ws or node.get("type") != "floating_con":
+            return
+        r, a = node.get("rect") or {}, ws.get("rect") or {}
+        others = [(o["rect"]["x"], o["rect"]["y"], o["rect"]["width"], o["rect"]["height"])
+                  for o in ws.get("floating_nodes", []) if o.get("id") != con_id and o.get("rect")]
+        x, y = free_spot((r.get("width", 0), r.get("height", 0)),
+                         (a.get("x", 0), a.get("y", 0), a.get("width", 0), a.get("height", 0)),
+                         others, gaps_wanted(ws)[0])
+        if (x, y) != (r.get("x"), r.get("y")):
+            swaymsg(f"[con_id={con_id}] move absolute position {x} px {y} px")
 
     def gaps(reset=False):
         if reset:
@@ -1143,6 +1195,8 @@ def sway_daemon():
                     swaymsg(f"[con_id={con['id']}] floating enable")
                 if change == "new":
                     size_opened(con["id"])
+                    if name and is_floating(name) and con["id"] in firsts and place_freely():
+                        place_opened(con["id"])
         elif "container" in event and change == "close":
             con = event["container"] or {}
             where.pop(con.get("id"), None)
@@ -1201,6 +1255,41 @@ def mango_daemon():
     # A new floating size is kept once it has held for SETTLE seconds (a drag
     # sends many): pending, window -> (program, size, when); kept: last kept.
     pending, kept = {}, {}
+    # New windows on a floating tag, to place (free_spot): window -> when it was
+    # centred (None: not yet). Mango says nothing of the bar's room, but it
+    # centres in the screen less the bar, so where the window lands tells it.
+    placing = {}
+
+    def place_new(c, clients, monitors):
+        c_id, now_t = c["id"], time.monotonic()
+        if not free(c) or min(int(c.get("width") or 0), int(c.get("height") or 0)) <= 0:
+            return
+        if c_id not in sized_open:
+            return                                   # first given its program's last size (sizes)
+        if placing[c_id] is None:
+            placing[c_id] = now_t                    # at its final size: centre it, then look again
+            mmsg_dispatch("centerwin", f"client,{c_id}")
+            return
+        if now_t - placing[c_id] < 0.1:
+            return
+        del placing[c_id]
+        mon = next((m for m in monitors if m.get("name") == c.get("monitor")), None)
+        if not mon:
+            return
+        x, y, w, h = (int(c.get(k) or 0) for k in ("x", "y", "width", "height"))
+        mx, my, mw, mh = (int(mon.get(k) or 0) for k in ("x", "y", "width", "height"))
+        # centred: y = top + (bottom - top - h) / 2, the bottom the screen's
+        top = 2 * y + h - (my + mh)
+        if not my <= top <= my + mh // 4:
+            top = my
+        tags = set(c.get("tags") or [])
+        others = [tuple(int(o.get(k) or 0) for k in ("x", "y", "width", "height"))
+                  for o in clients if o["id"] != c_id and o.get("monitor") == c.get("monitor")
+                  and tags & set(o.get("tags") or []) and free(o)]
+        gap = gaps_wanted(None)[0]
+        spot = free_spot((w, h), (mx, top, mw, my + mh - top), others, gap)
+        if spot != (x, y):
+            mmsg_dispatch(f"movewin,{spot[0]},{spot[1]}", f"client,{c_id}")
 
     def free(c):
         """Floating on its own: not fullscreen, maximised, stashed or minimised."""
@@ -1236,7 +1325,7 @@ def mango_daemon():
 
     def closed(c_id):
         app, size = firsts.pop(c_id, None), last.pop(c_id, None)
-        for d in (born, was, pending, kept):
+        for d in (born, was, pending, kept, placing):
             d.pop(c_id, None)
         sized.discard(c_id)
         sized_open.discard(c_id)
@@ -1263,9 +1352,19 @@ def mango_daemon():
     while True:
         # Mango's stream tells of windows opening, closing and moving, not of a
         # resize: while there are windows to remember, look at sizes each second.
-        wait = min([SETTLE] * bool(pending) + [1.0] * bool(firsts) or [None]) if (pending or firsts) else None
+        wait = min([SETTLE] * bool(pending) + [1.0] * bool(firsts) + [0.12] * bool(placing) or [None]) \
+            if (pending or firsts or placing) else None
         ready, _, _ = select.select(list(watchers.values()), [], [], wait)
         now_t = time.monotonic()
+        if placing:
+            # a window centred where it already was sends no event: look again
+            clients = list(find(mmsg_get("all-clients", []), "appid"))
+            monitors = list(find(mmsg_get("all-monitors", []), "layout_symbol"))
+            for c in clients:
+                if c.get("id") in placing:
+                    place_new(c, clients, monitors)
+            for c_id in [i for i in placing if now_t - born.get(i, now_t) > OPENING]:
+                del placing[c_id]                    # it never floated: let it be
         if firsts and now_t - looked >= 1.0:
             looked = now_t
             clients = list(find(mmsg_get("all-clients", []), "appid"))
@@ -1298,9 +1397,15 @@ def mango_daemon():
                     if seen.get(c["id"]) == place:
                         continue
                     # new here: float it if its tag is in floating mode
-                    if not c.get("is_floating") and not c.get("is_scratchpad") \
-                            and any(is_floating(f"{place[0]}:{t}", keys, default) for t in place[1]):
+                    on_floating = any(is_floating(f"{place[0]}:{t}", keys, default) for t in place[1])
+                    if not c.get("is_floating") and not c.get("is_scratchpad") and on_floating:
                         mmsg_dispatch("togglefloating", f"client,{c['id']}")
+                    # a window just opened (not one moved here), its process's
+                    # only one (not a dialog, which Mango centres on its parent)
+                    if c["id"] not in seen and on_floating and born.get(c["id"]) \
+                            and not c.get("is_scratchpad") and place_freely() \
+                            and not any(o.get("pid") == c.get("pid") and o["id"] != c["id"] for o in clients):
+                        placing[c["id"]] = None
                 leave_fullscreen(clients)
                 for c_id in set(seen) - set(now):
                     closed(c_id)

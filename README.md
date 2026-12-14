@@ -125,7 +125,9 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 the workspaces: **TILE**, **TABS** or **FLOAT**; click it for the next one. Right of it are the
 workspace's windows (a tabbed one's tabs), the focused one highlighted; click one to focus it. Neither
 compositor has a floating layout as such, so `mbp-layout` makes one: in floating mode every window
-on the workspace floats, and windows opened on it or moved to it float too. In both builds
+on the workspace floats, and windows opened on it or moved to it float too. A window that opens there
+goes where it covers the others least, a gap from them, rather than in the middle (Settings → Windows →
+*New windows find free space*, on by default; dialogs still open over their window). In both builds
 one **gap** setting (Settings → Appearance → Gaps, 10 px by default, 5 px at least) sets the space between
 windows, at the screen's edges and around the bar, in every layout; every window keeps its border. In Mango
 the border can be double (Settings → Appearance → *Double border*): a second ring in the background colour

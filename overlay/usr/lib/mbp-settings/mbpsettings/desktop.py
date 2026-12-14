@@ -501,6 +501,7 @@ def windows(win, conf):
     choices = {"tabbed": "Tabbed", "tiled": "Tiled"} | ({"scrolling": "Scrolling"} if mango else {}) \
         | {"floating": "Floating"}
     g.add(combo_row(conf, "DEFAULT_LAYOUT", choices, "New workspaces open"))
+    g.add(switch_row(conf, "FLOAT_FREE_SPACE"))
 
     # Which layouts the menu offers and the cycle goes through (LAYOUT_MENU);
     # one is always left on
