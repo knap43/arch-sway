@@ -403,6 +403,52 @@ def mmsg_dispatch(*args):
     subprocess.run(["mmsg", "dispatch", *args], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
+ANIM_DEFAULTS = {"tiled": "slide", "scrolling": "slide", "tabbed": "slide", "floating": "fade"}
+ANIM_STATE = os.path.join(RUNTIME, "mbp-animation")    # what mango_animations last set
+LIGHT_SETOPTION = []     # [our Mango's setoption sets just the option?], asked once
+
+
+def light_setoption():
+    """Our Mango from pkgrel 5 on (pkgbuilds/mangowm-mbp: layout-animations.patch).
+    Any other's setoption re-applies the whole config, the keyboard layout
+    too: not something to do at every workspace switch."""
+    if not LIGHT_SETOPTION:
+        have = out("pacman", "-Q", "mangowm-mbp").split()
+        try:
+            newer = len(have) == 2 and int(out("vercmp", have[1], "0.19.15-5")) >= 0
+        except ValueError:
+            newer = False
+        LIGHT_SETOPTION.append(newer)
+    return LIGHT_SETOPTION[0]
+
+
+def mango_animations(mon=None):
+    """How windows open and close (Settings → Windows → Animations: ANIM_<LAYOUT>)
+    follows the focused workspace's layout: Mango has one setting for all, so
+    it's set as the workspace or its layout changes (our Mango's setoption
+    changes just that, pkgbuilds/mangowm-mbp). Both this command and the
+    daemon set it: what was set last is kept in ANIM_STATE, with the
+    settings' time (Settings reloads Mango's config, setting it back)."""
+    if not light_setoption():
+        return
+    mode = mango_mode(mon)
+    if not mode:
+        return
+    kind = setting(f"ANIM_{mode.upper()}", ANIM_DEFAULTS.get(mode, "slide"))
+    try:
+        state = f"{kind} {os.stat(SETTINGS).st_mtime}"
+    except OSError:
+        state = kind
+    try:
+        if open(ANIM_STATE).read() == state:
+            return
+    except OSError:
+        pass
+    mmsg_dispatch(f"setoption,animation_type_open,{kind}")
+    mmsg_dispatch(f"setoption,animation_type_close,{kind}")
+    write_file(ANIM_STATE, state)
+
+
 def mango_set(target):
     mon = mango_monitor()
     key = mon and mango_key(mon)
@@ -499,8 +545,9 @@ def set_mode(target):
     if target == "toggle":
         target = "tiled" if mode == "tabbed" else "tabbed"
     if target in ("cycle", "float"):
-        if not windows_here():
-            # An empty workspace: nothing to arrange, only floating mode to switch.
+        if wm == "sway" and not windows_here():
+            # An empty workspace: sway can't give it a layout, only floating
+            # mode to switch. (Mango's tags keep one, empty or not.)
             key = workspace_key()
             if key:
                 mark(key, mode != "floating")
@@ -514,6 +561,7 @@ def set_mode(target):
         sway_set(target)
     elif wm == "mango":
         mango_set(target)
+        mango_animations()      # (an empty tag switching floating mode tells the daemon nothing)
 
 
 # ---- event streams --------------------------------------------------------------------
@@ -1428,6 +1476,9 @@ def mango_daemon():
                 seen.update(now)
             else:
                 mons = list(find(data, "layout_symbol"))
+                focused = next((m for m in mons if m.get("active") is True or m.get("is_focused") is True), None)
+                if focused:
+                    mango_animations(focused)
                 # The overview has its own key mode (mango/config.conf), where Esc
                 # leaves it without reaching the focused window.
                 mode = next((m.get("keymode") for m in mons if m.get("keymode")), None)

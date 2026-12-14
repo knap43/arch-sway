@@ -1,0 +1,32 @@
+diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
+index 4237357..94b877b 100644
+--- a/src/dispatch/bind.c
++++ b/src/dispatch/bind.c
+@@ -829,9 +829,9 @@ int32_t resize_window(const Arg *arg) {
+ 	if (!c || c->isfullscreen || c->ismaximizescreen)
+ 		return 0;
+ 
++	/* mbp: tiled and scrolling windows resize with an animation too, as
++	 * floating ones do (Mango turned animations off for them here) */
+ 	int32_t animations_state_backup = config.animations;
+-	if (!c->isfloating)
+-		config.animations = 0;
+ 
+ 	if (ISTILED(c)) {
+ 		switch (arg->ui) {
+@@ -2352,6 +2352,15 @@ int32_t zoom(const Arg *arg) {
+ }
+ 
+ int32_t setoption(const Arg *arg) {
++	/* mbp: the opening and closing animations' kind changes with the
++	 * workspace's layout (mbp-layout), on every switch: just the option, not
++	 * everything a reload re-applies (keyboard layout, exec, monitors...) */
++	if (arg->v && arg->v2 &&
++		(strcmp(arg->v, "animation_type_open") == 0 ||
++		 strcmp(arg->v, "animation_type_close") == 0)) {
++		parse_option(&config, arg->v, arg->v2, 0);
++		return 0;
++	}
+ 	parse_option(&config, arg->v, arg->v2, 0);
+ 	override_config();
+ 	reset_option();
