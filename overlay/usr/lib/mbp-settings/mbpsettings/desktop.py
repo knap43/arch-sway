@@ -109,6 +109,13 @@ def appearance(win, conf):
     g.add(spin_row(conf, "ROUNDING", "Rounded corners (px)"))
     g.add(switch_row(conf, "ANIMATIONS", "Animations",
                      "Windows, and border colours fade as focus changes; menus and the launcher appear at once"))
+    kinds = {"fade": "Fade", "zoom": "Zoom", "slide": "Slide", "none": "None"}
+    for key, title, sub in (("ANIM_OPEN", "Opening windows", "Fade in, grow from the middle, slide in from an edge"),
+                            ("ANIM_CLOSE", "Closing windows", "Fade out, shrink to the middle, slide out to an edge")):
+        row = combo_row(conf, key, kinds, title, sub)
+        row.set_sensitive(conf.get("ANIMATIONS") == "on")
+        conf.on_change("ANIMATIONS", lambda value, row=row: row.set_sensitive(value == "on"))
+        g.add(row)
     g.add(switch_row(conf, "SHADOWS", "Shadows", "Under windows, the bar's islands and the volume popup; in Mango also menus"))
     g.add(switch_row(conf, "BLUR", "Blur", "Behind see-through windows, such as a translucent terminal"))
     strength = combo_row(conf, "BLUR_STRENGTH", {"light": "Light", "medium": "Medium", "strong": "Strong"},

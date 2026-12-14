@@ -178,6 +178,10 @@ SCHEMA = [
     ("ANIMATIONS", "Appearance", "Animations", "bool", "off", None,
      FX + " Windows, and their border colour fading as focus changes; the launcher, menus, bar and"
      " notifications always appear at once."),
+    ("ANIM_OPEN", "Appearance", "Opening windows", "choice", "fade", ["fade", "zoom", "slide", "none"],
+     "With Animations on: fade in where they open, grow from the middle, slide in from the nearest edge, or appear at once."),
+    ("ANIM_CLOSE", "Appearance", "Closing windows", "choice", "fade", ["fade", "zoom", "slide", "none"],
+     "With Animations on: fade out, shrink to the middle, slide out to the nearest edge, or go at once."),
     ("BLUR", "Appearance", "Blur behind transparent windows", "bool", "off", None, FX),
     ("BLUR_STRENGTH", "Appearance", "Blur strength", "choice", "strong", list(BLUR_LEVELS),
      "How blurred what's behind is: more blur takes more passes, costing more GPU time."),
@@ -572,6 +576,7 @@ def mango_conf(v):
               # and a window's border colour fades as focus changes (Mango's
               # default, 0, switches it at once)
               "animation_duration_focus=200",
+              f"animation_type_open={v['ANIM_OPEN']}", f"animation_type_close={v['ANIM_CLOSE']}",
               "layer_animations=0",          # menus, bar, notifications: always instant
               f"blur={1 if on(v, 'BLUR') else 0}",
               # and behind menus, notifications and the bar (not the wallpaper)
