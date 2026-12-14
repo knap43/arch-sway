@@ -152,7 +152,7 @@ sheet always shows the keys as they are now. The defaults:
 |---|---|
 | ⌘ D | terminal (with Thunar focused: in the folder it shows) |
 | ⌘ Space / ⌘ Q | app launcher (Mango: ⌘ Q; ⌘ Space is the overview) |
-| ⌘ E / ⌘ B | Thunar / Zen Browser |
+| ⌘ E / ⌘ B | Thunar (in it, Space adds the file under the cursor to the selection, or takes it out) / Zen Browser |
 | ⌘ V | clipboard history |
 | ⌘ W | close window |
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |
