@@ -5,14 +5,18 @@ window on the workspace floats, and so do windows opened on it or moved to
 it, until it's switched back to tabbed or tiled.
 
   mbp-layout get        print the focused workspace's: tiled, tabbed or floating
-  mbp-layout menu       pick tiled, tabbed or floating (Mango: scrolling too) from a menu (Mod+Shift+C)
+  mbp-layout menu       pick tiled, tabbed or floating (Mango: scrolling too, and grid,
+                        deck, centered, right tiled, dwindle, fair if Settings
+                        offers them) from a menu (Mod+Shift+C)
   mbp-layout cycle      tiled → tabbed → floating → tiled; on Mango tiled → scrolling →
                         tabbed → floating (Mod+C, clicking it in the bar); only the
                         layouts Settings offers (LAYOUT_MENU)
   mbp-layout float      floating mode on, or off again (back to tiled)
   mbp-layout toggle     tabbed ⇄ tiled; floating → tiled
-  mbp-layout next       Mango: the next tiling layout (tile ⇄ vertical tile); floating → tiled
-  mbp-layout tiled | tabbed | floating
+  mbp-layout next       Mango: the layout the other way round (tile ⇄ vertical tile,
+                        scrolling, grid, deck and fair too); floating → tiled
+  mbp-layout tiled | tabbed | floating | scrolling | grid | deck | centered | right | dwindle | fair
+                        (all but the first three Mango's: tiled elsewhere)
   mbp-layout bar        for the bars, one per session (Waybar's custom/tabs-feed,
                         under flock): keeps every display's files up to date (each
                         workspace's windows, Mango's workspace buttons, the layout,
@@ -48,11 +52,38 @@ import fcntl, glob, json, os, re, select, signal, socket, struct, subprocess, sy
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or f"/tmp/mbp-{os.getuid()}"
 STATE = os.path.join(RUNTIME, "mbp-floating")
 SETTINGS = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp", "settings.conf")
-TEXT = {"tiled": "TILE", "tabbed": "TABS", "floating": "FLOAT", "scrolling": "SCROLL"}
+TEXT = {"tiled": "TILE", "tabbed": "TABS", "floating": "FLOAT", "scrolling": "SCROLL",
+        "grid": "GRID", "deck": "DECK", "centered": "CENTER", "right": "RIGHT", "dwindle": "DWINDLE",
+        "fair": "FAIR"}
 TOOLTIP = {"tiled": "Tiled: windows side by side", "tabbed": "Tabbed: one window at a time, with tabs",
            "floating": "Floating: every window floats, new ones too",
-           "scrolling": "Scrolling: windows in a row that slides along"}
-LAYOUTS = ["tiled", "scrolling", "tabbed", "floating"]      # the menu's and the cycle's order
+           "scrolling": "Scrolling: windows in a row that slides along",
+           "grid": "Grid: windows in rows and columns of the same size",
+           "deck": "Deck: the main window beside the others, which are stacked as one",
+           "centered": "Centered: the main window in the middle, the others either side",
+           "right": "Right tiled: the main window on the right, the others beside it",
+           "dwindle": "Dwindle: each window halves the space the last one left",
+           "fair": "Fair: every window the same share of the screen"}
+LABEL = {"right": "Right tiled"}           # in menus; the others capitalised
+# the menu's and the cycle's order; all but tiled, tabbed and floating are Mango's
+LAYOUTS = ["tiled", "scrolling", "tabbed", "grid", "deck", "centered", "right", "dwindle", "fair", "floating"]
+MANGO_ONLY = {"scrolling", "grid", "deck", "centered", "right", "dwindle", "fair"}
+# Mango's layout names and symbols for each (the vertical version second:
+# mbp-layout next switches between them)
+MANGO_LAYOUTS = {"tiled": (("tile", "T"), ("vertical_tile", "VT")),
+                 "scrolling": (("scroller", "S"), ("vertical_scroller", "VS")),
+                 "tabbed": (("monocle", "M"),),
+                 "grid": (("grid", "G"), ("vertical_grid", "VG")),
+                 "deck": (("deck", "K"), ("vertical_deck", "VK")),
+                 "centered": (("center_tile", "CT"),),
+                 "right": (("right_tile", "RT"),),
+                 "dwindle": (("dwindle", "DW"),),
+                 "fair": (("fair", "F"), ("vertical_fair", "VF"))}
+MANGO_MODE = {sym: mode for mode, ways in MANGO_LAYOUTS.items() for _, sym in ways}
+
+
+def label(mode):
+    return LABEL.get(mode, mode.capitalize())
 MENU_CONFIG = "/usr/local/share/mbp/fuzzel-menu.ini"
 
 
@@ -82,7 +113,7 @@ def offered(wm=None):
     Scrolling is Mango's only: elsewhere it stands for tiled. With none left,
     every one."""
     wm = wm or compositor()
-    here = [m for m in LAYOUTS if m != "scrolling" or wm == "mango"]
+    here = [m for m in LAYOUTS if m not in MANGO_ONLY or wm == "mango"]
     picked = setting("LAYOUT_MENU", "scrolling,floating").split(",")
     if wm != "mango" and "scrolling" in picked:
         picked.append("tiled")
@@ -387,8 +418,7 @@ def mango_mode(mon=None):
     key = mango_key(mon)
     if key and is_floating(key):
         return "floating"
-    sym = mon.get("layout_symbol")
-    return "tabbed" if sym == "M" else "scrolling" if sym in ("S", "VS") else "tiled"
+    return MANGO_MODE.get(mon.get("layout_symbol"), "tiled")
 
 
 def mango_clients(mon, clients=None):
@@ -468,7 +498,19 @@ def mango_set(target):
         for c in mango_clients(mon):
             if c.get("is_floating"):
                 mmsg_dispatch("togglefloating", f"client,{c['id']}")
-    mmsg_dispatch("setlayout," + {"tabbed": "monocle", "scrolling": "scroller"}.get(target, "tile"))
+    mmsg_dispatch("setlayout," + MANGO_LAYOUTS.get(target, MANGO_LAYOUTS["tiled"])[0][0])
+
+
+def mango_next():
+    """mbp-layout next: the layout's other way round (tile ⇄ vertical tile,
+    grid ⇄ vertical grid...), for those that have one."""
+    mon = mango_monitor()
+    if not mon:
+        return
+    ways = MANGO_LAYOUTS.get(MANGO_MODE.get(mon.get("layout_symbol"), "tiled"), ())
+    if len(ways) == 2:
+        other = ways[1] if mon.get("layout_symbol") == ways[0][1] else ways[0]
+        mmsg_dispatch("setlayout," + other[0])
 
 
 # ---- the same commands everywhere ------------------------------------------------------
@@ -544,6 +586,8 @@ def set_mode(target):
         return
     if target == "toggle":
         target = "tiled" if mode == "tabbed" else "tabbed"
+    if wm != "mango" and target in MANGO_ONLY:
+        target = "tiled"
     if target in ("cycle", "float"):
         if wm == "sway" and not windows_here():
             # An empty workspace: sway can't give it a layout, only floating
@@ -1506,10 +1550,10 @@ def menu():
     """Mod+Shift+C: the offered layouts in fuzzel (j / k or the arrow keys, Enter),
     the workspace's current one selected."""
     mode = current() or "tiled"
-    menu = {m.capitalize(): m for m in offered()}
+    menu = {label(m): m for m in offered()}
     cmd = ["fuzzel", "--dmenu", "--prompt", "Layout: ", "--lines", str(len(menu))]
     if mode in menu.values():
-        cmd += ["--select", mode.capitalize()]
+        cmd += ["--select", label(mode)]
     if os.path.isfile(MENU_CONFIG):
         cmd.insert(1, f"--config={MENU_CONFIG}")
     picked = subprocess.run(cmd, input="".join(k + "\n" for k in menu), capture_output=True, text=True).stdout.strip()
@@ -1526,8 +1570,8 @@ def main(argv):
         if current() == "floating":
             set_mode("tiled")
         elif wm == "mango":
-            mmsg_dispatch("switch_layout")
-    elif cmd in ("cycle", "float", "toggle", "tiled", "tabbed", "floating", "scrolling"):
+            mango_next()
+    elif cmd in ("cycle", "float", "toggle") or cmd in LAYOUTS:
         set_mode(cmd)
     elif cmd == "menu":
         menu()

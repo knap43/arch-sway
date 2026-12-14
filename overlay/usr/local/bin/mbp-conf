@@ -117,6 +117,10 @@ for _path in sorted(glob.glob(os.path.join(USER_THEMES, "*.json"))):
         pass
 FX = "Mango only (sway, the mini, has no such effects). Costs GPU time on older laptops."
 
+# The layouts, in the menu's order (mbp-layout's LAYOUTS); all but tiled,
+# tabbed and floating are Mango's
+LAYOUT_NAMES = ["tiled", "scrolling", "tabbed", "grid", "deck", "centered", "right", "dwindle", "fair", "floating"]
+
 # key, section, label, kind, default, extra (choices or (min, max)), help
 SCHEMA = [
     ("SWAP_ALT_WIN", "Keyboard", "Swap Alt and Win", "choice", "auto", ["auto", "on", "off"],
@@ -141,14 +145,15 @@ SCHEMA = [
     ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled", "scrolling", "floating"],   # Mango: scrolling (load())
      "Mod+C and Mod+Shift+C still switch each workspace. Scrolling is Mango's; elsewhere it's tiled."),
     ("LAYOUT_MENU", "Look & behaviour", "Layouts in the menu", "text", "scrolling,floating",
-     r"(tiled|scrolling|tabbed|floating)(,(tiled|scrolling|tabbed|floating))*",
-     "The ones Mod+Shift+C offers and Mod+C goes through, comma-separated (scrolling: tiled outside Mango)."),
+     r"({0})(,({0}))*".format("|".join(LAYOUT_NAMES)),
+     "The ones Mod+Shift+C offers and Mod+C goes through, comma-separated (all but tiled, tabbed and floating"
+     " are Mango's: tiled outside it)."),
     ("FLOAT_FREE_SPACE", "Look & behaviour", "New windows find free space", "bool", "on", None,
      "In the floating layout, a window that opens goes where it covers the others least, not in the middle."),
     *((f"ANIM_{mode.upper()}", "Look & behaviour", f"Animation, {mode}", "choice", default, ["fade", "zoom", "slide", "none"],
        "With Animations on (Mango), how windows open and close on a workspace in this layout: fade, grow from and"
        " shrink to the middle, slide in and out at the nearest edge, or at once.")
-      for mode, default in (("tiled", "slide"), ("scrolling", "slide"), ("tabbed", "slide"), ("floating", "fade"))),
+      for mode, default in ((m, "fade" if m == "floating" else "slide") for m in LAYOUT_NAMES)),
     ("FOCUS_FOLLOWS_MOUSE", "Look & behaviour", "Focus follows the mouse", "bool", "on", None, ""),
     ("POINTER_SPEED", "Mouse & touchpad", "Pointer speed", "int", "0", (-100, 100), "-100 slowest, 100 fastest."),
     ("LEFT_HANDED", "Mouse & touchpad", "Left-handed buttons", "bool", "off", None, ""),

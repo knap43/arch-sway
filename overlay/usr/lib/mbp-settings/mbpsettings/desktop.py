@@ -496,8 +496,8 @@ def wallpaper_chooser(win, conf):
 def windows(win, conf):
     p = page("Windows", "view-grid-symbolic")
     mango = compositor() == "mango"
-    g = group(p, "Layout", "⌘ C goes to the workspace's next layout; ⌘ ⇧ C picks one from a menu: tiled, "
-              + ("scrolling, " if mango else "") + "tabbed or floating.")
+    g = group(p, "Layout", "⌘ C goes to the workspace's next layout; ⌘ ⇧ C picks one from a menu: "
+              "those chosen in the menu below.")
     choices = {"tabbed": "Tabbed", "tiled": "Tiled"} | ({"scrolling": "Scrolling"} if mango else {}) \
         | {"floating": "Floating"}
     g.add(combo_row(conf, "DEFAULT_LAYOUT", choices, "New workspaces open"))
@@ -505,8 +505,10 @@ def windows(win, conf):
 
     # Which layouts the menu offers and the cycle goes through (LAYOUT_MENU);
     # one is always left on
-    order = ["tiled", "scrolling", "tabbed", "floating"]
-    shown = [m for m in order if m != "scrolling" or mango]
+    order = ["tiled", "scrolling", "tabbed", "grid", "deck", "centered", "right", "dwindle", "fair", "floating"]
+    mango_only = {"scrolling", "grid", "deck", "centered", "right", "dwindle", "fair"}
+    labels = {"right": "Right tiled"}
+    shown = [m for m in order if m not in mango_only or mango]
     m = group(p, "In the menu", "The layouts ⌘ C goes through and ⌘ ⇧ C offers.")
     rows = {}
 
@@ -523,7 +525,7 @@ def windows(win, conf):
         for name, r in rows.items():
             (picked.add if r.get_active() else picked.discard)(name)
         if not mango:
-            picked.discard("scrolling")
+            picked -= mango_only
         if not picked & set(shown):
             row.set_active(True)                     # not the last one
             return
@@ -531,7 +533,7 @@ def windows(win, conf):
 
     on = chosen()
     for name in shown:
-        r = Adw.SwitchRow(title=name.capitalize())
+        r = Adw.SwitchRow(title=labels.get(name, name.capitalize()))
         r.set_active(name in on)
         rows[name] = r
         m.add(r)
@@ -543,8 +545,8 @@ def windows(win, conf):
         a = group(p, "Animations", "How windows open and close on a workspace in each layout, with "
                   "Appearance → Animations on.")
         kinds = {"fade": "Fade", "zoom": "Zoom", "slide": "Slide", "none": "None"}
-        for mode in order:
-            row = combo_row(conf, f"ANIM_{mode.upper()}", kinds, mode.capitalize(),
+        for mode in shown:
+            row = combo_row(conf, f"ANIM_{mode.upper()}", kinds, labels.get(mode, mode.capitalize()),
                             "Fade, grow and shrink at the middle, slide at the nearest edge, or none")
             row.set_sensitive(conf.get("ANIMATIONS") == "on")
             conf.on_change("ANIMATIONS", lambda value, row=row: row.set_sensitive(value == "on"))
