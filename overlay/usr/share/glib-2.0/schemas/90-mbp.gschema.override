@@ -1,8 +1,11 @@
 # Defaults for this desktop (compiled into the GSettings schemas).
 # Mousepad without its menubar (File, Edit, View…): right-click the text for
 # the menus (Menubar submenu), or View → Menubar there to bring it back.
+# It doesn't remember its window's size (a tiled window's would carry over to
+# a floating one): mbp-layout remembers floating windows' sizes.
 [org.xfce.mousepad.preferences.window]
 menubar-visible=false
+remember-size=false
 
 # Mousepad's text in the desktop's colours, over its see-through window: the
 # style scheme mbp-conf writes (~/.local/share/gtksourceview-4/styles/mbp.xml)
