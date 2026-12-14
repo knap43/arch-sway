@@ -894,9 +894,11 @@ def vim_keys_css(v):
     folder, is a Thunar shortcut: Thunar/accels.scm); in Mousepad Alt+j k l
     move as the arrows. (Not Alt+h: it opens Mousepad's Help menu, whose
     shortcut comes first. No Shift+Alt to select: it switches the layout.)
-    In Thunar Space also adds the file under the cursor to the selection, or
-    takes it out, as Ctrl+Space does: here, as a widget takes one list of
-    binding sets and a second rule would replace these."""
+    In Thunar Ctrl+j and k move without changing the selection (GTK reads the
+    Ctrl from the key press, as for Ctrl+arrows), and Space adds the file under
+    the cursor to the selection or takes it out, as Ctrl+Space does: so ticking
+    several is Ctrl+j / k and Space. Here, as a widget takes one list of binding
+    sets and a second rule would replace these."""
     moves = {"j": "display-lines, 1", "k": "display-lines, -1", "l": "logical-positions, 1"}
     text = "".join(f'  bind "<alt>{k}" {{ "move-cursor" ({m}, 0) }};\n' for k, m in moves.items())
     return (f"/* {HEADER} */\n"
@@ -905,12 +907,16 @@ def vim_keys_css(v):
             '  bind "k" { "move-cursor" (display-lines, -1) };\n'
             '  bind "l" { "select-cursor-row" (1) };\n'
             '  bind "space" { "toggle-cursor-row" () };\n'
+            '  bind "<ctrl>j" { "move-cursor" (display-lines, 1) };\n'
+            '  bind "<ctrl>k" { "move-cursor" (display-lines, -1) };\n'
             "}\n"
             "@binding-set mbp-thunar-icons {\n"
             '  bind "j" { "move-cursor" (display-lines, 1) };\n'
             '  bind "k" { "move-cursor" (display-lines, -1) };\n'
             '  bind "l" { "activate-cursor-item" () };\n'
             '  bind "space" { "toggle-cursor-item" () };\n'
+            '  bind "<ctrl>j" { "move-cursor" (display-lines, 1) };\n'
+            '  bind "<ctrl>k" { "move-cursor" (display-lines, -1) };\n'
             "}\n"
             "@binding-set mbp-mousepad {\n" + text + "}\n"
             ".thunar treeview { -gtk-key-bindings: mbp-thunar-list; }\n"
