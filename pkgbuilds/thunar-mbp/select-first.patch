@@ -1,0 +1,30 @@
+diff --git a/thunar/thunar-standard-view.c b/thunar/thunar-standard-view.c
+index 5ce651a..81c1f69 100644
+--- a/thunar/thunar-standard-view.c
++++ b/thunar/thunar-standard-view.c
+@@ -1891,6 +1891,25 @@ thunar_standard_view_set_loading (ThunarStandardView *standard_view,
+         }
+     }
+ 
++  /* mbp: a folder done loading with nothing selected (going back selects the
++   * folder you came from: that stays) starts with its top item selected, so
++   * the keys (j / k, Space) start from there */
++  if (!loading && !standard_view->priv->active_search && standard_view->model != NULL
++      && gtk_tree_model_iter_n_children (GTK_TREE_MODEL (standard_view->model), NULL) > 0)
++    {
++      GList *selected = (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->get_selected_items) (standard_view);
++
++      if (selected == NULL)
++        {
++          GtkTreePath *first = gtk_tree_path_new_first ();
++
++          (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->select_path) (standard_view, first);
++          (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->set_cursor) (standard_view, first, FALSE);
++          gtk_tree_path_free (first);
++        }
++      g_list_free_full (selected, (GDestroyNotify) gtk_tree_path_free);
++    }
++
+   /* notify listeners */
+   g_object_freeze_notify (G_OBJECT (standard_view));
+   g_object_notify_by_pspec (G_OBJECT (standard_view), standard_view_props[PROP_LOADING]);
