@@ -394,6 +394,17 @@ def mango_has_rings():
                           stderr=subprocess.DEVNULL).returncode == 0
 
 
+def mango_release(at_least):
+    """Whether our Mango (pkgbuilds/mangowm-mbp) is installed at that version
+    or later, e.g. "0.19.15-6": an option of a later patch is only written
+    then, as Mango reports options it doesn't know."""
+    have = subprocess.run(["pacman", "-Q", "mangowm-mbp"], capture_output=True, text=True).stdout.split()
+    if len(have) != 2:
+        return False
+    r = subprocess.run(["vercmp", have[1], at_least], capture_output=True, text=True).stdout.strip()
+    return r.lstrip("-").isdigit() and int(r) >= 0
+
+
 def accent_dim(v):
     """Inactive window borders and the line under the bar: the accent colour,
     dimmed (45% of the way from the theme's background to it)."""
@@ -621,6 +632,8 @@ def mango_conf(v):
               f"border_color=0x{accent_dim(v)}ff",                  # inactive windows: the accent, dimmed
               *([f"border_ring_px={ring_px}", f"border_ring_color=0x{theme(v)['background']}ff",
                  f"border_ring_inside={1 if v['BORDER_RING'] == 'inside' else 0}"] if ring else []),
+              # a new tiled window opens next to the focused one, in every layout
+              *(["new_after_focus=1"] if mango_release("0.19.15-6") else []),
               f"tab_bar_decorate_focus_bg_color=0x{bg}ff",
               f"tab_bar_decorate_focus_fg_color=0x{fg}ff",
               f"mouse_accel_speed={accel(v)}", f"trackpad_accel_speed={accel(v)}",

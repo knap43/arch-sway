@@ -1,0 +1,60 @@
+diff --git a/include/mango/config/parse.h b/include/mango/config/parse.h
+index 8b57154..c972985 100644
+--- a/include/mango/config/parse.h
++++ b/include/mango/config/parse.h
+@@ -431,6 +431,7 @@ typedef struct {
+ 	int32_t circle_layout_count;
+ 
+ 	uint32_t new_is_master;
++	uint32_t new_after_focus; /* mbp */
+ 	float default_mfact;
+ 	uint32_t default_nmaster;
+ 	int32_t tag_num;	// Configurable tag count, range 1..tag_num_MAX.
+diff --git a/src/config/option_defs.c b/src/config/option_defs.c
+index 4221f34..716b11d 100644
+--- a/src/config/option_defs.c
++++ b/src/config/option_defs.c
+@@ -577,6 +577,8 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
+ 		free(value_copy);
+ 	} else if (strcmp(key, "new_is_master") == 0) {
+ 		config->new_is_master = atoi(value);
++	} else if (strcmp(key, "new_after_focus") == 0) {
++		config->new_after_focus = atoi(value);
+ 	} else if (strcmp(key, "default_master_factor") == 0) {
+ 		config->default_mfact = atof(value);
+ 	} else if (strcmp(key, "default_master_count") == 0) {
+@@ -2575,6 +2577,7 @@ void set_value_default() {
+ 
+ 	config.focus_on_activate = 1;
+ 	config.new_is_master = 1;
++	config.new_after_focus = 0;
+ 	config.default_mfact = 0.55f;
+ 	config.default_nmaster = 1;
+ 	config.tag_num = 9;
+@@ -2961,6 +2964,7 @@ void override_config(void) {
+ 	config.center_when_single_stack =
+ 		CLAMP_INT(config.center_when_single_stack, 0, 1);
+ 	config.new_is_master = CLAMP_INT(config.new_is_master, 0, 1);
++	config.new_after_focus = CLAMP_INT(config.new_after_focus, 0, 1);
+ 	config.dwindle_vsplit = CLAMP_INT(config.dwindle_vsplit, 0, 2);
+ 	config.dwindle_hsplit = CLAMP_INT(config.dwindle_hsplit, 0, 2);
+ 	config.dwindle_preserve_split =
+diff --git a/src/manage/client.c b/src/manage/client.c
+index 0956bba..c02f631 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -2344,6 +2344,14 @@ static void client_insert_tiling_order(Client *c) {
+ 			wl_list_insert(&at_client->link, &c->link);
+ 		else
+ 			wl_list_insert(server.clients.prev, &c->link);
++	} else if (config.new_after_focus && server.selected_monitor &&
++			   server.selected_monitor->sel &&
++			   ISTILED(server.selected_monitor->sel) &&
++			   VISIBLEON(server.selected_monitor->sel,
++						 server.selected_monitor)) {
++		/* mbp: next to the focused window, in every layout as in the
++		 * scroller (dwindle has its own tree, which does the same) */
++		wl_list_insert(&server.selected_monitor->sel->link, &c->link);
+ 	} else
+ 		wl_list_insert(server.clients.prev, &c->link);
+ }

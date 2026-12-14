@@ -359,7 +359,8 @@ packages.system          packages shared by both builds (live ISO and installed 
 pkgbuilds/               Arch packages with a patch of ours, built with the ISO and by mbp-update
   make.sh                builds them: make.sh [--outdated] [--for LIST] FOLDER
   kew-mbp/               kew: Shift+Z, X, C, V switch views from the search too
-  mangowm-mbp/           Mango: double borders (border_ring_px, _color, _inside)
+  mangowm-mbp/           Mango: double borders (border_ring_px, _color, _inside); tells mbp-layout of resizes;
+                         animated resizing of tiled windows, animations per layout; new windows next to the focused one
   thunar-mbp/            Thunar: a folder opens with its top item selected
 overlay/                 files copied onto both builds' root filesystems
   etc/skel/.config       shared desktop configs (also copied to the installed system)
