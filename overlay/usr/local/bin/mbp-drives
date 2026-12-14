@@ -6,8 +6,8 @@ one is plugged in (custom/drives, in waybar/tabs.jsonc).
                      unmounted (udisksctl monitor); the bar itself has
                      mbp-layout bar write it to a file (state(), below)
   mbp-drives open    click: opens the drive in Thunar, mounting it if needed
-  mbp-drives eject   right-click: unmounts the drive and powers it off, so it
-                     can be pulled out
+  mbp-drives eject   right-click, or ⌘ Delete: unmounts the drive and powers it
+                     off, so it can be pulled out
   mbp-drives link    make ~/External the link to where drives are mounted
                      (also at login, and whenever drives change)
 With several drives (or a drive with several partitions) a menu asks which.
@@ -155,6 +155,9 @@ def open_drive():
 
 def eject():
     found = drives()
+    if not found:
+        notify("No external drive to eject")
+        return
     labels = {}
     for d, ps in found:
         label = ", ".join(name(p, d) for p in ps)

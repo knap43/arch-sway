@@ -105,6 +105,8 @@ ACTIONS = [
            "exec mbp-screenshot --full", "spawn,mbp-screenshot --full"),
     Action("power_menu", "System", "Power menu", ["Mod+Escape"],
            "exec mbp-power-menu", "spawn,mbp-power-menu"),
+    Action("eject", "System", "Eject an external drive", ["Mod+Delete"],
+           "exec mbp-drives eject", "spawn,mbp-drives eject"),
     Action("lock", "System", "Lock the screen", [], "exec mbp-lock", "spawn,mbp-lock"),
     Action("theme", "System", "Switch theme", ["Mod+t"], "exec mbp-theme", "spawn,mbp-theme"),
     Action("nightlight", "System", "Night light on or off", ["Mod+n"],
@@ -156,7 +158,7 @@ LABELS = {"Mod": "⌘", "Ctrl": "Ctrl", "Alt": "Alt", "Shift": "⇧"}
 KEY_LABELS = {"space": "Space", "Return": "Enter", "Escape": "Esc", "slash": "/", "backslash": "\\",
               "grave": "`", "minus": "-", "equal": "=", "comma": ",", "period": ".", "semicolon": ";",
               "apostrophe": "'", "bracketleft": "[", "bracketright": "]", "Tab": "Tab", "BackSpace": "Backspace",
-              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Print": "Print"}
+              "Left": "←", "Right": "→", "Up": "↑", "Down": "↓", "Print": "Print", "Delete": "Delete"}
 
 
 def label(shortcut):
