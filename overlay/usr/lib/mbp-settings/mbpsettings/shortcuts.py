@@ -85,9 +85,9 @@ ACTIONS = [
            "exec sway-cycle-windows", None),
     Action("overview", "Windows", "Overview of the workspaces", ["Mod+space"], None, "toggleworkspaceoverview,occupied"),
     Action("window_overview", "Windows", "Overview of this workspace's windows", [], None, "toggleoverview"),
-    Action("scratchpad_move", "Windows", "Stash the window (scratchpad)", ["Mod+Shift+grave"],
-           "move scratchpad", "minimized"),
-    Action("scratchpad_show", "Windows", "Show stashed windows", ["Mod+grave"], "scratchpad show", "toggle_scratchpad"),
+    Action("scratchpad_move", "Windows", "Stash the window (scratchpad), or bring a shown one back out",
+           ["Mod+Shift+m"], "exec mbp-layout stash", "stash"),
+    Action("scratchpad_show", "Windows", "Show stashed windows", ["Mod+m"], "scratchpad show", "toggle_scratchpad"),
     Action("resize_mode", "Windows", "Resize mode", ["Mod+r"], 'mode "resize"', "setkeymode,resize"),
 
     # for any player (playerctl); the volume with a popup bar, like the volume keys
@@ -271,17 +271,30 @@ def sway_binds(changes=None, custom=None):
     return "\n".join(out)
 
 
+def _mango_has_stash():
+    """Whether our Mango is 0.19.15-8 or later, which knows stash (older ones:
+    minimized, which only stashes)."""
+    import subprocess
+    have = subprocess.run(["pacman", "-Q", "mangowm-mbp"], capture_output=True, text=True).stdout.split()
+    if len(have) != 2:
+        return False
+    r = subprocess.run(["vercmp", have[1], "0.19.15-8"], capture_output=True, text=True).stdout.strip()
+    return r.lstrip("-").isdigit() and int(r) >= 0
+
+
 def mango_binds(changes=None, custom=None):
     rows, custom = current("mango", changes, custom)
+    stash = _mango_has_stash()
+    cmd = lambda a: "minimized" if a.mango == "stash" and not stash else a.mango
     out = [f"# {HEADER}"]
     for a, keys in rows:
-        out += [f"bind={_mango_keys(k)},{a.mango}" for k in keys]
+        out += [f"bind={_mango_keys(k)},{cmd(a)}" for k in keys]
     for keys, command in custom:
         out.append(f"bind={_mango_keys(keys)},spawn_shell,{command}")
     # The same in the overview's key mode (see mango/config.conf)
     out += ["", "# The same while the overview is open (its key mode: see mango/config.conf)",
             "key_mode=overview"]
-    out += [f"bind={_mango_keys(k)},{a.mango}" for a, keys in rows for k in keys]
+    out += [f"bind={_mango_keys(k)},{cmd(a)}" for a, keys in rows for k in keys]
     out += [f"bind={_mango_keys(keys)},spawn_shell,{command}" for keys, command in custom]
     out.append("key_mode=default")
     out += ["",

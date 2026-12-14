@@ -1,0 +1,50 @@
+diff --git a/include/mango/dispatch/bind.h b/include/mango/dispatch/bind.h
+index 49b6085..9e482d8 100644
+--- a/include/mango/dispatch/bind.h
++++ b/include/mango/dispatch/bind.h
+@@ -82,6 +82,7 @@ int32_t move_resize(const Arg *arg);
+ int32_t exchange_client(const Arg *arg);
+ int32_t move_client(const Arg *arg);
+ int32_t move_floating(const Arg *arg);
++int32_t stash_window(const Arg *arg);
+ int32_t exchange_stack_client(const Arg *arg);
+ int32_t kill_client(const Arg *arg);
+ int32_t smart_kill_client(const Arg *arg);
+diff --git a/src/config/binding_parse.c b/src/config/binding_parse.c
+index 60b3852..03f99d3 100644
+--- a/src/config/binding_parse.c
++++ b/src/config/binding_parse.c
+@@ -733,6 +733,8 @@ FuncType parse_func_name(char *func_name, Arg *arg, char *arg_value,
+ 		func = toggle_fake_fullscreen;
+ 	} else if (strcmp(func_name, "toggleoverlay") == 0) {
+ 		func = toggle_overlay;
++	} else if (strcmp(func_name, "stash") == 0) {
++		func = stash_window;
+ 	} else if (strcmp(func_name, "minimized") == 0) {
+ 		func = minimize_window;
+ 	} else if (strcmp(func_name, "restore_minimized") == 0) {
+diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
+index dac493e..7b84d72 100644
+--- a/src/dispatch/bind.c
++++ b/src/dispatch/bind.c
+@@ -2386,6 +2386,20 @@ int32_t setoption(const Arg *arg) {
+ 	return 0;
+ }
+ 
++/* mbp: the focused window into the scratchpad; one shown from it comes back
++ * out instead, tiled or floating as it was before (restore_minimized takes
++ * the focused one first) */
++int32_t stash_window(const Arg *arg) {
++	if (!server.selected_monitor || server.selected_monitor->isoverview)
++		return 0;
++	Client *c = arg->tc ? arg->tc : server.selected_monitor->sel;
++	if (!c)
++		return 0;
++	if (SCRATCHPAD_SHOWN(c) && !c->isnamedscratchpad)
++		return restore_minimized(arg);
++	return minimize_window(arg);
++}
++
+ int32_t minimize_window(const Arg *arg) {
+ 	if (!server.selected_monitor)
+ 		return 0;

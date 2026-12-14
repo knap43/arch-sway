@@ -1,4 +1,4 @@
-# Arch's mangowm (extra/mangowm, by Robin Candau), with five patches:
+# Arch's mangowm (extra/mangowm, by Robin Candau), with six patches:
 # - a double border. border_ring_px draws a second ring of border_ring_color
 #   over the border's outer edge (border_ring_inside=1: against the window
 #   instead), the rest of border_px keeping the focus/border colour.
@@ -16,12 +16,14 @@
 #   dwindle already do; Mango puts it last (or first, new_is_master).
 # - move_floating,DIR moves a floating window 20 px (a tiled one stays), and
 #   move_client moves a floating window so too rather than ignoring it.
+# - stash: the focused window into the scratchpad, or, one shown from it,
+#   back out, tiled or floating as it was before.
 # Built by ../make.sh; the installer and mbp-update put it in place of mangowm.
 
 pkgname=mangowm-mbp
 _name=mango
 pkgver=0.19.15
-pkgrel=7
+pkgrel=8
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
 arch=('x86_64')
@@ -38,13 +40,15 @@ source=("mangowm-${pkgver}.tar.gz::https://github.com/mangowm/mango/archive/refs
         "resize-events.patch"
         "layout-animations.patch"
         "new-after-focus.patch"
-        "move-floating.patch")
+        "move-floating.patch"
+        "stash.patch")
 sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '6f364feaa98f2243bac3081708da614ee22f013dbf9b959e0ce7e6855af42091'
             '53837e1181e81f08d1a9b342e7b5a0044a62614f77808c13e9aed762e62b96b1'
             'fa0451dcccc4127284ad222e3ed3a94f9474fe9a5de4c6e0cf8feba3768a60e7'
             'd9b366ca44658dce2308196af933efa62de56f0ff7dd27457545fc0add778de1'
-            '49130d4c041e57a69611fba14a1caedde32e32f4867a143d3afe0207f1dd4c4e')
+            '49130d4c041e57a69611fba14a1caedde32e32f4867a143d3afe0207f1dd4c4e'
+            'd70f1d0899142bfe6bec3f489f784bd7ae6ec99656ef6375a76d23034abca810')
 
 prepare() {
 	cd "${_name}-${pkgver}"
@@ -53,6 +57,7 @@ prepare() {
 	patch -Np1 -i "${srcdir}/layout-animations.patch"
 	patch -Np1 -i "${srcdir}/new-after-focus.patch"
 	patch -Np1 -i "${srcdir}/move-floating.patch"
+	patch -Np1 -i "${srcdir}/stash.patch"
 }
 
 build() {

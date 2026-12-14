@@ -166,7 +166,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (the mini) |
 | ⌘ Space | Mango: overview of the workspaces in use (click one, or Esc or ⌘ Space to leave). The older overview of one workspace's windows has no key at first (Settings → Keyboard shortcuts) |
-| ⌘ \` / ⌘ ⇧ \` | show / stash scratchpad |
+| ⌘ M / ⌘ ⇧ M | show the scratchpad / stash the window there (a window shown from it: back out, tiled or floating as before); windows keep their size |
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
@@ -361,7 +361,7 @@ pkgbuilds/               Arch packages with a patch of ours, built with the ISO 
   kew-mbp/               kew: Shift+Z, X, C, V switch views from the search too
   mangowm-mbp/           Mango: double borders (border_ring_px, _color, _inside); tells mbp-layout of resizes;
                          animated resizing of tiled windows, animations per layout; new windows next to the focused one;
-                         ⌘ ⇧ H J K L move a floating window
+                         ⌘ ⇧ H J K L move a floating window; ⌘ ⇧ M stashes a window or brings it back
   thunar-mbp/            Thunar: a folder opens with its top item selected
 overlay/                 files copied onto both builds' root filesystems
   etc/skel/.config       shared desktop configs (also copied to the installed system)

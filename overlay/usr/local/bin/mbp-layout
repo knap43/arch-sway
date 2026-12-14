@@ -24,6 +24,8 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout watch      the layout alone, a JSON line per change (older bar configs)
   mbp-layout monitor [move]   focus the next display (left to right, round
                         again; Mod+O), or move the window there and follow it (Mod+Shift+O)
+  mbp-layout stash     sway: the focused window into the scratchpad; one shown
+                       from it comes back out instead (Mango: its stash)
   mbp-layout tab-focus N [DISPLAY]   clicking tab N on the bar focuses its window
   mbp-layout ws-view N [DISPLAY]     Mango: clicking workspace N on the bar goes there
   mbp-layout daemon     sway and Mango: floats new windows on workspaces in
@@ -1561,6 +1563,24 @@ def menu():
         set_mode(menu[picked])
 
 
+def sway_stash():
+    """The focused window into the scratchpad, or, one shown from it, back out:
+    tiled again (a floating workspace floats it again)."""
+    def focused(node):
+        if node.get("focused"):
+            return node
+        for n in node.get("nodes", []) + node.get("floating_nodes", []):
+            f = focused(n)
+            if f:
+                return f
+        return None
+    f = focused(sway_tree()) or {}
+    if f.get("type") in ("con", "floating_con") and f.get("scratchpad_state", "none") != "none":
+        swaymsg("floating disable")
+    else:
+        swaymsg("move scratchpad")
+
+
 def main(argv):
     cmd = argv[0] if argv else ""
     wm = compositor()
@@ -1577,6 +1597,8 @@ def main(argv):
         menu()
     elif cmd == "monitor":
         other_monitor(move=argv[1:2] == ["move"])
+    elif cmd == "stash" and wm == "sway":
+        sway_stash()
     elif cmd == "watch":
         watch()
     elif cmd in ("bar", "tabs-feed"):         # tabs-feed: older bar configs

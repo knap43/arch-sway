@@ -634,6 +634,8 @@ def mango_conf(v):
                  f"border_ring_inside={1 if v['BORDER_RING'] == 'inside' else 0}"] if ring else []),
               # a new tiled window opens next to the focused one, in every layout
               *(["new_after_focus=1"] if mango_release("0.19.15-6") else []),
+              # a window from the scratchpad keeps its own size (Mango: 80% × 90%)
+              "scratchpad_width_ratio=0", "scratchpad_height_ratio=0",
               # ⌘⇧ H / L move a floating window (⌘⇧ J / K move it too); tiled
               # windows move left and right with ⌘⇧ Z / X
               *(["bind=SUPER+SHIFT,h,move_floating,left", "bind=SUPER+SHIFT,l,move_floating,right"]
