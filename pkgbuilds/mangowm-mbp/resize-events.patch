@@ -1,0 +1,58 @@
+diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
+index cc31dd2..4237357 100644
+--- a/src/dispatch/bind.c
++++ b/src/dispatch/bind.c
+@@ -808,6 +808,9 @@ int32_t move_window(const Arg *arg) {
+ 	c->iscustomsize = 1;
+ 	c->float_geom = c->geom;
+ 	resize(c, c->geom, (ResizeOpts){.interact = 0});
++	/* mbp: tell the windows' watchers (mmsg watch all-clients) the new size
++	 * and place, which nothing else would until the next rearrangement */
++	printstatus(IPC_WATCH_CLIENT | IPC_WATCH_ALL_CLIENTS);
+ 	return 0;
+ }
+ 
+@@ -887,6 +890,9 @@ int32_t resize_window(const Arg *arg) {
+ 	c->float_geom = c->geom;
+ 	resize(c, c->geom, (ResizeOpts){.interact = 0});
+ 	config.animations = animations_state_backup;
++	/* mbp: tell the windows' watchers (mmsg watch all-clients) the new size
++	 * and place, which nothing else would until the next rearrangement */
++	printstatus(IPC_WATCH_CLIENT | IPC_WATCH_ALL_CLIENTS);
+ 	return 0;
+ }
+ 
+@@ -1193,6 +1199,9 @@ int32_t smart_move_window(const Arg *arg) {
+ 		.x = nx, .y = ny, .width = c->geom.width, .height = c->geom.height};
+ 	c->iscustomsize = 1;
+ 	resize(c, c->float_geom, (ResizeOpts){.interact = 1});
++	/* mbp: tell the windows' watchers (mmsg watch all-clients) the new size
++	 * and place, which nothing else would until the next rearrangement */
++	printstatus(IPC_WATCH_CLIENT | IPC_WATCH_ALL_CLIENTS);
+ 	return 0;
+ }
+ 
+@@ -1271,6 +1280,9 @@ int32_t smart_resize_window(const Arg *arg) {
+ 		.x = c->geom.x, .y = c->geom.y, .width = nw, .height = nh};
+ 	c->iscustomsize = 1;
+ 	resize(c, c->float_geom, (ResizeOpts){.interact = 1});
++	/* mbp: tell the windows' watchers (mmsg watch all-clients) the new size
++	 * and place, which nothing else would until the next rearrangement */
++	printstatus(IPC_WATCH_CLIENT | IPC_WATCH_ALL_CLIENTS);
+ 	return 0;
+ }
+ 
+diff --git a/src/input/pointer.c b/src/input/pointer.c
+index 3ea991a..7c84c03 100644
+--- a/src/input/pointer.c
++++ b/src/input/pointer.c
+@@ -1231,6 +1231,9 @@ void pointer_end_grab_client(bool follow_pointer) {
+ 		client_set_drop_area(server.drop_client);
+ 		server.drop_client = NULL;
+ 	}
++	/* mbp: a drag moving or resizing a window has ended: tell the windows'
++	 * watchers (mmsg watch all-clients) its new size and place */
++	printstatus(IPC_WATCH_CLIENT | IPC_WATCH_ALL_CLIENTS);
+ }
+ 
+ void pointer_process_motion(uint32_t time, struct wlr_input_device *device,

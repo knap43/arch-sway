@@ -33,12 +33,15 @@ Which workspaces are in floating mode is kept in $XDG_RUNTIME_DIR/mbp-floating
 
 The daemon also gives a window that opens floating the size the program's
 last floating window had when it closed. Kept, across sessions, in
-$XDG_STATE_HOME/mbp/window-sizes.tsv, one size per program. Only a program's
-first window counts: one that opens while the same process has another
-window open (a dialog, or a second window) keeps its own size and isn't
-remembered, since no compositor here says which windows are dialogs. A
-size is only taken from a window that has stayed floating since the last
-event, so a tiled size never passes for a floating one.
+$XDG_STATE_HOME/mbp/window-sizes.tsv, one size per program. Dialogs keep
+their own size and aren't remembered. No compositor here says which windows
+are dialogs, but they float them as they open: a window that opens tiled
+isn't one (on Mango, so a second Thunar window counts too); otherwise only
+a process's only window counts. A size is only taken from a window that has
+stayed floating since the last event, so a tiled size never passes for a
+floating one. Our Mango (pkgbuilds/mangowm-mbp) tells of a resize as it
+ends, so a window resized just before it closes is remembered at that size;
+the daemon also looks once a second, for resizes nothing tells of.
 """
 import fcntl, glob, json, os, re, select, signal, socket, struct, subprocess, sys, time, traceback
 
@@ -1248,8 +1251,8 @@ def mango_daemon():
             for c in find(mmsg_get("all-clients", []), "appid")}
     layouts = {}         # monitor:tag -> layout symbol last seen
     # Floating windows' sizes (see load_sizes). born: when each window appeared
-    # (0: before the daemon); firsts: its program, for a process's only window
-    # (dialogs and second windows aren't sized or remembered); was: its state
+    # (0: before the daemon); firsts: its program, for a program's own window
+    # (opened tiled, or its process's only one: dialogs aren't sized or remembered); was: its state
     # at the last event; last: its last floating size.
     born = {c_id: 0.0 for c_id in seen}
     firsts, was, last, sized, sized_open = {}, {}, {}, set(), set()
@@ -1260,6 +1263,7 @@ def mango_daemon():
     # centred (None: not yet). Mango says nothing of the bar's room, but it
     # centres in the screen less the bar, so where the window lands tells it.
     placing = {}
+    opened_tiled = set()     # windows that appeared tiled: not dialogs (sizes)
 
     def place_new(c, clients, monitors):
         c_id, now_t = c["id"], time.monotonic()
@@ -1300,12 +1304,18 @@ def mango_daemon():
 
     def sizes(c, now_t, clients):
         c_id = c["id"]
-        born.setdefault(c_id, now_t)
+        if c_id not in born:
+            born[c_id] = now_t
+            if not c.get("is_floating"):
+                opened_tiled.add(c_id)               # not a dialog: Mango floats those itself
         app = c.get("appid") or ""
         if c_id not in firsts and app and c_id not in sized:
-            # decided once, when its program is known: its process's only window?
+            # decided once, when its program is known: a program's own window
+            # (one Thunar process has all its windows), not a dialog: it opened
+            # tiled, or it's its process's only window
             sized.add(c_id)
-            if not any(o.get("pid") == c.get("pid") and o["id"] != c_id for o in clients):
+            if c_id in opened_tiled \
+                    or not any(o.get("pid") == c.get("pid") and o["id"] != c_id for o in clients):
                 firsts[c_id] = app
         size = (int(c.get("width") or 0), int(c.get("height") or 0))
         state = free(c) and min(size) > 0
@@ -1330,6 +1340,7 @@ def mango_daemon():
             d.pop(c_id, None)
         sized.discard(c_id)
         sized_open.discard(c_id)
+        opened_tiled.discard(c_id)
         if app and size:
             remember_size(app, size)
 

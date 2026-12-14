@@ -1,13 +1,17 @@
-# Arch's mangowm (extra/mangowm, by Robin Candau), with one patch: a double
-# border. border_ring_px draws a second ring of border_ring_color over the
-# border's outer edge (border_ring_inside=1: against the window instead), the
-# rest of border_px keeping the focus/border colour.
+# Arch's mangowm (extra/mangowm, by Robin Candau), with two patches:
+# - a double border. border_ring_px draws a second ring of border_ring_color
+#   over the border's outer edge (border_ring_inside=1: against the window
+#   instead), the rest of border_px keeping the focus/border colour.
+# - resize events: when a drag that moves or resizes a window ends, and after
+#   movewin, resizewin, smartmovewin and smartresizewin, mmsg watch
+#   all-clients is told the window's new size and place (mbp-layout remembers
+#   floating sizes from it; otherwise only its once-a-second look saw them).
 # Built by ../make.sh; the installer and mbp-update put it in place of mangowm.
 
 pkgname=mangowm-mbp
 _name=mango
 pkgver=0.19.15
-pkgrel=3
+pkgrel=4
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
 arch=('x86_64')
@@ -20,13 +24,16 @@ provides=("mangowm=${pkgver}")
 conflicts=('mangowm')
 options=('!debug')
 source=("mangowm-${pkgver}.tar.gz::https://github.com/mangowm/mango/archive/refs/tags/${pkgver}.tar.gz"
-        "border-ring.patch")
+        "border-ring.patch"
+        "resize-events.patch")
 sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
-            '6f364feaa98f2243bac3081708da614ee22f013dbf9b959e0ce7e6855af42091')
+            '6f364feaa98f2243bac3081708da614ee22f013dbf9b959e0ce7e6855af42091'
+            '53837e1181e81f08d1a9b342e7b5a0044a62614f77808c13e9aed762e62b96b1')
 
 prepare() {
 	cd "${_name}-${pkgver}"
 	patch -Np1 -i "${srcdir}/border-ring.patch"
+	patch -Np1 -i "${srcdir}/resize-events.patch"
 }
 
 build() {
