@@ -798,13 +798,6 @@ window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op});
 .thunar treeview.view header button {{ background: none; color: #{dim}; border-color: #{line}; }}
 .thunar notebook > header {{ background: none; border-color: #{line}; }}
 .thunar notebook > header tab {{ color: #{dim}; }}
-/* Space adds the file under the cursor to the selection (or takes it out), as
-   Ctrl+Space does, instead of selecting only that file. The icon and compact
-   views are exo's icon view, a plain "widget" node; the list view a treeview. */
-@binding-set mbp-space-toggle-item {{ bind "space" {{ "toggle-cursor-item" () }}; }}
-@binding-set mbp-space-toggle-row {{ bind "space" {{ "toggle-cursor-row" () }}; }}
-.thunar .standard-view widget.view {{ -gtk-key-bindings: mbp-space-toggle-item; }}
-.thunar .standard-view treeview {{ -gtk-key-bindings: mbp-space-toggle-row; }}
 .thunar notebook > header tab:checked {{ color: #{fg}; box-shadow: inset 0 -2px #{acc}; }}
 .thunar paned > separator, .thunar separator {{ background-color: #{line}; }}
 .thunar statusbar {{ color: #{dim}; }}
@@ -900,7 +893,10 @@ def vim_keys_css(v):
     in Thunar's file list j and k move down and up and l opens (h, the parent
     folder, is a Thunar shortcut: Thunar/accels.scm); in Mousepad Alt+j k l
     move as the arrows. (Not Alt+h: it opens Mousepad's Help menu, whose
-    shortcut comes first. No Shift+Alt to select: it switches the layout.)"""
+    shortcut comes first. No Shift+Alt to select: it switches the layout.)
+    In Thunar Space also adds the file under the cursor to the selection, or
+    takes it out, as Ctrl+Space does: here, as a widget takes one list of
+    binding sets and a second rule would replace these."""
     moves = {"j": "display-lines, 1", "k": "display-lines, -1", "l": "logical-positions, 1"}
     text = "".join(f'  bind "<alt>{k}" {{ "move-cursor" ({m}, 0) }};\n' for k, m in moves.items())
     return (f"/* {HEADER} */\n"
@@ -908,11 +904,13 @@ def vim_keys_css(v):
             '  bind "j" { "move-cursor" (display-lines, 1) };\n'
             '  bind "k" { "move-cursor" (display-lines, -1) };\n'
             '  bind "l" { "select-cursor-row" (1) };\n'
+            '  bind "space" { "toggle-cursor-row" () };\n'
             "}\n"
             "@binding-set mbp-thunar-icons {\n"
             '  bind "j" { "move-cursor" (display-lines, 1) };\n'
             '  bind "k" { "move-cursor" (display-lines, -1) };\n'
             '  bind "l" { "activate-cursor-item" () };\n'
+            '  bind "space" { "toggle-cursor-item" () };\n'
             "}\n"
             "@binding-set mbp-mousepad {\n" + text + "}\n"
             ".thunar treeview { -gtk-key-bindings: mbp-thunar-list; }\n"
