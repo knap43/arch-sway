@@ -7,7 +7,8 @@ shows there for a moment too. Its colours are the terminal's.
 
   mbp-write [FILE]
 
-Writing saves itself, a moment after you stop typing and on leaving. A new
+Writing saves itself, a moment after you stop typing and on leaving, also
+when the terminal's window is closed. A new
 piece goes to ~/Documents/Writing, named after the time it was begun, once
 it has some text.
 
@@ -31,6 +32,7 @@ import locale
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import time
@@ -1195,6 +1197,14 @@ def main(scr, path):
     scr.timeout(250)
     os.write(sys.stdout.fileno(), b"\x1b[?2004h")        # pasted text arrives whole
     app = Write(scr, path)
+
+    def leave(*_):
+        """The terminal's window closing (SIGHUP), or a polite kill: leave as
+        Ctrl+Q does, so what was typed since the last autosave is saved too.
+        Only the flag here: the loop sees it within a quarter of a second."""
+        app.quit = True
+    for sig in (signal.SIGHUP, signal.SIGTERM):
+        signal.signal(sig, leave)
     try:
         while not app.quit:
             app.draw()
