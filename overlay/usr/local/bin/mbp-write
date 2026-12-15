@@ -1,72 +1,61 @@
 #!/usr/bin/env python3
-"""Write: a quiet window for prose. The text sits in a column in the middle
-of the window, its lines starting at the column's left edge, and nothing else on screen but, with vim-style keys
-on, a dim line at the bottom with the mode (NORMAL, INSERT, VISUAL) or the
-: or / command being typed. A problem (a file that couldn't be saved)
-shows there for a moment too.
+"""Write, in the terminal: a quiet page for prose, with vim-style keys. The
+text sits in a column in the middle of the terminal, and nothing else on
+screen but a dim line at the bottom with the mode (NORMAL, INSERT, VISUAL) or
+the : or / command being typed. A problem (a file that couldn't be saved)
+shows there for a moment too. Its colours are the terminal's.
 
-  mbp-write [FILE...]
+  mbp-write [FILE]
 
-Writing saves itself, a moment after you stop typing and when the window
-closes. A new piece goes to ~/Documents/Writing, named after the time it
-was begun, once it has some text.
+Writing saves itself, a moment after you stop typing and on leaving. A new
+piece goes to ~/Documents/Writing, named after the time it was begun, once
+it has some text.
 
-Colours, see-through background and the accent: ~/.config/mbp/generated/
-write.css (mbp-conf), reloaded when the theme changes; the compositor blurs
-what's behind it when blur is on. Vim-style keys: WRITE_VIM in
-~/.config/mbp/settings.conf (Settings → Keyboard, or Ctrl+Alt+V here).
-
-Keys: Ctrl+N new window, Ctrl+O open, Ctrl+S save now, Ctrl+Shift+S save as,
-Ctrl+W close, Ctrl+plus / minus / 0 text size, Ctrl+T typewriter scrolling
-(the line you write on stays in the middle), Ctrl+Alt+V vim-style keys.
+Keys: Ctrl+N new piece, Ctrl+O open, Ctrl+S save now, Alt+S save as,
+Ctrl+Q or Ctrl+W leave, Alt+plus / minus / 0 column width, Ctrl+T typewriter
+scrolling (the line you write on stays in the middle). In insert mode:
+Ctrl+Z undo, Ctrl+Y redo, Shift+arrows select, Ctrl+A select all,
+Ctrl+C / Ctrl+X / Ctrl+V copy, cut and paste (the Wayland clipboard).
 
 Vim-style keys: Esc (or Ctrl+[) for normal mode; i a I A o O s S, h j k l,
 w b e, 0 ^ $, gg G, { }, counts; d c y with a motion, dd cc yy, D C Y, x X,
 p P, r, J, u and Ctrl+R; v and V for visual mode; / search, n N;
 :w :q :wq :x :q! and :NUMBER. j and k move by the lines on screen, 0 and $
 to their ends: a paragraph is one long line in prose."""
+import base64
+import bisect
+import curses
+import glob
 import json
+import locale
 import os
 import re
 import shutil
 import subprocess
 import sys
 import time
+import unicodedata
 
-import gi
-
-gi.require_version("Gtk", "4.0")
-gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango  # noqa: E402
-
-APP_ID = "org.mbp.Write"
 CONFIG = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-MBP = os.path.join(CONFIG, "mbp")
-GENERATED = os.path.join(MBP, "generated")
-CSS = os.path.join(GENERATED, "write.css")
-SETTINGS = os.path.join(MBP, "settings.conf")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "mbp-write.json")
-FONT = '"Noto Serif", "DejaVu Serif", serif'
-SIZES = (11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28)
-DEFAULT_SIZE = 15
-COLUMN_EM = 34                         # the column's width, in ems of the text
-AUTOSAVE_MS = 1200
-
-# Colours until mbp-conf has written write.css (and outside this desktop): GTK's own.
-# No shadow or rounding of GTK's own: the compositor draws the border (and the
-# shadow, with shadows on). GTK's shadow would put an invisible margin around
-# the window, which Mango doesn't clip while it animates a resize: the window's
-# sides would run ahead of its border.
-BASE_CSS = """
-window.mbp-write, window.mbp-write.csd { box-shadow: none; margin: 0; border-radius: 0; outline: none; }
-textview.writing, textview.writing text { background: none; }
-.writing-status { font-size: 0.85em; opacity: 0.7; font-feature-settings: "tnum"; }
-"""
+WIDTHS = (48, 56, 60, 64, 68, 72, 76, 80, 88, 96, 110)
+DEFAULT_WIDTH = 68                       # the column, in cells: about Write's 34 ems
+AUTOSAVE = 1.2
+TAB = 4
+WORD = re.compile(r"\w+(?:['’]\w+)*")
 
 
 def documents_dir():
-    d = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOCUMENTS) or os.path.expanduser("~/Documents")
-    return os.path.join(d, "Writing")
+    d = None
+    try:
+        with open(os.path.join(CONFIG, "user-dirs.dirs")) as f:
+            for line in f:
+                key, _, value = line.strip().partition("=")
+                if key == "XDG_DOCUMENTS_DIR":
+                    d = os.path.expandvars(value.strip().strip('"'))
+    except OSError:
+        pass
+    return os.path.join(d or os.path.expanduser("~/Documents"), "Writing")
 
 
 def read_state():
@@ -78,7 +67,10 @@ def read_state():
         return {}
 
 
-def write_state(s):
+def update_state(**values):
+    """Change only these keys: whatever else is there is kept."""
+    s = read_state()
+    s.update(values)
     try:
         os.makedirs(os.path.dirname(STATE), exist_ok=True)
         with open(STATE + ".tmp", "w") as f:
@@ -88,167 +80,406 @@ def write_state(s):
         pass
 
 
-def vim_setting():
-    """WRITE_VIM from settings.conf: read directly, so it costs no process."""
-    try:
-        with open(SETTINGS) as f:
-            for line in f:
-                key, _, value = line.strip().partition("=")
-                if key.strip() == "WRITE_VIM":
-                    return value.strip() == "on"
-    except OSError:
-        pass
-    return False
+def cw(ch):
+    """The cells a character takes."""
+    if ch == "\t":
+        return TAB
+    if unicodedata.combining(ch):
+        return 0
+    return 2 if unicodedata.east_asian_width(ch) in "WF" else 1
 
 
-# ---- vim-style keys ---------------------------------------------------------
+def width(s):
+    return sum(cw(ch) for ch in s)
+
+
+def shown(s):
+    return "".join(" " * TAB if ch == "\t" else ("?" if ord(ch) < 32 else ch) for ch in s)
+
+
+def wrap(s, w):
+    """Where each line on screen starts: words wrap, spaces hang past the
+    edge, and a word longer than the column breaks where it must."""
+    starts, start, x, brk = [0], 0, 0, None
+    for i, ch in enumerate(s):
+        c = cw(ch)
+        if x + c > w and i > start and ch != " ":
+            start = brk if brk is not None and brk > start else i
+            starts.append(start)
+            x, brk = width(s[start:i]), None
+        x += c
+        if ch in " \t":
+            brk = i + 1
+    return starts
+
+
+# ---- keys -------------------------------------------------------------------
+KEYNAMES = {
+    "KEY_LEFT": "Left", "KEY_RIGHT": "Right", "KEY_UP": "Up", "KEY_DOWN": "Down",
+    "KEY_HOME": "Home", "KEY_END": "End", "KEY_PPAGE": "PgUp", "KEY_NPAGE": "PgDn",
+    "KEY_DC": "Del", "KEY_BACKSPACE": "BS", "KEY_ENTER": "Enter", "KEY_RESIZE": "Resize",
+    "KEY_SLEFT": "S-Left", "KEY_SRIGHT": "S-Right", "KEY_SR": "S-Up", "KEY_SF": "S-Down",
+    "KEY_SHOME": "S-Home", "KEY_SEND": "S-End", "KEY_BTAB": "S-Tab",
+    "kLFT5": "C-Left", "kRIT5": "C-Right", "kUP5": "C-Up", "kDN5": "C-Down",
+    "kLFT6": "C-S-Left", "kRIT6": "C-S-Right", "kHOM5": "C-Home", "kEND5": "C-End",
+    "kDC5": "C-Del", "kHOM2": "S-Home", "kEND2": "S-End",
+}
+CSI = {"1;5D": "C-Left", "1;5C": "C-Right", "1;6D": "C-S-Left", "1;6C": "C-S-Right",
+       "1;2D": "S-Left", "1;2C": "S-Right", "1;2A": "S-Up", "1;2B": "S-Down",
+       "1;5H": "C-Home", "1;5F": "C-End", "3;5~": "C-Del", "1;2H": "S-Home", "1;2F": "S-End"}
+NAV = {"Left": "h", "Right": "l", "Up": "k", "Down": "j", "Home": "0", "End": "$"}
+
 INSERT, NORMAL, VISUAL, VLINE, PROMPT = "insert", "normal", "visual", "visual line", "prompt"
 MOTIONS = set("hjklwbe0^$G{} ") | {"gg", "\b"}
-NAVIGATION = (Gdk.KEY_Left, Gdk.KEY_Right, Gdk.KEY_Up, Gdk.KEY_Down, Gdk.KEY_Home, Gdk.KEY_End,
-              Gdk.KEY_Page_Up, Gdk.KEY_Page_Down)
 COMMAND = re.compile(r"([1-9]\d*)?([dcy]?)([1-9]\d*)?(.*)", re.S)
 
 
-class Vim:
-    """Modal keys on a TextView. Normal mode keeps the cursor on a character
-    (a block cursor: overwrite mode, whose typing it never lets through);
-    visual mode keeps its own anchor and cursor, and shows the selection
-    from one to the other, both included."""
-
-    def __init__(self, win):
-        self.win, self.view, self.buf = win, win.view, win.view.get_buffer()
-        self.enabled = False
+class Write:
+    def __init__(self, scr, path):
+        self.scr = scr
+        state = read_state()
+        self.width = state.get("tui_width") if state.get("tui_width") in WIDTHS else DEFAULT_WIDTH
+        self.typewriter = bool(state.get("typewriter", True))
+        self.lines, self.cur = [""], (0, 0)
+        self.path = None
+        self.version = self.saved = 0
+        self.changed_at = 0
+        self.discard = False
+        self.quit = False
+        self.undos, self.redos = [], []
+        self.typing = False
+        self.undoing = False
+        self.sel = None                # an anchor, in insert mode
+        self.message, self.message_until = "", 0
+        self.view_top = 0
+        self.wraps = {}
+        self.wraps_width = None
+        self.shape = None
+        self.title = None
+        # vim
+        self.vim = False
         self.mode = INSERT
-        self.keys = ""                 # a command being typed: "2d", "g", "r"
-        self.prompt = ""               # ":wq" or "/word" being typed
-        self.register = ("", False)    # text, whether it is whole lines
+        self.keys = ""
+        self.prompt, self.prompt_kind = "", None
+        self.register = ("", False)
         self.search = ""
-        self.goal_x = None             # j and k keep to this x
-        self.anchor = self.cur = 0     # visual mode, as offsets
-        controller = Gtk.EventControllerKey()
-        controller.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
-        controller.connect("key-pressed", self.on_key)
-        self.view.add_controller(controller)
+        self.goal_x = None
+        self.anchor = (0, 0)
+        if path:
+            self.load(path)
+        self.enable_vim(True)
 
-    # -- helpers
-    def it(self, offset=None):
-        if offset is None:
-            return self.buf.get_iter_at_mark(self.buf.get_insert())
-        return self.buf.get_iter_at_offset(max(0, offset))
+    # ---- the text -----------------------------------------------------------
+    def end(self):
+        return len(self.lines) - 1, len(self.lines[-1])
 
-    def place(self, it):
-        self.buf.place_cursor(it)
-        self.view.scroll_mark_onscreen(self.buf.get_insert())
+    def text(self):
+        return "\n".join(self.lines)
 
-    def set_mode(self, mode):
-        self.mode = mode
-        self.view.set_overwrite(mode == NORMAL)
-        self.win.update_status()
+    def off(self, p):
+        return sum(len(l) + 1 for l in self.lines[:p[0]]) + p[1]
 
-    def enable(self, on):
-        self.enabled = on
-        self.keys = self.prompt = ""
-        self.set_mode(NORMAL if on else INSERT)
+    def pos(self, o):
+        o = max(0, o)
+        for r, l in enumerate(self.lines):
+            if o <= len(l):
+                return r, o
+            o -= len(l) + 1
+        return self.end()
+
+    def char_at(self, p):
+        r, c = p
+        if c < len(self.lines[r]):
+            return self.lines[r][c]
+        return "\n" if r < len(self.lines) - 1 else ""
+
+    def nxt(self, p):
+        r, c = p
+        if c < len(self.lines[r]):
+            return r, c + 1
+        return (r + 1, 0) if r < len(self.lines) - 1 else p
+
+    def prv(self, p):
+        r, c = p
+        if c:
+            return r, c - 1
+        return (r - 1, len(self.lines[r - 1])) if r else p
+
+    def get(self, a, b):
+        if a[0] == b[0]:
+            return self.lines[a[0]][a[1]:b[1]]
+        return "\n".join([self.lines[a[0]][a[1]:]] + self.lines[a[0] + 1:b[0]] + [self.lines[b[0]][:b[1]]])
+
+    def delete(self, a, b):
+        if a > b:
+            a, b = b, a
+        if a == b:
+            return
+        self.lines[a[0]:b[0] + 1] = [self.lines[a[0]][:a[1]] + self.lines[b[0]][b[1]:]]
+        self.touch()
+
+    def insert(self, p, text):
+        """Puts text in at p; gives where it ends."""
+        r, c = p
+        line = self.lines[r]
+        parts = text.split("\n")
+        if len(parts) == 1:
+            self.lines[r] = line[:c] + text + line[c:]
+            end = r, c + len(text)
+        else:
+            self.lines[r:r + 1] = [line[:c] + parts[0]] + parts[1:-1] + [parts[-1] + line[c:]]
+            end = r + len(parts) - 1, len(parts[-1])
+        self.touch()
+        return end
+
+    def touch(self):
+        self.version += 1
+        self.changed_at = time.monotonic()
+
+    def at_line_end(self, p):
+        return p[1] >= len(self.lines[p[0]])
+
+    # ---- undo ---------------------------------------------------------------
+    def snapshot(self):
+        return list(self.lines), self.cur
+
+    def push_undo(self, snap):
+        self.undos.append(snap)
+        del self.undos[:-500]
+        self.redos.clear()
+
+    def undo(self, redo=False):
+        src, dst = (self.redos, self.undos) if redo else (self.undos, self.redos)
+        if not src:
+            return
+        dst.append(self.snapshot())
+        self.lines, self.cur = src.pop()
+        self.cur = self.clamp(self.cur)
+        self.touch()
+
+    def edit(self, fn, *args):
+        """One step to undo: whatever fn changes."""
+        self.typing = False
+        snap, v = self.snapshot(), self.version
+        fn(*args)
+        if self.version != v and not self.undoing:
+            self.push_undo(snap)
+
+    def clamp(self, p):
+        r = max(0, min(p[0], len(self.lines) - 1))
+        return r, max(0, min(p[1], len(self.lines[r])))
+
+    # ---- lines on screen ----------------------------------------------------
+    def col(self):
+        h, w = self.scr.getmaxyx()
+        return max(8, min(self.width, w - 2))
+
+    def segs(self, r):
+        w = self.col()
+        if w != self.wraps_width:
+            self.wraps, self.wraps_width = {}, w
+        line = self.lines[r]
+        starts = self.wraps.get(line)
+        if starts is None:
+            if len(self.wraps) > 4096:
+                self.wraps.clear()
+            starts = self.wraps[line] = wrap(line, w)
+        return starts
+
+    def seg_of(self, p):
+        starts = self.segs(p[0])
+        k = bisect.bisect_right(starts, p[1]) - 1
+        end = starts[k + 1] if k + 1 < len(starts) else len(self.lines[p[0]])
+        return k, starts[k], end, k + 1 == len(starts)
+
+    def x_of(self, p):
+        _, start, _, _ = self.seg_of(p)
+        return width(self.lines[p[0]][start:p[1]])
+
+    def display_move(self, p, down):
+        """A line on screen down or up from p, keeping to goal_x; None at the text's ends."""
+        r, c = p
+        k, _, _, _ = self.seg_of(p)
+        starts = self.segs(r)
+        if down:
+            if k + 1 < len(starts):
+                k += 1
+            elif r + 1 < len(self.lines):
+                r, k = r + 1, 0
+            else:
+                return None
+        else:
+            if k:
+                k -= 1
+            elif r:
+                r -= 1
+                k = len(self.segs(r)) - 1
+            else:
+                return None
+        starts = self.segs(r)
+        line = self.lines[r]
+        c = starts[k]
+        last = starts[k + 1] - 1 if k + 1 < len(starts) else len(line)
+        x = 0
+        while c < last:
+            w = cw(line[c])
+            if x + w / 2 > self.goal_x:
+                break
+            x += w
+            c += 1
+        return r, c
+
+    def page(self):
+        return max(1, self.scr.getmaxyx()[0] - 3)
+
+    # ---- motions (as Write's own vim keys move) -----------------------------
+    def motion(self, key, count, counted, p):
+        """Where a motion goes from p: (position, whole lines, includes its last character)."""
+        r, c = p
+        if key not in "jk":
+            self.goal_x = None
+        if key in ("h", "\b"):
+            return (r, max(0, c - count)), False, False
+        if key in ("l", " "):
+            return (r, min(len(self.lines[r]), c + count)), False, False
+        if key in "jk":
+            if self.goal_x is None:
+                self.goal_x = self.x_of(p)
+            for _ in range(count):
+                q = self.display_move(p, key == "j")
+                if q is None:
+                    break
+                p = q
+            if p == (r, c):            # at an end: still to the goal's x on this line
+                k, start, end, last = self.seg_of(p)
+                p = self.goal_on(r, start, end if last else end - 1)
+            return p, True, False
+        if key in "wbe":
+            text, o = self.text(), self.off(p)
+            words = list(WORD.finditer(text))
+            for _ in range(count):
+                if key == "w":
+                    o = next((m.start() for m in words if m.start() > o), len(text))
+                elif key == "b":
+                    o = next((m.start() for m in reversed(words) if m.start() < o), 0)
+                else:
+                    o = next((m.end() for m in words if m.end() > o + 1), len(text)) - 1
+            return self.pos(o), False, key == "e"
+        if key in "0^":
+            _, start, _, _ = self.seg_of(p)
+            c = start
+            if key == "^":
+                while c < len(self.lines[r]) and self.lines[r][c] in " \t":
+                    c += 1
+            return (r, c), False, False
+        if key == "$":
+            self.goal_x = 0
+            for _ in range(count - 1):
+                p = self.display_move(p, True) or p
+            _, _, end, last = self.seg_of(p)
+            return (p[0], end if last else end - 1), False, True
+        if key in ("G", "gg"):
+            if counted:
+                return (min(count - 1, len(self.lines) - 1), 0), True, False
+            return ((len(self.lines) - 1, 0) if key == "G" else (0, 0)), True, False
+        if key in "{}":
+            for _ in range(count):
+                seen = False
+                while True:
+                    if key == "}":
+                        if r + 1 >= len(self.lines):
+                            r, c = self.end()
+                            break
+                        r += 1
+                    else:
+                        if r == 0:
+                            break
+                        r -= 1
+                    c = 0
+                    blank = not self.lines[r]
+                    if blank and seen:
+                        break
+                    seen = seen or not blank
+                c = c if key == "}" and (r, c) == self.end() else 0
+            return (r, c), False, False
+        return p, False, False
+
+    def goal_on(self, r, start, last):
+        line, c, x = self.lines[r], start, 0
+        while c < last:
+            w = cw(line[c])
+            if x + w / 2 > self.goal_x:
+                break
+            x += w
+            c += 1
+        return r, c
+
+    # ---- vim: modes ---------------------------------------------------------
+    def enable_vim(self, on):
+        self.vim = on
+        self.keys = ""
+        self.sel = None
+        if self.mode == PROMPT and self.prompt_kind == "ex":
+            self.prompt, self.prompt_kind = "", None
+        self.mode = NORMAL if on else INSERT
         if on:
             self.normal_cursor()
 
     def normal_cursor(self):
-        """In normal mode the cursor is on a character, so not past a line's last one."""
-        it = self.it()
-        if it.ends_line() and not it.starts_line():
-            it.backward_char()
-            self.buf.place_cursor(it)
-
-    def yank(self, start, end, lines):
-        text = self.buf.get_text(start, end, False)
-        self.register = (text, lines)
-        self.view.get_clipboard().set(text)
+        r, c = self.cur
+        if c and c >= len(self.lines[r]):
+            self.cur = r, len(self.lines[r]) - 1
 
     def label(self):
-        """The mode, for the line at the bottom (with vim-style keys on)."""
-        if not self.enabled:
-            return ""
         if self.mode == PROMPT:
-            return self.prompt
+            return {"open": "Open: ", "saveas": "Save as: "}.get(self.prompt_kind, "") + self.prompt
+        if not self.vim:
+            return ""
         return {INSERT: "INSERT", NORMAL: "NORMAL", VISUAL: "VISUAL", VLINE: "VISUAL LINE"}[self.mode] + (
             f"  {self.keys}" if self.keys else "")
 
-    # -- keys
-    def on_key(self, _ctl, keyval, _code, state):
-        if not self.enabled:
-            return False
-        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
-        alt = bool(state & Gdk.ModifierType.ALT_MASK)
-        esc = keyval == Gdk.KEY_Escape or (ctrl and keyval == Gdk.KEY_bracketleft)
-        if self.mode == INSERT:
-            if esc:
-                it = self.it()
-                if not it.starts_line():
-                    it.backward_char()
-                self.buf.place_cursor(it)
-                self.set_mode(NORMAL)
-                return True
-            return False
-        if self.mode == PROMPT:
-            return False if (ctrl or alt) and not esc else self.prompt_key(keyval, esc)
-        if esc:
+    def yank(self, a, b, lines):
+        text = self.get(a, b)
+        self.register = (text, lines)
+        copy(text)
+
+    # ---- vim: normal mode ---------------------------------------------------
+    def vim_key(self, key):
+        if key in ("Esc", "C-["):
             self.keys = ""
             self.leave_visual()
-            return True
-        if ctrl and keyval in (Gdk.KEY_r, Gdk.KEY_R):
+            return
+        if key == "C-r":
             for _ in range(self.count_prefix()):
-                if self.buf.get_can_redo():
-                    self.buf.redo()
+                self.undo(redo=True)
             self.keys = ""
             self.normal_cursor()
-            return True
-        if ctrl or alt:
-            return False               # the window's shortcuts, paste, select all
-        names = {Gdk.KEY_BackSpace: "\b", Gdk.KEY_Return: "j", Gdk.KEY_KP_Enter: "j",
-                 Gdk.KEY_space: " ", Gdk.KEY_Tab: None, Gdk.KEY_Delete: "x"}
-        if keyval in names:
-            ch = names[keyval]
-        else:
-            u = Gdk.keyval_to_unicode(keyval)
-            if not u:
-                # arrows, Home, End, Page Up and Down move as usual in normal mode
-                # (not in visual mode, which keeps its own ends); Shift and the like pass
-                return keyval in NAVIGATION and self.mode != NORMAL
-            ch = chr(u)
+            return
+        if key in ("PgUp", "PgDn"):
+            self.keys = ""
+            key = str(self.page()) + ("k" if key == "PgUp" else "j")
+            for ch in key:
+                self.vim_char(ch)
+            return
+        ch = {"BS": "\b", "Enter": "j", "Del": "x"}.get(key) or NAV.get(key)
+        if ch is None and len(key) == 1:
+            ch = key
         if ch:
-            self.keys += ch
-            self.buf.begin_user_action()
-            try:
-                self.run()
-            finally:
-                self.buf.end_user_action()
-        self.win.update_status()
-        return True
+            self.vim_char(ch)
+
+    def vim_char(self, ch):
+        self.keys += ch
+        self.undoing = False
+        snap, v = self.snapshot(), self.version
+        self.run()
+        if self.version != v and not self.undoing:
+            self.push_undo(snap)
+        self.undoing = False
 
     def count_prefix(self):
         m = re.match(r"[1-9]\d*", self.keys)
         return int(m.group()) if m else 1
 
-    def prompt_key(self, keyval, esc):
-        if esc:
-            self.prompt = ""
-            self.set_mode(NORMAL)
-        elif keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            text, self.prompt = self.prompt, ""
-            self.set_mode(NORMAL)
-            self.ex(text)
-        elif keyval == Gdk.KEY_BackSpace:
-            self.prompt = self.prompt[:-1]
-            if not self.prompt:
-                self.set_mode(NORMAL)
-        else:
-            u = Gdk.keyval_to_unicode(keyval)
-            if u >= 32:
-                self.prompt += chr(u)
-        self.win.update_status()
-        return True
-
-    # -- normal and visual mode
     def run(self):
         if self.mode in (VISUAL, VLINE):
             m = re.fullmatch(r"([1-9]\d*)?(.*)", self.keys, re.S)
@@ -257,7 +488,7 @@ class Vim:
                 return
             self.keys = ""
             if rest in MOTIONS:
-                self.visual_move(rest, int(m.group(1) or 1), bool(m.group(1)))
+                self.cur = self.motion(rest, int(m.group(1) or 1), bool(m.group(1)), self.cur)[0]
             else:
                 self.visual_command(rest)
             return
@@ -266,218 +497,100 @@ class Vim:
         counted = bool(m.group(1) or m.group(3))
         op, rest = m.group(2), m.group(4)
         if not rest or rest in ("g", "r"):
-            return                     # wait for the rest
+            return
         self.keys = ""
         if op and rest == op:
             self.lines_op(op, count)
         elif op and rest in MOTIONS:
             if op == "c" and rest == "w":
-                rest = "e"             # cw changes to the word's end, as in vim
+                rest = "e"
             self.motion_op(op, rest, count, counted)
         elif not op and rest in MOTIONS:
-            target = self.motion(rest, count, counted, self.it())
-            if target:
-                self.place(target[0])
-                self.normal_cursor()
+            self.cur = self.motion(rest, count, counted, self.cur)[0]
+            self.normal_cursor()
         elif not op:
             self.command(rest, count)
 
-    def motion(self, key, count, counted, it):
-        """Where a motion goes from it: (iter, whole lines, includes its last character)."""
-        it = it.copy()
-        view = self.view
-        if key not in "jk":
-            self.goal_x = None
-        if key in ("h", "\b"):
-            for _ in range(count):
-                if not it.starts_line():
-                    it.backward_char()
-        elif key in ("l", " "):
-            for _ in range(count):
-                if not it.ends_line():
-                    it.forward_char()
-        elif key in "jk":
-            if self.goal_x is None:
-                self.goal_x = view.get_iter_location(it).x
-            for _ in range(count):
-                moved = view.forward_display_line(it) if key == "j" else view.backward_display_line(it)
-                if not moved:
-                    break
-            # along the line it reached, to the goal's x: by x alone, which holds
-            # even before the lines above have their heights worked out
-            if not view.starts_display_line(it):
-                view.backward_display_line_start(it)
-            end = it.copy()
-            if not end.ends_line():
-                view.forward_display_line_end(end)
-            while it.compare(end) < 0:
-                r = view.get_iter_location(it)
-                if r.x + r.width / 2 > self.goal_x:
-                    break
-                it.forward_char()
-            return it, True, False
-        elif key == "w":
-            for _ in range(count):
-                if it.inside_word() and not it.ends_word():
-                    it.forward_word_end()
-                # (forward_word_end says no when it ends at the text's end, moved or not)
-                nxt = it.copy()
-                nxt.forward_word_end()
-                if nxt.compare(it) > 0 and nxt.ends_word():
-                    nxt.backward_word_start()
-                    it = nxt
-                else:
-                    it.forward_to_end()
-        elif key == "b":
-            for _ in range(count):
-                it.backward_word_start()
-        elif key == "e":
-            for _ in range(count):
-                it.forward_char()
-                it.forward_word_end()
-                it.backward_char()
-            return it, False, True
-        elif key in "0^":
-            if not view.starts_display_line(it):
-                view.backward_display_line_start(it)
-            if key == "^":
-                while not it.ends_line() and it.get_char() in " \t":
-                    it.forward_char()
-        elif key == "$":
-            for _ in range(count - 1):
-                view.forward_display_line(it)
-            view.forward_display_line_end(it)
-            if not it.ends_line():
-                it.backward_char()     # onto the space the line wraps at
-            return it, False, True
-        elif key in ("G", "gg"):
-            if counted:
-                it = self.buf.get_iter_at_line(count - 1)[1]
-            elif key == "G":
-                it = self.buf.get_end_iter()
-                it.set_line_offset(0)
-            else:
-                it = self.buf.get_start_iter()
-            return it, True, False
-        elif key in "{}":
-            for _ in range(count):
-                step = it.forward_line if key == "}" else it.backward_line
-                left_blank = False      # past the blank lines next to where it starts
-                while step():
-                    blank = it.starts_line() and it.ends_line()
-                    if blank and left_blank:
-                        break
-                    left_blank = left_blank or not blank
-                else:
-                    if key == "}":
-                        it.forward_to_end()
-        return it, False, False
-
-    def line_span(self, start, end):
-        """From the start of start's line to past end's line, with its newline
-        (or, for the last line, the newline before it)."""
-        a, b = start.copy(), end.copy()
-        if a.compare(b) > 0:
+    def line_span(self, a, b):
+        if a > b:
             a, b = b, a
-        a.set_line_offset(0)
-        if not b.forward_line():
-            b.forward_to_end()
-            if a.get_line() > 0:
-                a.backward_char()
+        a = a[0], 0
+        if b[0] + 1 < len(self.lines):
+            b = b[0] + 1, 0
+        else:
+            b = self.end()
+            if a[0]:
+                a = self.prv(a)
         return a, b
 
     def motion_op(self, op, key, count, counted):
-        start = self.it()
+        start = self.cur
         target, lines, inclusive = self.motion(key, count, counted, start)
         if lines:
             a, b = self.line_span(start, target)
         else:
-            a, b = start, target
-            if a.compare(b) > 0:
-                a, b = b, a
-            if inclusive and not b.is_end():
-                b.forward_char()
+            a, b = sorted((start, target))
+            if inclusive and b != self.end():
+                b = self.nxt(b)
         self.apply(op, a, b, lines)
 
     def lines_op(self, op, count):
-        start = self.it()
-        start.set_line_offset(0)
-        end = start.copy()
-        for _ in range(count - 1):
-            end.forward_line()
-        a, b = self.line_span(start, end)
-        self.apply(op, a, b, True)
+        r = self.cur[0]
+        self.apply(op, *self.line_span((r, 0), (min(r + count - 1, len(self.lines) - 1), 0)), True)
 
     def apply(self, op, a, b, lines):
         self.yank(a, b, lines)
         if op == "y":
-            if lines and b.is_end() and a.get_char() == "\n" and a.get_offset():
-                a.forward_char()       # the last line's span starts at the newline before it
-            self.place(a)
+            if lines and b == self.end() and self.char_at(a) == "\n" and a != (0, 0):
+                a = self.nxt(a)
+            self.cur = a
             self.normal_cursor()
             return
         if op == "c" and lines:
-            # keep the line, empty: drop the newline from what goes
-            if b.get_char() == "" and a.get_char() == "\n" and a.get_offset():
-                a.forward_char()
-            elif b.starts_line() and not b.is_start():
-                b.backward_char()
-        offset = a.get_offset()
-        self.buf.delete(a, b)
-        self.place(self.it(offset))
+            if self.char_at(b) == "" and self.char_at(a) == "\n" and a != (0, 0):
+                a = self.nxt(a)
+            elif b[1] == 0 and b != (0, 0):
+                b = self.prv(b)
+        self.delete(a, b)
+        self.cur = self.clamp(a)
         if op == "c":
-            self.set_mode(INSERT)
+            self.mode = INSERT
         else:
             if lines:
-                it = self.it()
-                it.set_line_offset(0)
-                self.place(it)
+                self.cur = self.cur[0], 0
             self.normal_cursor()
 
     def command(self, key, count):
-        buf, it = self.buf, self.it()
+        r, c = self.cur
+        line = self.lines[r]
         if key in "iaIAoOsS":
-            if key == "a" and not it.ends_line():
-                it.forward_char()
+            if key == "a" and c < len(line):
+                c += 1
             elif key == "I":
-                it = self.motion("^", 1, False, it)[0]
-            elif key == "A" and not it.ends_line():
-                self.view.forward_display_line_end(it)
+                c = self.motion("^", 1, False, (r, c))[0][1]
+            elif key == "A":
+                c = len(line)
             elif key == "o":
-                if not it.ends_line():
-                    it.forward_to_line_end()
-                offset = it.get_offset() + 1
-                buf.insert(it, "\n")
-                it = self.it(offset)
+                self.insert((r, len(line)), "\n")
+                r, c = r + 1, 0
             elif key == "O":
-                it.set_line_offset(0)
-                offset = it.get_offset()
-                buf.insert(it, "\n")
-                it = self.it(offset)
+                self.insert((r, 0), "\n")
+                c = 0
             elif key == "s":
-                end = it.copy()
-                for _ in range(count):
-                    if not end.ends_line():
-                        end.forward_char()
-                self.yank(it, end, False)
-                buf.delete(it, end)
-                it = self.it()
+                end = (r, min(len(line), c + count))
+                self.yank((r, c), end, False)
+                self.delete((r, c), end)
             elif key == "S":
                 self.lines_op("c", count)
                 return
-            self.place(it)
-            self.set_mode(INSERT)
+            self.cur = r, c
+            self.mode = INSERT
         elif key in "xX":
-            end = it.copy()
-            for _ in range(count):
-                if key == "x" and not end.ends_line():
-                    end.forward_char()
-                elif key == "X" and not end.starts_line():
-                    end.backward_char()
-            a, b = (it, end) if key == "x" else (end, it)
-            if a.compare(b):
+            a, b = ((r, c), (r, min(len(line), c + count))) if key == "x" else ((r, max(0, c - count)), (r, c))
+            if a != b:
                 self.yank(a, b, False)
-                buf.delete(a, b)
+                self.delete(a, b)
+                self.cur = a
             self.normal_cursor()
         elif key in ("D", "C"):
             self.motion_op(key.lower(), "$", count, False)
@@ -486,41 +599,33 @@ class Vim:
         elif key in "pP":
             self.put(key == "p", count)
         elif len(key) == 2 and key[0] == "r":
-            end = it.copy()
-            for _ in range(count):
-                if end.ends_line():
-                    return
-                end.forward_char()
-            buf.delete(it, end)
-            buf.insert(self.it(), key[1] * count)
-            it = self.it()
-            it.backward_char()
-            self.place(it)
+            if c + count > len(line):
+                return
+            self.lines[r] = line[:c] + key[1] * count + line[c + count:]
+            self.touch()
+            self.cur = r, c + count - 1
         elif key == "J":
+            p = self.cur
             for _ in range(count):
-                it.forward_to_line_end()
-                if it.is_end():
+                p = (p[0], len(self.lines[p[0]]))
+                if p == self.end():
                     break
-                end = it.copy()
-                end.forward_char()
-                while end.get_char() in " \t" and not end.ends_line():
-                    end.forward_char()
-                buf.delete(it, end)
-                buf.insert(it, " ")
-                it.backward_char()
-            self.place(it)
+                e = self.nxt(p)
+                while self.char_at(e) in (" ", "\t"):
+                    e = self.nxt(e)
+                self.delete(p, e)
+                self.insert(p, " ")
+            self.cur = p
         elif key == "u":
             for _ in range(count):
-                if buf.get_can_undo():
-                    buf.undo()
+                self.undo()
+            self.undoing = True
             self.normal_cursor()
         elif key in "vV":
-            self.anchor = self.cur = it.get_offset()
-            self.set_mode(VISUAL if key == "v" else VLINE)
-            self.show_visual()
+            self.anchor = self.cur
+            self.mode = VISUAL if key == "v" else VLINE
         elif key in ":/":
-            self.prompt = key
-            self.set_mode(PROMPT)
+            self.open_prompt("ex", key)
         elif key in "nN":
             self.find(self.search, forward=key == "n")
 
@@ -528,57 +633,33 @@ class Vim:
         text, lines = self.register
         if not text:
             return
-        it = self.it()
+        r, c = self.cur
         if lines:
             body = text if text.endswith("\n") else text + "\n"
             if text.startswith("\n") and not text.endswith("\n"):
                 body = text[1:] + "\n"
-            if after and not it.forward_line():
-                it.forward_to_end()
+            if after and r + 1 >= len(self.lines):
+                p = self.end()
                 body = "\n" + body.rstrip("\n")
             else:
-                if not after:
-                    it.set_line_offset(0)
-            offset = it.get_offset() + (1 if body.startswith("\n") else 0)
-            self.buf.insert(it, body * count)
-            self.place(self.it(offset))
+                p = (r + 1, 0) if after else (r, 0)
+            self.insert(p, body * count)
+            self.cur = (p[0] + 1, 0) if body.startswith("\n") else p
         else:
-            if after and not it.ends_line():
-                it.forward_char()
-            end = it.get_offset() + len(text) * count - 1
-            self.buf.insert(it, text * count)
-            self.place(self.it(end))
+            if after and c < len(self.lines[r]):
+                c += 1
+            self.cur = self.prv(self.insert((r, c), text * count))
 
-    # -- visual mode
-    def visual_move(self, key, count, counted):
-        target = self.motion(key, count, counted, self.it(self.cur))[0]
-        self.cur = target.get_offset()
-        self.show_visual()
-
+    # ---- vim: visual mode ---------------------------------------------------
     def visual_span(self):
-        """What visual mode covers: both ends included; whole lines in VLINE."""
         a, b = sorted((self.anchor, self.cur))
-        a, b = self.it(a), self.it(b)
         if self.mode == VLINE:
-            a.set_line_offset(0)
-            if not b.ends_line():
-                b.forward_to_line_end()
-        elif not b.ends_line():
-            b.forward_char()
-        return a, b
+            return (a[0], 0), (b[0], len(self.lines[b[0]]))
+        return a, (b if self.at_line_end(b) else self.nxt(b))
 
-    def show_visual(self):
-        a, b = self.visual_span()
-        if self.cur >= self.anchor:
-            self.buf.select_range(b, a)
-        else:
-            self.buf.select_range(a, b)
-        self.view.scroll_mark_onscreen(self.buf.get_insert())
-
-    def leave_visual(self, at=None):
+    def leave_visual(self):
         if self.mode in (VISUAL, VLINE):
-            self.set_mode(NORMAL)
-            self.buf.place_cursor(self.it(self.cur if at is None else at))
+            self.mode = NORMAL
             self.normal_cursor()
 
     def visual_command(self, key):
@@ -586,25 +667,71 @@ class Vim:
         lines = self.mode == VLINE
         if key == "o":
             self.anchor, self.cur = self.cur, self.anchor
-            self.show_visual()
         elif key in "vV":
             if (key == "v") == (self.mode == VISUAL):
                 self.leave_visual()
             else:
-                self.set_mode(VISUAL if key == "v" else VLINE)
-                self.show_visual()
+                self.mode = VISUAL if key == "v" else VLINE
         elif key in "dxyc":
             if lines:
                 a, b = self.line_span(a, b)
-            self.set_mode(NORMAL)
-            self.buf.place_cursor(a)
+            self.mode = NORMAL
+            self.cur = a
             self.apply({"x": "d"}.get(key, key), a, b, lines)
         elif key in ":/":
             self.leave_visual()
-            self.prompt = key
-            self.set_mode(PROMPT)
+            self.open_prompt("ex", key)
 
-    # -- : and /
+    # ---- the prompt: : and /, and file names --------------------------------
+    def open_prompt(self, kind, text=""):
+        self.prompt, self.prompt_kind, self.mode = text, kind, PROMPT
+
+    def prompt_key(self, key):
+        done = key in ("Esc", "C-[", "Enter", "C-c")
+        if key == "Enter":
+            text, kind = self.prompt, self.prompt_kind
+        if done or (key == "BS" and not self.prompt and self.prompt_kind != "ex"):
+            self.prompt, self.prompt_kind = "", None
+            self.mode = NORMAL if self.vim else INSERT
+        if key == "Enter":
+            if kind == "ex":
+                self.ex(text)
+            elif kind == "open" and text.strip():
+                self.open_file(self.resolve(text))
+            elif kind == "saveas" and text.strip():
+                self.path = self.resolve(text)
+                self.save(force=True)
+        elif key == "BS" and self.mode == PROMPT:
+            self.prompt = self.prompt[:-1]
+            if not self.prompt and self.prompt_kind == "ex":
+                self.prompt_kind, self.mode = None, NORMAL
+        elif key == "C-u" and self.mode == PROMPT:
+            self.prompt = self.prompt[:1] if self.prompt_kind == "ex" else ""
+        elif key == "Tab" and self.prompt_kind in ("open", "saveas"):
+            self.complete()
+        elif len(key) == 1 and self.mode == PROMPT:
+            self.prompt += key
+        elif key.startswith("Paste:") and self.mode == PROMPT:
+            self.prompt += key[6:].replace("\n", " ")
+
+    def complete(self):
+        typed = os.path.expanduser(self.prompt)
+        base = typed if os.path.isabs(typed) else os.path.join(self.folder(), typed)
+        hits = sorted(glob.glob(glob.escape(base) + "*"))
+        if not hits:
+            return
+        common = os.path.commonprefix(hits)
+        if len(hits) == 1 and os.path.isdir(common):
+            common += "/"
+        self.prompt = self.prompt + common[len(base):]
+
+    def folder(self):
+        return os.path.dirname(self.path) if self.path else documents_dir()
+
+    def resolve(self, text):
+        path = os.path.expanduser(text.strip())
+        return path if os.path.isabs(path) else os.path.join(self.folder(), path)
+
     def ex(self, text):
         if text.startswith("/"):
             self.search = text[1:] or self.search
@@ -612,207 +739,191 @@ class Vim:
             return
         cmd = text[1:].strip()
         if cmd.isdigit():
-            ok, it = self.buf.get_iter_at_line(max(0, int(cmd) - 1))
-            self.place(it)
+            self.cur = (max(0, min(int(cmd) - 1, len(self.lines) - 1)), 0)
         elif cmd in ("w", "w!"):
-            self.win.save(force=True)
+            self.save(force=True)
         elif cmd.startswith("w "):
-            path = os.path.expanduser(cmd[2:].strip())
-            if not os.path.isabs(path):
-                path = os.path.join(os.path.dirname(self.win.path) if self.win.path else documents_dir(), path)
-            self.win.path = path
-            self.win.save(force=True)
+            self.path = self.resolve(cmd[2:])
+            self.save(force=True)
         elif cmd in ("q", "wq", "x", "wq!", "x!"):
-            self.win.close()
+            self.quit = True
         elif cmd == "q!":
-            self.win.discard = True
-            self.win.close()
+            self.discard = self.quit = True
         elif cmd:
-            self.win.flash(f"Not a command: {cmd}")
+            self.flash(f"Not a command: {cmd}")
 
     def find(self, text, forward):
         if not text:
             return
-        flags = Gtk.TextSearchFlags.CASE_INSENSITIVE | Gtk.TextSearchFlags.VISIBLE_ONLY
-        it = self.it()
+        hay, needle = self.text().lower(), text.lower()
+        o = self.off(self.cur)
         if forward:
-            it.forward_char()
-            hit = it.forward_search(text, flags, None) or self.buf.get_start_iter().forward_search(text, flags, None)
+            i = hay.find(needle, o + 1)
+            i = hay.find(needle) if i < 0 else i
         else:
-            hit = it.backward_search(text, flags, None) or self.buf.get_end_iter().backward_search(text, flags, None)
-        if hit:
-            self.place(hit[0])
+            i = hay.rfind(needle, 0, o)
+            i = hay.rfind(needle) if i < 0 else i
+        if i >= 0:
+            self.cur = self.pos(i)
         else:
-            self.win.flash(f"Not found: {text}")
+            self.flash(f"Not found: {text}")
 
+    # ---- typing, in insert mode ----------------------------------------------
+    def selection(self):
+        if self.mode in (VISUAL, VLINE):
+            return self.visual_span()
+        if self.sel is not None and self.sel != self.cur:
+            return tuple(sorted((self.sel, self.cur)))
+        return None
 
-# ---- the window -------------------------------------------------------------
-class Window(Adw.ApplicationWindow):
-    def __init__(self, app, path=None):
-        super().__init__(application=app, title="Write")
-        self.app = app
-        self.path = path
-        self.dirty = False
-        self.discard = False
-        self.saving = 0
-        self.message = ""
-        self.message_id = 0
-        self.centering = 0
-        self.add_css_class("mbp-write")
-        # No decorations of GTK's own (see BASE_CSS): not even the invisible edges it
-        # resizes by; the compositor resizes it.
-        self.set_decorated(False)
-        self.set_default_size(900, 720)
+    def delete_selection(self):
+        s = self.selection()
+        if s:
+            self.delete(*s)
+            self.cur, self.sel = s[0], None
+        return bool(s)
 
-        self.view = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, justification=Gtk.Justification.LEFT,
-                                 accepts_tab=True)
-        self.view.add_css_class("writing")
-        self.clamp = Adw.ClampScrollable(child=self.view)
-        self.scroller = Gtk.ScrolledWindow(child=self.clamp, hscrollbar_policy=Gtk.PolicyType.NEVER,
-                                           # scrolls (wheel, keys, the cursor), but shows no bar
-                                           vscrollbar_policy=Gtk.PolicyType.EXTERNAL)
-        self.status = Gtk.Label(halign=Gtk.Align.CENTER, valign=Gtk.Align.END, margin_bottom=10,
-                                can_target=False, ellipsize=Pango.EllipsizeMode.MIDDLE)
-        self.status.add_css_class("writing-status")
-        overlay = Gtk.Overlay(child=self.scroller)
-        overlay.add_overlay(self.status)
-        self.set_content(overlay)
+    def type_text(self, text):
+        self.delete_selection()
+        self.cur = self.insert(self.cur, text)
 
-        self.buf = self.view.get_buffer()
-        self.vim = Vim(self)
-        self.buf.connect("changed", self.on_changed)
-        self.buf.connect("mark-set", self.on_mark_set)
-        self.scroller.get_vadjustment().connect("notify::page-size", lambda *_: self.set_margins())
-        self.margins = 0
-        self.connect("close-request", self.on_close)
+    def insert_key(self, key):
+        shift = key.startswith("S-") or key.startswith("C-S-")
+        base = key.replace("S-", "", 1) if shift else key
+        moves = {"Left", "Right", "Up", "Down", "Home", "End", "PgUp", "PgDn",
+                 "C-Left", "C-Right", "C-Home", "C-End"}
+        if base in moves:
+            self.typing = False
+            sel = self.selection()
+            if shift:
+                if self.sel is None:
+                    self.sel = self.cur
+            elif sel and base in ("Left", "Right"):
+                self.cur, self.sel = sel[0] if base == "Left" else sel[1], None
+                return
+            else:
+                self.sel = None
+            self.cur = self.move(base, self.cur)
+            return
+        if base not in ("Up", "Down", "PgUp", "PgDn"):
+            self.goal_x = None
+        if len(key) == 1:
+            if not self.typing or (key == " " and self.char_at(self.prv(self.cur)) not in " \n"):
+                self.push_undo(self.snapshot())
+            self.typing = True
+            self.type_text(key)
+        elif key.startswith("Paste:"):
+            self.edit(self.type_text, key[6:])
+        elif key == "Enter":
+            self.edit(self.type_text, "\n")
+        elif key == "Tab":
+            self.edit(self.type_text, "\t")
+        elif key in ("BS", "Del", "C-BS", "C-Del"):
+            self.edit(self.erase, key)
+        elif key == "C-a":
+            self.sel, self.cur = (0, 0), self.end()
+        elif key in ("C-c", "C-x"):
+            s = self.selection()
+            if s:
+                copy(self.get(*s))
+                if key == "C-x":
+                    self.edit(self.delete_selection)
+        elif key == "C-v":
+            text = paste()
+            if text is None:
+                text = self.register[0]
+            if text:
+                self.edit(self.type_text, text)
+        elif key == "C-z":
+            self.typing = False
+            self.undo()
+            self.sel = None
+        elif key in ("C-y", "C-S-z"):
+            self.typing = False
+            self.undo(redo=True)
+            self.sel = None
 
-        for name, handler in (("save", lambda *_: self.save(force=True)), ("save-as", self.save_as),
-                              ("open", self.open_dialog), ("close", lambda *_: self.close()),
-                              ("bigger", lambda *_: app.zoom(1)), ("smaller", lambda *_: app.zoom(-1)),
-                              ("normal-size", lambda *_: app.zoom(0)),
-                              ("typewriter", lambda *_: app.toggle("typewriter")),
-                              ("vim", lambda *_: app.toggle_vim())):
-            action = Gio.SimpleAction(name=name)
-            action.connect("activate", handler)
-            self.add_action(action)
-
-        if path:
-            self.load(path)
-        self.restyle()
-        self.vim.enable(app.vim)
-        self.update_status()
-
-    # -- look
-    def restyle(self):
-        """The text size, from the app's: the column, line spacing and margins follow it."""
-        px = self.app.size * 96 / 72
-        self.clamp.set_maximum_size(int(px * COLUMN_EM))
-        self.clamp.set_tightening_threshold(int(px * COLUMN_EM * 0.75))
-        self.view.set_pixels_inside_wrap(round(px * 0.45))
-        self.view.set_pixels_below_lines(round(px * 0.9))
-        self.view.set_left_margin(round(px))
-        self.view.set_right_margin(round(px))
-        self.set_margins()
-
-    def set_margins(self):
-        """After the window's layout pass, never in it: the page size changes
-        while GTK lays the window out, and a text view whose margins change
-        then aborts (gtk_text_view_validate_onscreen)."""
-        if not self.margins:
-            self.margins = GLib.idle_add(self._set_margins)
-
-    def _set_margins(self):
-        self.margins = 0
-        page = self.scroller.get_vadjustment().get_page_size()
-        if not page:
-            return False
-        line = self.app.size * 96 / 72 * 1.5
-        if self.app.typewriter:
-            top = bottom = max(24, int(page / 2 - line / 2))
+    def erase(self, key):
+        if self.delete_selection():
+            return
+        p = self.cur
+        if key == "BS":
+            q = self.prv(p)
+        elif key == "Del":
+            q = self.nxt(p)
         else:
-            top, bottom = max(24, int(page * 0.12)), max(24, int(page * 0.4))
-        if (top, bottom) != (self.view.get_top_margin(), self.view.get_bottom_margin()):
-            self.view.set_top_margin(top)
-            self.view.set_bottom_margin(bottom)
-        self.center_cursor()
-        return False
+            q = self.motion("b" if key == "C-BS" else "w", 1, False, p)[0]
+        self.delete(p, q)
+        self.cur = min(p, q)
 
-    def center_cursor(self):
-        """Typewriter scrolling: the cursor's line in the middle, once the text is laid out."""
-        if self.app.typewriter and not self.centering:
-            self.centering = GLib.idle_add(self._center)
+    def move(self, key, p):
+        if key in ("Up", "Down", "PgUp", "PgDn"):
+            if self.goal_x is None:
+                self.goal_x = self.x_of(p)
+            for _ in range(self.page() if key.startswith("Pg") else 1):
+                q = self.display_move(p, key in ("Down", "PgDn"))
+                if q is None:
+                    return (0, 0) if key in ("Up", "PgUp") else self.end()
+                p = q
+            return p
+        self.goal_x = None
+        if key == "Left":
+            return self.prv(p)
+        if key == "Right":
+            return self.nxt(p)
+        if key == "Home":
+            return self.motion("0", 1, False, p)[0]
+        if key == "End":
+            _, _, end, last = self.seg_of(p)
+            return p[0], end if last else end - 1
+        if key == "C-Home":
+            return 0, 0
+        if key == "C-End":
+            return self.end()
+        return self.motion("b" if key == "C-Left" else "w", 1, False, p)[0]
 
-    def _center(self):
-        self.centering = 0
-        self.view.scroll_to_mark(self.buf.get_insert(), 0, True, 0, 0.5)
-        return False
-
-    def on_mark_set(self, _buf, _it, mark):
-        if mark == self.buf.get_insert():
-            self.center_cursor()
-
-    # -- the line at the bottom: with vim-style keys on, the mode (or the : or /
-    # command being typed); otherwise only a problem, for a moment
-    def update_status(self):
-        text = self.message or self.vim.label()
-        self.status.set_label(text)
-        self.status.set_visible(bool(text))
-        title = (os.path.basename(self.path) if self.path else "New") + " — Write"
-        if self.get_title() != title:
-            self.set_title(title)
-
-    def flash(self, text):
-        self.message = text
-        self.update_status()
-        if self.message_id:
-            GLib.source_remove(self.message_id)
-
-        def clear():
-            self.message, self.message_id = "", 0
-            self.update_status()
-            return False
-        self.message_id = GLib.timeout_add(2500, clear)
-
-    # -- files
+    # ---- files --------------------------------------------------------------
     def load(self, path):
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 text = f.read()
         except FileNotFoundError:
-            text = ""                  # a new file, made at the first save
+            text = ""
         except OSError as e:
             self.flash(f"Couldn't open it: {e.strerror}")
+            return False
+        self.path = os.path.abspath(path)
+        self.lines = text.split("\n")
+        self.cur = self.end()
+        self.undos.clear()
+        self.redos.clear()
+        self.version = self.saved = 0
+        self.view_top = 0
+        return True
+
+    def open_file(self, path):
+        if not self.save():
             return
-        self.path = path
-        self.buf.begin_irreversible_action()
-        self.buf.set_text(text)
-        self.buf.end_irreversible_action()
-        self.buf.place_cursor(self.buf.get_end_iter())
-        self.dirty = False
-        self.update_status()
+        if self.load(path) and self.vim:
+            self.mode = NORMAL
+            self.normal_cursor()
 
-    def on_changed(self, _buf):
-        self.dirty = True
-        if self.saving:
-            GLib.source_remove(self.saving)
-        self.saving = GLib.timeout_add(AUTOSAVE_MS, self.autosave)
-        self.center_cursor()
-
-    def autosave(self):
-        self.saving = 0
-        self.save()
-        return False
-
-    def text(self):
-        return self.buf.get_text(self.buf.get_start_iter(), self.buf.get_end_iter(), False)
+    def new_piece(self):
+        if not self.save():
+            return
+        self.lines, self.cur, self.path = [""], (0, 0), None
+        self.undos.clear()
+        self.redos.clear()
+        self.version = self.saved = 0
+        self.mode = NORMAL if self.vim else INSERT
 
     def save(self, force=False):
-        if not (self.dirty or force):
+        if self.version == self.saved and not force:
             return True
         text = self.text()
         if not self.path:
             if not text.strip():
-                return True            # nothing written yet: nothing to keep
+                return True
             folder = documents_dir()
             stamp = time.strftime("%Y-%m-%d %H.%M")
             path, n = os.path.join(folder, f"{stamp}.txt"), 2
@@ -830,168 +941,279 @@ class Window(Adw.ApplicationWindow):
         except OSError as e:
             self.flash(f"Couldn't save: {e.strerror}")
             return False
-        self.dirty = False
-        self.update_status()
+        self.saved = self.version
         return True
 
-    def save_as(self, *_):
-        dialog = Gtk.FileDialog(title="Save as", initial_name=os.path.basename(self.path) if self.path
-                                else time.strftime("%Y-%m-%d %H.%M") + ".txt")
-        folder = os.path.dirname(self.path) if self.path else documents_dir()
-        os.makedirs(folder, exist_ok=True)
-        dialog.set_initial_folder(Gio.File.new_for_path(folder))
+    def flash(self, text):
+        self.message, self.message_until = text, time.monotonic() + 2.5
 
-        def done(d, result):
-            try:
-                f = d.save_finish(result)
-            except GLib.Error:
+    # ---- keys ---------------------------------------------------------------
+    def key(self, key):
+        if key == "Resize":
+            return
+        if self.mode == PROMPT:
+            self.prompt_key(key)
+            return
+        app = {"C-s": lambda: self.save(force=True), "M-s": lambda: self.open_prompt(
+                   "saveas", os.path.basename(self.path) if self.path else time.strftime("%Y-%m-%d %H.%M") + ".txt"),
+               "C-o": lambda: self.open_prompt("open"), "C-n": self.new_piece,
+               "C-q": self.leave, "C-w": self.leave, "C-t": self.toggle_typewriter,
+               "M-=": lambda: self.zoom(1), "M-+": lambda: self.zoom(1),
+               "M--": lambda: self.zoom(-1), "M-0": lambda: self.zoom(0)}
+        if key in app:
+            self.typing = False
+            app[key]()
+            return
+        if self.mode == INSERT:
+            if self.vim and key in ("Esc", "C-["):
+                self.typing = False
+                self.sel = None
+                r, c = self.cur
+                self.cur = r, max(0, c - 1)
+                self.mode = NORMAL
                 return
-            if f and f.get_path():
-                self.path = f.get_path()
-                self.save(force=True)
-        dialog.save(self, None, done)
+            self.insert_key(key)
+            return
+        if key == "C-v" or key.startswith("Paste:"):
+            self.insert_key(key)  # paste where the cursor is
+            self.normal_cursor()
+            return
+        self.vim_key(key)
 
-    def open_dialog(self, *_):
-        dialog = Gtk.FileDialog(title="Open")
-        folder = os.path.dirname(self.path) if self.path else documents_dir()
-        if os.path.isdir(folder):
-            dialog.set_initial_folder(Gio.File.new_for_path(folder))
-
-        def done(d, result):
-            try:
-                f = d.open_finish(result)
-            except GLib.Error:
-                return
-            if f and f.get_path():
-                if not self.path and not self.text().strip():
-                    self.load(f.get_path())
-                else:
-                    self.app.new_window(f.get_path())
-        dialog.open(self, None, done)
-
-    def on_close(self, _win):
-        if self.saving:
-            GLib.source_remove(self.saving)
-            self.saving = 0
-        if not self.discard:
-            self.save()
-        return False
-
-
-# ---- the application ---------------------------------------------------------
-class App(Adw.Application):
-    def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.HANDLES_OPEN)
-        state = read_state()
-        self.size = state.get("size") if state.get("size") in SIZES else DEFAULT_SIZE
-        self.typewriter = bool(state.get("typewriter", True))
-        self.vim = vim_setting()
-        self.font_css = Gtk.CssProvider()
-        self.theme_css = Gtk.CssProvider()
-        self.monitors = []
-        self.pending = 0
-
-    def do_startup(self):
-        Adw.Application.do_startup(self)
-        display = Gdk.Display.get_default()
-        base = Gtk.CssProvider()
-        base.load_from_string(BASE_CSS)
-        for provider, extra in ((base, 0), (self.font_css, 1), (self.theme_css, 2)):
-            Gtk.StyleContext.add_provider_for_display(display, provider,
-                                                      Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + extra)
-        self.load_font()
-        self.load_theme()
-        # mbp-conf writes its files whole and renames them in: watch the folders
-        for folder in (GENERATED, MBP):
-            try:
-                os.makedirs(folder, exist_ok=True)
-                m = Gio.File.new_for_path(folder).monitor_directory(Gio.FileMonitorFlags.NONE, None)
-            except (OSError, GLib.Error):
-                continue
-            m.connect("changed", self.on_config_changed)
-            self.monitors.append(m)
-        for accel, action in (("<Control>n", "app.new"), ("<Control>q", "app.quit"),
-                              ("<Control>s", "win.save"), ("<Control><Shift>s", "win.save-as"),
-                              ("<Control>o", "win.open"), ("<Control>w", "win.close"),
-                              ("<Control>plus", "win.bigger"), ("<Control>equal", "win.bigger"),
-                              ("<Control>KP_Add", "win.bigger"), ("<Control>minus", "win.smaller"),
-                              ("<Control>KP_Subtract", "win.smaller"), ("<Control>0", "win.normal-size"),
-                              ("<Control>t", "win.typewriter"), ("<Control><Alt>v", "win.vim")):
-            self.set_accels_for_action(action, list(dict.fromkeys(
-                self.get_accels_for_action(action) + [accel])))
-        for name, handler in (("new", lambda *_: self.new_window()), ("quit", lambda *_: self.quit_all())):
-            action = Gio.SimpleAction(name=name)
-            action.connect("activate", handler)
-            self.add_action(action)
-
-    def do_activate(self):
-        self.new_window()
-
-    def do_open(self, files, _n, _hint):
-        for f in files:
-            if f.get_path():
-                self.new_window(f.get_path())
-
-    def new_window(self, path=None):
-        win = Window(self, path)
-        win.present()
-        return win
-
-    def quit_all(self):
-        for win in list(self.get_windows()):
-            win.close()
-
-    # -- settings
-    def load_font(self):
-        self.font_css.load_from_string(f"textview.writing {{ font-family: {FONT}; font-size: {self.size}pt; }}")
-
-    def load_theme(self):
-        if os.path.isfile(CSS):
-            self.theme_css.load_from_path(CSS)
-
-    def save_state(self):
-        write_state({"size": self.size, "typewriter": self.typewriter})
+    def leave(self):
+        self.quit = True
 
     def zoom(self, step):
-        i = SIZES.index(self.size)
-        self.size = DEFAULT_SIZE if step == 0 else SIZES[max(0, min(len(SIZES) - 1, i + step))]
-        self.load_font()
-        for win in self.get_windows():
-            win.restyle()
-        self.save_state()
+        i = WIDTHS.index(self.width)
+        self.width = DEFAULT_WIDTH if step == 0 else WIDTHS[max(0, min(len(WIDTHS) - 1, i + step))]
+        update_state(tui_width=self.width)
+        self.flash(f"Column: {self.width}")
 
-    def toggle(self, what):
+    def toggle_typewriter(self):
         self.typewriter = not self.typewriter
-        for win in self.get_windows():
-            win.set_margins()
-        self.save_state()
+        update_state(typewriter=self.typewriter)
+        self.flash("Typewriter scrolling " + ("on" if self.typewriter else "off"))
 
-    def toggle_vim(self):
-        on = not self.vim
-        if shutil.which("mbp-conf"):
-            # the setting Settings shows; the folder's watch applies it
-            subprocess.run(["mbp-conf", "set", f"WRITE_VIM={'on' if on else 'off'}"],
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        self.set_vim(on)
+    def tick(self):
+        now = time.monotonic()
+        if self.message and now > self.message_until:
+            self.message = ""
+        if self.version != self.saved and now - self.changed_at >= AUTOSAVE:
+            self.save()
 
-    def set_vim(self, on):
-        if on == self.vim:
+    # ---- drawing ------------------------------------------------------------
+    def draw(self):
+        scr = self.scr
+        h, w = scr.getmaxyx()
+        rows_h = max(1, h - 1)
+        col = self.col()
+        left = max(0, (w - col) // 2)
+        self.cur = self.clamp(self.cur)
+        # the lines on screen, with a blank one between paragraphs
+        rows, cur_row = [], 0
+        for r, line in enumerate(self.lines):
+            starts = self.segs(r)
+            if r == self.cur[0]:
+                cur_row = len(rows) + self.seg_of(self.cur)[0]
+            for k, s in enumerate(starts):
+                rows.append((r, s, starts[k + 1] if k + 1 < len(starts) else len(line)))
+            if r + 1 < len(self.lines):
+                rows.append(None)
+        if self.typewriter:
+            top_pad = rows_h // 2
+            self.view_top = cur_row
+        else:
+            top_pad, bottom_pad = max(1, int(rows_h * 0.12)), max(1, int(rows_h * 0.4))
+            v = top_pad + cur_row
+            if v < self.view_top + 1:
+                self.view_top = max(0, v - 1)
+            elif v > self.view_top + rows_h - 2:
+                self.view_top = v - rows_h + 2
+            self.view_top = max(0, min(self.view_top, top_pad + len(rows) + bottom_pad - rows_h))
+        sel = self.selection()
+        scr.erase()
+        for y in range(rows_h):
+            i = self.view_top + y - top_pad
+            if not 0 <= i < len(rows) or rows[i] is None:
+                continue
+            r, s, e = rows[i]
+            line = self.lines[r]
+            runs = [(line[s:e], 0)]
+            if sel:
+                a = s if (r, s) >= sel[0] else (sel[0][1] if sel[0][0] == r else e)
+                b = e if (r, e) <= sel[1] else (sel[1][1] if sel[1][0] == r else s)
+                a, b = max(s, min(a, e)), max(s, min(b, e))
+                if a < b:
+                    runs = [(line[s:a], 0), (line[a:b], curses.A_REVERSE), (line[b:e], 0)]
+                elif sel[0] <= (r, e) and sel[1] > (r, e) and e == len(line):
+                    runs = [(line[s:e], 0), (" ", curses.A_REVERSE)]   # the newline, selected
+            x = left
+            for text, attr in runs:
+                text = shown(text)
+                if not text:
+                    continue
+                room = w - x - (1 if y == h - 1 else 0)
+                if room <= 0:
+                    break
+                try:
+                    scr.addstr(y, x, text[:room], attr)
+                except curses.error:
+                    pass
+                x += width(text)
+        status = self.message or self.label()
+        if status:
+            status = status[-(w - 2):] if len(status) > w - 2 else status
+            try:
+                scr.addstr(h - 1, max(0, (w - width(status)) // 2), status, curses.A_DIM)
+            except curses.error:
+                pass
+        if self.mode == PROMPT:
+            cy, cx = h - 1, min(w - 1, max(0, (w - width(status)) // 2) + width(status))
+        else:
+            cy = top_pad + cur_row - self.view_top
+            cx = min(w - 1, left + self.x_of(self.cur))
+        try:
+            scr.move(max(0, min(cy, h - 1)), cx)
+        except curses.error:
+            pass
+        scr.refresh()
+        shape = "\x1b[2 q" if self.mode in (NORMAL, VISUAL, VLINE) else "\x1b[6 q"
+        title = f"\x1b]2;{os.path.basename(self.path) if self.path else 'New'} — Write\x07"
+        out = (shape if shape != self.shape else "") + (title if title != self.title else "")
+        self.shape, self.title = shape, title
+        if out:
+            os.write(sys.stdout.fileno(), out.encode())
+
+
+# ---- the clipboard ----------------------------------------------------------
+def copy(text):
+    if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-copy"):
+        try:
+            subprocess.Popen(["wl-copy", "--", text] if len(text) < 65536 else ["wl-copy"],
+                             stdin=subprocess.PIPE if len(text) >= 65536 else subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             start_new_session=True).communicate(
+                text.encode() if len(text) >= 65536 else None, timeout=2)
             return
-        self.vim = on
-        for win in self.get_windows():
-            win.vim.enable(on)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    # elsewhere (the console, ssh): ask the terminal, which may or may not oblige
+    os.write(sys.stdout.fileno(), b"\x1b]52;c;" + base64.b64encode(text.encode()) + b"\x07")
 
-    def on_config_changed(self, _m, f, other, _event):
-        names = {x.get_basename() for x in (f, other) if x}
-        if names & {"write.css", "settings.conf"} and not self.pending:
-            self.pending = GLib.timeout_add(150, self.reload_config)
 
-    def reload_config(self):
-        self.pending = 0
-        self.load_theme()
-        self.set_vim(vim_setting())
-        return False
+def paste():
+    if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-paste"):
+        try:
+            r = subprocess.run(["wl-paste", "-n"], capture_output=True, timeout=2)
+            if r.returncode == 0:
+                return r.stdout.decode("utf-8", "replace")
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return None
+
+
+def read_key(scr):
+    """A key, as a name: "a", "Enter", "C-s", "M-s", "C-M-v", "S-Left", or
+    "Paste:" and the text pasted; None when nothing came in time."""
+    try:
+        k = scr.get_wch()
+    except curses.error:
+        return None
+    if isinstance(k, int):
+        name = curses.keyname(k).decode(errors="replace")
+        return KEYNAMES.get(name, name)
+    o = ord(k)
+    if k == "\x1b":
+        scr.nodelay(True)
+        try:
+            try:
+                n = scr.get_wch()
+            except curses.error:
+                return "Esc"
+            if n in ("[", "O"):
+                seq = ""
+                while True:
+                    try:
+                        ch = scr.get_wch()
+                    except curses.error:
+                        break
+                    if not isinstance(ch, str):
+                        break
+                    seq += ch
+                    if "@" <= ch <= "~":
+                        break
+                if n == "[" and seq == "200~":
+                    return "Paste:" + read_paste(scr)
+                return CSI.get(seq, "")
+            if isinstance(n, int):
+                return ""
+            if ord(n) < 32 and n not in "\r\n\t\x1b":
+                return "C-M-" + chr(ord(n) + 96)
+            return "M-" + n
+        finally:
+            scr.nodelay(False)
+    if k in "\r\n" or o == 10:
+        return "Enter"
+    if k == "\t":
+        return "Tab"
+    if o == 127:
+        return "BS"
+    if o == 8:
+        return "C-BS"
+    if o == 0:
+        return "C-Space"
+    if o < 27:
+        return "C-" + chr(o + 96)
+    if o < 32:
+        return "C-" + chr(o + 64)
+    return k
+
+
+def read_paste(scr):
+    text = ""
+    scr.timeout(1000)
+    while not text.endswith("\x1b[201~"):
+        try:
+            ch = scr.get_wch()
+        except curses.error:
+            break
+        if isinstance(ch, str):
+            text += ch
+    scr.timeout(250)
+    return text.removesuffix("\x1b[201~").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def main(scr, path):
+    curses.raw()
+    curses.noecho()
+    scr.keypad(True)
+    try:
+        curses.use_default_colors()
+    except curses.error:
+        pass
+    curses.set_escdelay(25)
+    scr.timeout(250)
+    os.write(sys.stdout.fileno(), b"\x1b[?2004h")        # pasted text arrives whole
+    app = Write(scr, path)
+    try:
+        while not app.quit:
+            app.draw()
+            key = read_key(scr)
+            if key:
+                app.key(key)
+            app.tick()
+    finally:
+        if not app.discard:
+            app.save()
+        os.write(sys.stdout.fileno(), b"\x1b[?2004l\x1b[0 q")
 
 
 if __name__ == "__main__":
-    sys.exit(App().run(sys.argv))
+    args = sys.argv[1:]
+    if args and args[0] in ("-h", "--help"):
+        print(__doc__)
+        sys.exit(0)
+    if len(args) > 1:
+        sys.exit("mbp-write: one file at a time")
+    locale.setlocale(locale.LC_ALL, "")
+    curses.wrapper(main, os.path.abspath(args[0]) if args else None)

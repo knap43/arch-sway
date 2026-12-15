@@ -321,19 +321,19 @@ PCSX2 asks a lot of the graphics, so expect the ThinkPad to manage far more than
 
 ## Write (writing app)
 
-**Write** (`mbp-write [FILE]`, in the launcher) is a quiet window for prose rather than code: the text sits in
-a column in the middle of the window, aligned to its left edge, and nothing else on screen but, with vim-style keys on, a dim line at the bottom with the
-mode (NORMAL, INSERT, VISUAL) or the `:` command being typed. It takes the desktop's colours, accent and see-through background (the terminal's
-opacity), so blur shows behind it when it's on, and follows theme changes while open. It saves by itself a moment
-after you stop typing and when it closes; a new piece lands in `~/Documents/Writing`, named after when it was begun.
-It can be the default for text files: Settings → Default apps → Text.
+**Write** (`mbp-write [FILE]`, in the launcher, where it opens in a terminal) is a quiet page for prose rather than
+code, in the terminal, with vim-style keys: the text sits in a column in the middle, and nothing else on screen but a
+dim line at the bottom with the mode (NORMAL, INSERT, VISUAL) or the `:` or `/` command being typed. Its colours are
+the terminal's, so it follows the desktop's theme. It saves by itself a moment after you stop typing and when it
+closes; a new piece lands in `~/Documents/Writing`, named after when it was begun. It can be the default for text
+files: Settings → Default apps → Text.
 
-**Ctrl+N** new window, **Ctrl+O** open, **Ctrl+S** save now, **Ctrl+Shift+S** save as, **Ctrl+W** close,
-**Ctrl++ / − / 0** text size, **Ctrl+T** typewriter scrolling (the line you write on stays mid-screen; on by default),
-**Ctrl+Alt+V** vim-style keys (also Settings → Keyboard). With those on: Esc for normal mode; `i a I A o O s S`,
-`h j k l w b e 0 ^ $ gg G { }` with counts, `d c y` with a motion, `dd cc yy D C Y x X p P r J u` and Ctrl+R,
-`v` and `V`, `/` search with `n N`, and `:w :q :wq :x :q! :N`. `j k 0 $` work on the lines on screen,
-since a paragraph is one long line in prose.
+**Ctrl+N** new piece, **Ctrl+O** open, **Ctrl+S** save now, **Alt+S** save as, **Ctrl+Q** or **Ctrl+W** leave,
+**Alt++ / − / 0** column width, **Ctrl+T** typewriter scrolling (the line you write on stays mid-screen; on by default).
+It starts in normal mode: `i a I A o O s S` to write, Esc to stop; `h j k l w b e 0 ^ $ gg G { }` with counts,
+`d c y` with a motion, `dd cc yy D C Y x X p P r J u` and Ctrl+R, `v` and `V`, `/` search with `n N`, and
+`:w :q :wq :x :q! :N`. `j k 0 $` work on the lines on screen, since a paragraph is one long line in prose. In insert
+mode Ctrl+Z / Ctrl+Y undo and redo, Shift+arrows select, and Ctrl+C / X / V copy, cut and paste.
 
 ## toofan (typing practice)
 
