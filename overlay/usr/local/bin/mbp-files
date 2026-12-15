@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Mod+E: the default file manager (Settings → Default apps → Files: what opens
+# folders), with any folders given; failing that Thunar. A terminal one (Yazi)
+# opens in foot, through xdg-terminal-exec (/etc/xdg/xdg-terminals.list).
+desktop=$(awk -F= '/^\[/ { s = ($0 == "[Default Applications]") }
+                   s && $1 == "inode/directory" { split($2, a, ";"); print a[1]; exit }' \
+          "${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" 2>/dev/null || true)
+if [[ -n $desktop ]] && command -v gtk-launch >/dev/null; then
+    gtk-launch "${desktop%.desktop}" "$@" 2>/dev/null && exit 0
+fi
+command -v thunar >/dev/null && exec thunar "$@"
+notify-send "No file manager" "Install one, or choose it in Settings → Default apps." 2>/dev/null
+exit 1

@@ -52,6 +52,8 @@ swayidle
 gtklock
 wlopm
 foot
+# opens programs that need a terminal (Yazi as the default file manager) in foot
+xdg-terminal-exec
 fuzzel
 mako
 grim

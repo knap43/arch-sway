@@ -1,0 +1,3 @@
+# The terminal that programs needing one open in (xdg-terminal-exec, which GLib
+# uses for launcher entries with Terminal=true: Yazi as the default file manager)
+foot.desktop

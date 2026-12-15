@@ -43,7 +43,8 @@ ACTIONS = [
     Action("terminal", "Apps", "Terminal", ["Mod+d"], "exec mbp-terminal", "spawn,mbp-terminal"),
     Action("launcher", "Apps", "App launcher", ["Mod+space", "Mod+q"], "exec $menu", "spawn,fuzzel",
            defaults={"mango": ["Mod+q"]}),                    # Mango: Mod+Space is the overview
-    Action("files", "Apps", "Files", ["Mod+e"], "exec thunar", "spawn,thunar"),
+    # the default file manager (Settings → Default apps → Files)
+    Action("files", "Apps", "Files", ["Mod+e"], "exec mbp-files", "spawn,mbp-files"),
     Action("browser", "Apps", "Web browser", ["Mod+b"], f"exec {BROWSER}", f"spawn,{BROWSER}"),
     Action("clipboard", "Apps", "Clipboard history", ["Mod+v"], f"exec {CLIP}", f"spawn_shell,{CLIP}"),
     Action("settings", "Apps", "Settings", [], "exec mbp-settings", "spawn,mbp-settings"),
