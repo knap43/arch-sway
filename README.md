@@ -184,7 +184,7 @@ These are the same in both builds:
 
 | Keys | Action |
 |---|---|
-| ⌘ arrows | focus; add ⇧ to move the window (⌘ ⇧ J K too; ⌘ ⇧ H J K L move a floating window 20 px) |
+| ⌘ arrows | focus; add ⇧ to move the window (⌘ ⇧ J K too; ⌘ ⇧ H J K L move a floating window 25 px; two at once, diagonally) |
 | ⌘ H J K L | resize: narrower, taller, shorter, wider (hold to repeat) |
 | ⌘ ⇧ A / ⌘ ⇧ S | take the window to the previous / next workspace |
 | Win ⇧ (Mac: Option ⇧) | switch US ⇄ RU (the key just left of ⌘, plus Shift) |

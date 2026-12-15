@@ -1,0 +1,40 @@
+diff --git a/src/dispatch/bind.c b/src/dispatch/bind.c
+index 7b84d72..c0dfe0b 100644
+--- a/src/dispatch/bind.c
++++ b/src/dispatch/bind.c
+@@ -203,12 +203,32 @@ int32_t move_floating(const Arg *arg) {
+ 	if (!c || !c->mon || !c->isfloating || c->isfullscreen ||
+ 		c->ismaximizescreen)
+ 		return 0;
+-	const int32_t step = 20;
++	const int32_t step = 25;
++	/* the key's direction, and those of the other direction keys held with
++	 * it (h j k l, the arrows): two at once move it diagonally. Key repeat
++	 * repeats only the last key pressed, which looks again each time. */
++	int32_t dx = arg->i == LEFT ? -1 : arg->i == RIGHT ? 1 : 0;
++	int32_t dy = arg->i == UP ? -1 : arg->i == DOWN ? 1 : 0;
++	struct wlr_keyboard *kb = wlr_seat_get_keyboard(server.seat);
++	if (kb && kb->xkb_state) {
++		for (size_t i = 0; i < kb->num_keycodes; i++) {
++			xkb_keysym_t sym = xkb_keysym_to_lower(
++				xkb_state_key_get_one_sym(kb->xkb_state, kb->keycodes[i] + 8));
++			if (sym == XKB_KEY_h || sym == XKB_KEY_Left)
++				dx = dx > 0 && arg->i == RIGHT ? dx : -1;
++			else if (sym == XKB_KEY_l || sym == XKB_KEY_Right)
++				dx = dx < 0 && arg->i == LEFT ? dx : 1;
++			else if (sym == XKB_KEY_k || sym == XKB_KEY_Up)
++				dy = dy > 0 && arg->i == DOWN ? dy : -1;
++			else if (sym == XKB_KEY_j || sym == XKB_KEY_Down)
++				dy = dy < 0 && arg->i == UP ? dy : 1;
++		}
++	}
+ 	Arg a = {0};
+ 	a.tc = c;
+ 	a.ui = a.ui2 = NUM_TYPE_PLUS;
+-	a.i = arg->i == LEFT ? -step : arg->i == RIGHT ? step : 0;
+-	a.i2 = arg->i == UP ? -step : arg->i == DOWN ? step : 0;
++	a.i = dx * step;
++	a.i2 = dy * step;
+ 	return move_window(&a);
+ }
+ 
