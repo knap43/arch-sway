@@ -782,6 +782,18 @@ def gtk_settings(v):
         f.write("\n".join(lines) + "\n")
 
 
+def graph_paper(fg, cell=16, every=5):
+    """A window's background as an engineering pad's: faint lines in the text
+    colour every `cell` pixels, a stronger one every `every` cells. Layers of
+    one-pixel gradients, drawn over the window's (see-through) colour. style.py
+    gives Settings, Tether and RetroHub the same."""
+    minor, major, big = f"alpha(#{fg}, 0.05)", f"alpha(#{fg}, 0.10)", cell * every
+    lines = [f"linear-gradient(to {side}, {colour} 1px, transparent 1px)"
+             for colour in (major, minor) for side in ("right", "bottom")]
+    return (f"background-image: {', '.join(lines)};\n"
+            f"    background-size: {big}px {big}px, {big}px {big}px, {cell}px {cell}px, {cell}px {cell}px;")
+
+
 def thunar_css(v):
     """Thunar (GTK 3) in the desktop's colours: the theme's (or picked)
     background, see-through like the terminal, its text, and the selection in
@@ -792,13 +804,19 @@ def thunar_css(v):
     raised, line, dim = t["raised"], t["line"], t["dim"]
     select, select_dim = mix(bg, fg, 0.3), mix(bg, fg, 0.22)
     return f"""/* {HEADER} */
-window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op}); color: #{fg}; }}
+window.thunar, window.thunar.background {{
+    background-color: alpha(#{bg}, {op}); color: #{fg};
+    {graph_paper(fg)}
+}}
 .thunar scrolledwindow, .thunar viewport, .thunar .view, .thunar iconview, .thunar treeview,
 .thunar .sidebar, .thunar .sidebar .view, .thunar .sidebar viewport, .thunar notebook, .thunar notebook > stack,
 .thunar placessidebar, .thunar placessidebar list, .thunar placessidebar row, .thunar .standard-view,
 .thunar statusbar, .thunar menubar, .thunar toolbar, .thunar .toolbar, .thunar .preview-pane {{
     background-color: transparent; background-image: none; color: #{fg};
 }}
+/* The graph paper only behind the files: the bars and the side pane cover it */
+.thunar .sidebar, .thunar .shortcuts-pane, .thunar placessidebar, .thunar statusbar, .thunar menubar,
+.thunar toolbar, .thunar .toolbar, .thunar notebook > header {{ background-color: alpha(#{bg}, {op}); }}
 .thunar menubar > menuitem {{ color: #{fg}; }}
 .thunar menubar > menuitem:hover {{ background-color: alpha(#{raised}, {op}); }}
 .thunar toolbar button, .thunar .toolbar button, .thunar .path-bar button {{
@@ -832,7 +850,7 @@ window.thunar, window.thunar.background {{ background-color: alpha(#{bg}, {op});
 .thunar .view:hover, .thunar row:hover {{ background-color: alpha(#{raised}, {op}); }}
 .thunar .rubberband, .thunar rubberband {{ background-color: alpha(#{acc}, 0.25); border: 1px solid #{acc}; }}
 .thunar treeview.view header button {{ background: none; color: #{dim}; border-color: #{line}; }}
-.thunar notebook > header {{ background: none; border-color: #{line}; }}
+.thunar notebook > header {{ border-color: #{line}; }}
 .thunar notebook > header tab {{ color: #{dim}; }}
 .thunar notebook > header tab:checked {{ color: #{fg}; box-shadow: inset 0 -2px #{acc}; }}
 .thunar paned > separator, .thunar separator {{ background-color: #{line}; }}
@@ -851,12 +869,18 @@ def mousepad_css(v):
     raised, line, dim = t["raised"], t["line"], t["dim"]
     select = mix(bg, fg, 0.3)
     return f"""/* {HEADER} */
-window.mousepad, window.mousepad.background {{ background-color: alpha(#{bg}, {op}); color: #{fg}; }}
+window.mousepad, window.mousepad.background {{
+    background-color: alpha(#{bg}, {op}); color: #{fg};
+    {graph_paper(fg)}
+}}
 .mousepad scrolledwindow, .mousepad viewport, .mousepad textview, .mousepad textview text,
 .mousepad textview border, .mousepad notebook, .mousepad notebook > stack, .mousepad statusbar,
 .mousepad menubar, .mousepad toolbar, .mousepad .toolbar, .mousepad searchbar, .mousepad revealer > box {{
     background-color: transparent; background-image: none; color: #{fg};
 }}
+/* The graph paper only behind the text: the bars and the tabs cover it */
+.mousepad menubar, .mousepad toolbar, .mousepad .toolbar, .mousepad statusbar, .mousepad searchbar,
+.mousepad revealer > box, .mousepad notebook > header {{ background-color: alpha(#{bg}, {op}); }}
 .mousepad textview text selection, .mousepad entry selection {{ background-color: #{select}; color: #{fg}; }}
 .mousepad menubar > menuitem {{ color: #{fg}; }}
 .mousepad menubar > menuitem:hover {{ background-color: alpha(#{raised}, {op}); }}
@@ -864,7 +888,7 @@ window.mousepad, window.mousepad.background {{ background-color: alpha(#{bg}, {o
 .mousepad toolbar button:hover {{ background-color: alpha(#{raised}, {op}); }}
 .mousepad entry {{ background-color: alpha(#{raised}, {op}); color: #{fg}; border-color: #{line}; box-shadow: none; }}
 .mousepad entry:focus {{ border-color: #{acc}; }}
-.mousepad notebook > header {{ background: none; border-color: #{line}; }}
+.mousepad notebook > header {{ border-color: #{line}; }}
 .mousepad notebook > header tab {{ color: #{dim}; }}
 .mousepad notebook > header tab:checked {{ color: #{fg}; box-shadow: inset 0 -2px #{acc}; }}
 .mousepad notebook > header tab button {{ background: none; border: none; box-shadow: none; color: #{dim}; }}

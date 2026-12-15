@@ -30,6 +30,7 @@ DARK_COLOURS = """
 @define-color mbp_raised #2a2a2a;
 @define-color mbp_hover #303030;
 @define-color mbp_button #3b3b3b;
+@define-color mbp_field #313131;
 @define-color mbp_border #333333;
 """
 LIGHT_COLOURS = """
@@ -47,6 +48,7 @@ LIGHT_COLOURS = """
 @define-color mbp_raised #fbfbfb;
 @define-color mbp_hover #e6e6e6;
 @define-color mbp_button #dcdcdc;
+@define-color mbp_field #e4e4e4;
 @define-color mbp_border #cfcfcf;
 """
 
@@ -54,10 +56,20 @@ BASE_CSS = """
 * { border-radius: 0; }
 /* Only the window paints the background: see-through (desktop_colours) without
    the layers inside it adding up */
-window, window.background { background-color: @window_bg_color; }
+window, window.background {
+    background-color: @window_bg_color;
+    /* Graph paper, like an engineering pad's: faint lines in the text colour
+       every 16 px, stronger ones every fifth (as mbp-conf's graph_paper) */
+    background-image: linear-gradient(to right, alpha(@window_fg_color, 0.10) 1px, transparent 1px),
+                      linear-gradient(to bottom, alpha(@window_fg_color, 0.10) 1px, transparent 1px),
+                      linear-gradient(to right, alpha(@window_fg_color, 0.05) 1px, transparent 1px),
+                      linear-gradient(to bottom, alpha(@window_fg_color, 0.05) 1px, transparent 1px);
+    background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+}
 window .background, .view, preferencespage, scrolledwindow, toolbarview, navigation-view { background-color: transparent; }
 headerbar { background-color: @mbp_raised; box-shadow: none; border-bottom: 1px solid @mbp_border; min-height: 38px; }
-.navigation-sidebar { background-color: @mbp_sidebar; padding: 6px 0; }
+.navigation-sidebar, .sidebar-pane { background-color: @mbp_sidebar; }
+.navigation-sidebar { padding: 6px 0; }
 .navigation-sidebar row { padding: 8px 12px; margin: 0; }
 .navigation-sidebar row:selected { background-color: @accent_bg_color; color: @accent_fg_color; }
 .navigation-sidebar row:selected image { color: @accent_fg_color; }
@@ -66,6 +78,9 @@ row.activatable:hover { background-color: @mbp_hover; }
 row separator, list.boxed-list > row { border-color: @mbp_border; }
 button { box-shadow: none; }
 button:not(.flat) { background-color: @mbp_button; }
+/* Entries and bars cover the graph paper, as the cards do */
+entry, spinbutton { background-color: @mbp_field; }
+searchbar > revealer > box, actionbar > revealer > box, viewswitcherbar { background-color: @mbp_raised; }
 button.suggested-action { background-color: @accent_bg_color; color: @accent_fg_color; }
 /* The round things: switches are pills and slider handles circles, like GNOME's */
 switch { border-radius: 9999px; }
@@ -102,8 +117,9 @@ def colours(theme, desktop=None):
 def desktop_colours(bg, fg, opacity):
     """libadwaita's colours from the desktop's background and text colours: the
     window as see-through as the terminal; what lies on it (headerbar, sidebar,
-    cards, buttons) a faint tint of the text colour, so it doesn't add up;
-    popovers and dialogs, their own surfaces, solid."""
+    cards, buttons, entries) the background mixed with a little of the text
+    colour, as see-through as the window, so it covers the graph paper; a hover
+    a faint tint over those; popovers and dialogs, their own surfaces, solid."""
     bg, fg = "#" + bg.lstrip("#"), "#" + fg.lstrip("#")
     try:
         op = max(0.0, min(1.0, float(opacity)))
@@ -116,14 +132,17 @@ def desktop_colours(bg, fg, opacity):
 
     def tint(f):
         return f"alpha({fg}, {f})"
+
+    def surface(f):
+        return mix(f) if op >= 1 else f"alpha({mix(f)}, {op})"
     named = {
         "window_bg_color": f"alpha({bg}, {op})", "window_fg_color": fg,
         "view_bg_color": f"alpha({bg}, {op})", "view_fg_color": fg,
-        "headerbar_bg_color": tint(0.05), "headerbar_fg_color": fg, "headerbar_backdrop_color": tint(0.03),
-        "sidebar_bg_color": tint(0.03), "sidebar_fg_color": fg, "card_bg_color": tint(0.05), "card_fg_color": fg,
+        "headerbar_bg_color": surface(0.05), "headerbar_fg_color": fg, "headerbar_backdrop_color": surface(0.03),
+        "sidebar_bg_color": surface(0.03), "sidebar_fg_color": fg, "card_bg_color": surface(0.05), "card_fg_color": fg,
         "popover_bg_color": mix(0.08), "popover_fg_color": fg, "dialog_bg_color": mix(0.06), "dialog_fg_color": fg,
-        "mbp_sidebar": tint(0.03), "mbp_raised": tint(0.05), "mbp_hover": tint(0.09),
-        "mbp_button": tint(0.12), "mbp_border": tint(0.12),
+        "mbp_sidebar": surface(0.03), "mbp_raised": surface(0.05), "mbp_hover": tint(0.09),
+        "mbp_button": surface(0.16), "mbp_field": surface(0.10), "mbp_border": tint(0.12),
     }
     # libadwaita 1.6+ draws with CSS variables (--window-bg-color, ...): the same
     variables = "".join(f"--{k.replace('_', '-')}: {v}; " for k, v in named.items() if not k.startswith("mbp_"))
