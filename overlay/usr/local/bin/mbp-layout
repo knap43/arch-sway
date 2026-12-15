@@ -1346,7 +1346,7 @@ def mango_daemon():
     layouts = {}         # monitor:tag -> layout symbol last seen
     # Floating windows' sizes (see load_sizes). born: when each window appeared
     # (0: before the daemon); firsts: its program, for a program's own window
-    # (opened tiled, or its process's only one: dialogs aren't sized or remembered); was: its state
+    # (not a dialog: see dialog; those aren't sized or remembered); was: its state
     # at the last event; last: its last floating size.
     born = {c_id: 0.0 for c_id in seen}
     firsts, was, last, sized, sized_open = {}, {}, {}, set(), set()
@@ -1390,6 +1390,17 @@ def mango_daemon():
         if spot != (x, y):
             mmsg_dispatch(f"movewin,{spot[0]},{spot[1]}", f"client,{c_id}")
 
+    def dialog(c, clients):
+        """A dialog, not a program's own window: our Mango says (is_dialog: it
+        has a parent window, or a fixed size). Otherwise guessed: it opened
+        floating while its process had another window (one Thunar process has
+        all its windows, so a floating workspace, where Mango opens them all
+        floating, makes Thunar's second window look like one)."""
+        if "is_dialog" in c:
+            return bool(c["is_dialog"])
+        return c["id"] not in opened_tiled \
+            and any(o.get("pid") == c.get("pid") and o["id"] != c["id"] for o in clients)
+
     def free(c):
         """Floating on its own: not fullscreen, maximised, stashed or minimised."""
         return (c.get("is_floating") and not c.get("is_fullscreen") and not c.get("is_maximized")
@@ -1408,8 +1419,7 @@ def mango_daemon():
             # (one Thunar process has all its windows), not a dialog: it opened
             # tiled, or it's its process's only window
             sized.add(c_id)
-            if c_id in opened_tiled \
-                    or not any(o.get("pid") == c.get("pid") and o["id"] != c_id for o in clients):
+            if not dialog(c, clients):
                 firsts[c_id] = app
         size = (int(c.get("width") or 0), int(c.get("height") or 0))
         state = free(c) and min(size) > 0
@@ -1507,13 +1517,10 @@ def mango_daemon():
                     if not c.get("is_floating") and not c.get("is_scratchpad") and on_floating:
                         mmsg_dispatch("togglefloating", f"client,{c['id']}")
                     # a window just opened (not one moved here), and not a dialog:
-                    # Mango floats those itself (and centres them on their window),
-                    # where others open tiled and are floated above. One that opens
-                    # floating by a window rule is placed if its process's only one.
+                    # Mango centres those on their window
                     if c["id"] not in seen and on_floating and born.get(c["id"]) \
                             and not c.get("is_scratchpad") and place_freely() \
-                            and (not c.get("is_floating") or not any(
-                                o.get("pid") == c.get("pid") and o["id"] != c["id"] for o in clients)):
+                            and not dialog(c, clients):
                         placing[c["id"]] = None
                 leave_fullscreen(clients)
                 for c_id in set(seen) - set(now):

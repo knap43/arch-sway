@@ -1,0 +1,15 @@
+diff --git a/src/ipc/ipc.c b/src/ipc/ipc.c
+index 593f31e..e0e1692 100644
+--- a/src/ipc/ipc.c
++++ b/src/ipc/ipc.c
+@@ -596,6 +596,10 @@ cJSON *build_client_json(Client *c) {
+ 	cJSON_AddBoolToObject(obj, "is_focused", c->isfocusing);
+ 	cJSON_AddBoolToObject(obj, "is_fullscreen", c->isfullscreen);
+ 	cJSON_AddBoolToObject(obj, "is_floating", c->isfloating);
++	/* mbp: a dialog (it has a parent window, or a fixed size), which Mango
++	 * floats itself, as opposed to a program's own window */
++	cJSON_AddBoolToObject(obj, "is_dialog",
++						  client_is_float_type(c) || client_get_parent(c));
+ 	cJSON_AddBoolToObject(obj, "is_maximized", c->ismaximizescreen);
+ 	cJSON_AddBoolToObject(obj, "is_global", c->isglobal);
+ 	cJSON_AddBoolToObject(obj, "is_unglobal", c->isunglobal);
