@@ -48,6 +48,8 @@ stayed floating since the last event, so a tiled size never passes for a
 floating one. Our Mango (pkgbuilds/mangowm-mbp) tells of a resize as it
 ends, so a window resized just before it closes is remembered at that size;
 the daemon also looks once a second, for resizes nothing tells of.
+Programs given a fixed size in Settings → Windows (WINDOW_SIZES) open at
+that size instead, and resizing them changes nothing.
 """
 import fcntl, glob, json, os, re, select, signal, socket, struct, subprocess, sys, time, traceback
 
@@ -206,8 +208,20 @@ def load_sizes():
     return sizes
 
 
+def fixed_sizes():
+    """{program: (width, height)} set in Settings → Windows (WINDOW_SIZES:
+    program=WIDTHxHEIGHT, comma-separated): those open at it, never learnt."""
+    sizes = {}
+    for item in setting("WINDOW_SIZES", "").split(","):
+        app, _, size = item.strip().partition("=")
+        w, _, h = size.partition("x")
+        if app and w.isdigit() and h.isdigit() and int(w) > 0 and int(h) > 0:
+            sizes[app] = (int(w), int(h))
+    return sizes
+
+
 def remember_size(app, size):
-    if not app or "\t" in app or "\n" in app or min(size) <= 0:
+    if not app or "\t" in app or "\n" in app or min(size) <= 0 or app in fixed_sizes():
         return
     sizes = load_sizes()
     sizes.pop(app, None)
@@ -220,7 +234,10 @@ def remember_size(app, size):
 
 
 def remembered_size(app):
-    return load_sizes().get(app) if app else None
+    """The size a program's floating window opens at: its fixed one, else its last."""
+    if not app:
+        return None
+    return fixed_sizes().get(app) or load_sizes().get(app)
 
 
 def out(*cmd):

@@ -148,6 +148,10 @@ SCHEMA = [
      " are Mango's: tiled outside it)."),
     ("FLOAT_FREE_SPACE", "Look & behaviour", "New windows find free space", "bool", "on", None,
      "In the floating layout, a window that opens goes where it covers the others least, not in the middle."),
+    ("WINDOW_SIZES", "Look & behaviour", "Fixed window sizes", "text", "",
+     r"([^\s=,]+=\d{2,5}x\d{2,5}(,[^\s=,]+=\d{2,5}x\d{2,5})*)?",
+     "Programs whose floating windows always open at one size, comma-separated PROGRAM=WIDTHxHEIGHT (its app id,"
+     " e.g. foot=600x400); the others open at the size their last one had, and resizing one changes that."),
     *((f"ANIM_{mode.upper()}", "Look & behaviour", f"Animation, {mode}", "choice", default, ["fade", "zoom", "slide", "none"],
        "With Animations on (Mango), how windows open and close on a workspace in this layout: fade, grow from and"
        " shrink to the middle, slide in and out at the nearest edge, or at once.")

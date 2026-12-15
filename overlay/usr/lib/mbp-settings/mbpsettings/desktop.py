@@ -491,6 +491,149 @@ def wallpaper_chooser(win, conf):
 
 
 # ---- Windows -----------------------------------------------------------------
+# Floating windows' sizes: mbp-layout keeps each program's last (window-sizes.tsv);
+# WINDOW_SIZES names the programs that open at a fixed one instead
+SIZES_SEEN = os.path.join(os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
+                          "mbp", "window-sizes.tsv")
+
+
+def parse_sizes(text):
+    """{program: (width, height)} from WINDOW_SIZES (program=WIDTHxHEIGHT,...)."""
+    sizes = {}
+    for item in (text or "").split(","):
+        app, _, size = item.strip().partition("=")
+        w, _, h = size.partition("x")
+        if app and w.isdigit() and h.isdigit():
+            sizes[app] = (int(w), int(h))
+    return sizes
+
+
+def seen_sizes():
+    """{program: (width, height)}, the sizes mbp-layout remembered, latest first."""
+    sizes = {}
+    try:
+        for line in open(SIZES_SEEN):
+            f = line.rstrip("\n").split("\t")
+            if len(f) == 3 and f[0] and f[1].isdigit() and f[2].isdigit():
+                sizes.pop(f[0], None)
+                sizes[f[0]] = (int(f[1]), int(f[2]))
+    except OSError:
+        pass
+    return dict(reversed(sizes.items()))
+
+
+def window_sizes(win, p, conf):
+    """The programs with a fixed size, each opening a dialog to change it or
+    take it off the list; + adds one."""
+    g = group(p, "Window sizes", "A floating window opens at the size its program's last one had. "
+              "The programs here open at a fixed size instead, however you resize them.",
+              suffix=button(icon="list-add-symbolic", tooltip="Give a program a fixed size",
+                            on_click=lambda: edit(None)))
+    rows = []
+
+    def fill():
+        for r in rows:
+            g.remove(r)
+        rows.clear()
+        fixed = parse_sizes(conf.get("WINDOW_SIZES"))
+        for app, (w, h) in fixed.items():
+            r = action_row(app, f"{w} × {h}", activatable=True)
+            r.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+            r.connect("activated", lambda _r, app=app: edit(app))
+            rows.append(r)
+        if not fixed:
+            rows.append(action_row("Every program opens at its last size"))
+        for r in rows:
+            g.add(r)
+
+    def store(fixed):
+        if conf.set("WINDOW_SIZES", ",".join(f"{a}={w}x{h}" for a, (w, h) in fixed.items()), apply=False):
+            fill()
+
+    def edit(app):
+        fixed, seen = parse_sizes(conf.get("WINDOW_SIZES")), seen_sizes()
+        dialog = Adw.Dialog(title="Fixed size" if app else "Give a program a fixed size", content_width=440)
+        view = Adw.ToolbarView()
+        header = Adw.HeaderBar(show_end_title_buttons=False, show_start_title_buttons=False)
+        cancel = Gtk.Button(label="Cancel")
+        save = Gtk.Button(label="Save", css_classes=["suggested-action"])
+        header.pack_start(cancel)
+        header.pack_end(save)
+        view.add_top_bar(header)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                      margin_top=12, margin_bottom=18, margin_start=18, margin_end=18)
+        listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, css_classes=["boxed-list"])
+        # The program: one whose size was remembered (its app id), or typed in
+        known = [a for a in seen if a not in fixed or a == app]
+        pick = Adw.ComboRow(title="Program", enable_search=True)
+        pick.set_model(Gtk.StringList.new(known + ["Other…"]))
+        typed = Adw.EntryRow(title="Its app id, e.g. foot")
+        width = Adw.SpinRow.new_with_range(100, 7680, 10)
+        width.set_title("Width")
+        height = Adw.SpinRow.new_with_range(100, 4320, 10)
+        height.set_title("Height")
+        if app and app not in known:
+            pick.set_selected(len(known))
+            typed.set_text(app)
+        elif app:
+            pick.set_selected(known.index(app))
+        for r in (pick, typed, width, height):
+            listbox.append(r)
+        box.append(listbox)
+        box.append(Gtk.Label(label="In pixels. A program's app id is what its windows are called to the "
+                             "compositor: the list has those whose size was remembered.",
+                             wrap=True, xalign=0, css_classes=["dim-label", "caption"]))
+        if app:
+            remove = Gtk.Button(label="Open at its last size again", css_classes=["destructive-action"],
+                                halign=Gtk.Align.CENTER, margin_top=6)
+            box.append(remove)
+
+            def do_remove(*_):
+                fixed.pop(app, None)
+                store(fixed)
+                dialog.close()
+            remove.connect("clicked", do_remove)
+        view.set_content(box)
+        dialog.set_child(view)
+
+        def chosen():
+            i = pick.get_selected()
+            return typed.get_text().strip() if i >= len(known) else known[i]
+
+        def picked(*_):
+            other = pick.get_selected() >= len(known)
+            typed.set_visible(other)
+            name = chosen()
+            w, h = fixed.get(name) or seen.get(name) or (800, 600)    # as it is now
+            width.set_value(w)
+            height.set_value(h)
+            update()
+
+        def update(*_):
+            name = chosen()
+            save.set_sensitive(bool(name) and not any(c in name for c in "=, \t"))
+
+        def do_save(*_):
+            name = chosen()
+            if app and app != name:
+                fixed.pop(app, None)
+            fixed[name] = (int(width.get_value()), int(height.get_value()))
+            store(fixed)
+            dialog.close()
+
+        pick.connect("notify::selected", picked)
+        typed.connect("changed", update)
+        cancel.connect("clicked", lambda *_: dialog.close())
+        save.connect("clicked", do_save)
+        picked()
+        if app:                                          # its own size, not the remembered one
+            width.set_value(fixed[app][0])
+            height.set_value(fixed[app][1])
+        dialog.present(win)
+
+    fill()
+
+
 def windows(win, conf):
     p = page("Windows", "view-grid-symbolic")
     mango = compositor() == "mango"
@@ -537,6 +680,8 @@ def windows(win, conf):
         m.add(r)
     for r in rows.values():
         r.connect("notify::active", changed)
+
+    window_sizes(win, p, conf)
 
     # How windows open and close, per layout (Mango: the only one with animations)
     if mango:
