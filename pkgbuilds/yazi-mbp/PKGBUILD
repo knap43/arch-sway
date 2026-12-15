@@ -1,0 +1,87 @@
+# Arch's yazi (extra/yazi, by Orhun Parmaksız), with one patch: square
+# corners everywhere, like the rest of the desktop. Yazi's pop-ups (input,
+# confirm, which-key, help, tasks, notifications, the picker, completion and
+# the spotter) are drawn with rounded corners in its code, with no setting;
+# so are plugins' borders by default. The patch draws them all plain.
+# Built by ../make.sh; the installer and mbp-update put it in place of yazi.
+# Arch's check() (the whole workspace's tests) is left out: it doubles a long
+# Rust build, on the MacBook most of all, for a change of border style.
+
+pkgname=yazi-mbp
+_name=yazi
+pkgver=26.9.1
+pkgrel=1
+pkgdesc="Blazing fast terminal file manager written in Rust, based on async I/O (square corners)"
+url="https://github.com/sxyazi/yazi"
+arch=('x86_64')
+license=('MIT')
+depends=('glibc' 'hicolor-icon-theme' 'libgcc' 'lua' 'oniguruma')
+optdepends=(
+	'ttf-font-nerd: for icons'
+	'ffmpeg: for video thumbnails'
+	'7zip: for archive extraction and preview'
+	'jq: for JSON preview'
+	'poppler: for PDF preview'
+	'fd: for file searching'
+	'ripgrep: for file content searching'
+	'fzf: for quick file subtree navigation'
+	'zoxide: for historical directories navigation'
+	'resvg: for SVG preview'
+	'imagemagick: for image and font preview'
+	'wl-clipboard: for Wayland clipboard support'
+	'chafa: for ASCII image preview as fallback'
+	'git: for Yazi package management'
+)
+makedepends=('cargo' 'imagemagick')
+provides=("yazi=${pkgver}")
+conflicts=('yazi')
+options=('!lto' '!debug')
+source=("${_name}-${pkgver}.tar.gz::${url}/archive/v${pkgver}.tar.gz"
+        "square-corners.patch")
+sha256sums=('66857f1b670469daf258edd0bb2ea51d9ad3e2cab4eea9684028c80059fd6862'
+            '88b7873a62deeb740bf46fc1cbb06aca0c8f93449a44ea23a2150b9ac75e6f35')
+
+prepare() {
+	cd "${_name}-${pkgver}"
+	patch -Np1 -i "${srcdir}/square-corners.patch"
+
+	# Cargo does not provide an option to disable features for all workspace members
+	# Upstream issue: https://github.com/rust-lang/cargo/issues/14866
+	find -name Cargo.toml -type f -exec sed -i '/"vendored-lua"/d' {} +
+
+	cargo fetch --locked --target host-tuple
+}
+
+build() {
+	cd "${_name}-${pkgver}"
+	export VERGEN_GIT_SHA="Arch Linux"
+	export YAZI_GEN_COMPLETIONS=true
+	export RUSTONIG_DYNAMIC_LIBONIG=1
+	cargo build --release --frozen --no-default-features
+}
+
+package() {
+	cd "${_name}-${pkgver}"
+	install -Dm755 "target/release/${_name}" -t "${pkgdir}/usr/bin/"
+	install -Dm755 "target/release/ya" -t "${pkgdir}/usr/bin/"
+	install -Dm644 "LICENSE" -t "${pkgdir}/usr/share/licenses/${pkgname}/"
+	install -Dm644 "README.md" -t "${pkgdir}/usr/share/doc/${_name}/"
+
+	_install_completions "${_name}-boot" "${_name}"
+	_install_completions "${_name}-cli" "ya"
+
+	cd assets
+	install -Dm644 "yazi.desktop" -t "${pkgdir}/usr/share/applications/"
+	for r in 16 24 32 48 64 128 256 512; do
+		install -Dm644 <(magick logo.png -resize "${r}x${r}" -) "${pkgdir}/usr/share/icons/hicolor/${r}x${r}/apps/yazi.png"
+	done
+}
+
+_install_completions() {
+	pushd "$1/completions"
+	install -Dm644 "$2.bash" "${pkgdir}/usr/share/bash-completion/completions/$2"
+	install -Dm644 "$2.fish" -t "${pkgdir}/usr/share/fish/vendor_completions.d/"
+	install -Dm644 "_$2" -t "${pkgdir}/usr/share/zsh/site-functions/"
+	install -Dm644 "$2.elv" -t "${pkgdir}/usr/share/elvish/lib/"
+	popd
+}

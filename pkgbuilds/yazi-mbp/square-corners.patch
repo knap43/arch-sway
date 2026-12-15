@@ -1,0 +1,138 @@
+diff -ru a/yazi-binding/src/elements/border.rs b/yazi-binding/src/elements/border.rs
+--- a/yazi-binding/src/elements/border.rs
++++ b/yazi-binding/src/elements/border.rs
+@@ -28,7 +28,7 @@
+ impl Border {
+ 	pub fn compose(lua: &Lua) -> mlua::Result<Value> {
+ 		let new = lua.create_function(|_, (_, edge): (Table, Edge)| {
+-			Ok(Self { edge, r#type: ratatui_widgets::borders::BorderType::Rounded, ..Default::default() })
++			Ok(Self { edge, r#type: ratatui_widgets::borders::BorderType::Plain, ..Default::default() })
+ 		})?;
+ 
+ 		let border = lua.create_table_from([
+@@ -96,7 +96,7 @@
+ 
+ 		methods.add_function("type", |_, (ud, value): (AnyUserData, u8)| {
+ 			ud.borrow_mut::<Self>()?.r#type = match value {
+-				ROUNDED => ratatui_widgets::borders::BorderType::Rounded,
++				ROUNDED => ratatui_widgets::borders::BorderType::Plain,
+ 				DOUBLE => ratatui_widgets::borders::BorderType::Double,
+ 				THICK => ratatui_widgets::borders::BorderType::Thick,
+ 				QUADRANT_INSIDE => ratatui_widgets::borders::BorderType::QuadrantInside,
+diff -ru a/yazi-fm/src/cmp/cmp.rs b/yazi-fm/src/cmp/cmp.rs
+--- a/yazi-fm/src/cmp/cmp.rs
++++ b/yazi-fm/src/cmp/cmp.rs
+@@ -58,7 +58,7 @@
+ 		yazi_widgets::clear::Clear::default().render(area, buf);
+ 		List::new(items)
+ 			.block(
+-				Block::bordered().border_type(BorderType::Rounded).border_style(THEME.cmp.border.get()),
++				Block::bordered().border_type(BorderType::Plain).border_style(THEME.cmp.border.get()),
+ 			)
+ 			.render(area, buf);
+ 	}
+diff -ru a/yazi-fm/src/confirm/confirm.rs b/yazi-fm/src/confirm/confirm.rs
+--- a/yazi-fm/src/confirm/confirm.rs
++++ b/yazi-fm/src/confirm/confirm.rs
+@@ -19,7 +19,7 @@
+ 		yazi_widgets::clear::Clear::default().render(area, buf);
+ 
+ 		Block::bordered()
+-			.border_type(BorderType::Rounded)
++			.border_type(BorderType::Plain)
+ 			.border_style(THEME.confirm.border.get())
+ 			.title(confirm.title.clone().style(THEME.confirm.title.get().derive(confirm.title.style)))
+ 			.title_alignment(Alignment::Center)
+diff -ru a/yazi-fm/src/help/help.rs b/yazi-fm/src/help/help.rs
+--- a/yazi-fm/src/help/help.rs
++++ b/yazi-fm/src/help/help.rs
+@@ -25,7 +25,7 @@
+ 		Block::bordered()
+ 			.title(format!("{}.help", help.layer))
+ 			.title_alignment(Alignment::Center)
+-			.border_type(BorderType::Rounded)
++			.border_type(BorderType::Plain)
+ 			.border_style(THEME.help.border.get())
+ 			.render(area, buf);
+ 
+@@ -38,7 +38,7 @@
+ 
+ 		// Divider
+ 		Block::bordered()
+-			.border_type(BorderType::Rounded)
++			.border_type(BorderType::Plain)
+ 			.border_style(THEME.help.border.get())
+ 			.merge_borders(MergeStrategy::Fuzzy)
+ 			.render(chunks[1], buf);
+diff -ru a/yazi-fm/src/input/input.rs b/yazi-fm/src/input/input.rs
+--- a/yazi-fm/src/input/input.rs
++++ b/yazi-fm/src/input/input.rs
+@@ -47,7 +47,7 @@
+ 		yazi_widgets::clear::Clear::default().render(outer, buf);
+ 
+ 		let mut block = Block::bordered()
+-			.border_type(BorderType::Rounded)
++			.border_type(BorderType::Plain)
+ 			.border_style(THEME.input.border.get())
+ 			.title(Line::styled(&self.core.input.main.title, THEME.input.title.get()));
+ 
+diff -ru a/yazi-fm/src/notify/notify.rs b/yazi-fm/src/notify/notify.rs
+--- a/yazi-fm/src/notify/notify.rs
++++ b/yazi-fm/src/notify/notify.rs
+@@ -49,7 +49,7 @@
+ 				.wrap(Wrap { trim: false })
+ 				.block(
+ 					Block::bordered()
+-						.border_type(BorderType::Rounded)
++						.border_type(BorderType::Plain)
+ 						.title(format!("{} {}", m.level.icon(), m.title))
+ 						.title_style(m.level.style())
+ 						.border_style(m.level.style()),
+diff -ru a/yazi-fm/src/pick/pick.rs b/yazi-fm/src/pick/pick.rs
+--- a/yazi-fm/src/pick/pick.rs
++++ b/yazi-fm/src/pick/pick.rs
+@@ -22,7 +22,7 @@
+ 
+ 		Block::bordered()
+ 			.title(pick.title())
+-			.border_type(BorderType::Rounded)
++			.border_type(BorderType::Plain)
+ 			.border_style(THEME.pick.border.get())
+ 			.render(area, buf);
+ 
+diff -ru a/yazi-fm/src/tasks/tasks.rs b/yazi-fm/src/tasks/tasks.rs
+--- a/yazi-fm/src/tasks/tasks.rs
++++ b/yazi-fm/src/tasks/tasks.rs
+@@ -38,7 +38,7 @@
+ 		let block = Block::bordered()
+ 			.title(Line::styled("Tasks", THEME.tasks.title.get()))
+ 			.title_alignment(Alignment::Center)
+-			.border_type(BorderType::Rounded)
++			.border_type(BorderType::Plain)
+ 			.border_style(THEME.tasks.border.get());
+ 		(&block).render(area, buf);
+ 
+diff -ru a/yazi-fm/src/which/which.rs b/yazi-fm/src/which/which.rs
+--- a/yazi-fm/src/which/which.rs
++++ b/yazi-fm/src/which/which.rs
+@@ -41,7 +41,7 @@
+ 		Clear::default().render(area, buf);
+ 		let block = Block::bordered()
+ 			.style(THEME.which.mask.get())
+-			.border_type(BorderType::Rounded)
++			.border_type(BorderType::Plain)
+ 			.border_style(THEME.which.border.get());
+ 		block.as_ref().render(area, buf);
+ 
+diff -ru a/yazi-plugin/src/utils/spot.rs b/yazi-plugin/src/utils/spot.rs
+--- a/yazi-plugin/src/utils/spot.rs
++++ b/yazi-plugin/src/utils/spot.rs
+@@ -21,7 +21,7 @@
+ 				Renderable::Border(yazi_binding::elements::Border {
+ 					area,
+ 					edge: Edge(ratatui_widgets::borders::Borders::ALL),
+-					r#type: ratatui_widgets::borders::BorderType::Rounded,
++					r#type: ratatui_widgets::borders::BorderType::Plain,
+ 					style: THEME.spot.border.get().into(),
+ 					merge: Default::default(),
+ 					titles: vec![(

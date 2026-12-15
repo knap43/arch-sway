@@ -86,7 +86,7 @@ this repo from GitHub, shows the commits since your install or last update, and 
   have **dropped** are only listed, with the `sudo pacman -Rns …` command to remove them;
 - replaces the scripts, Settings, launcher entries, wallpapers and the bundled apps (Tether,
   RetroHub, toofan, the emulators, the games, Zen's extensions), and removes files since dropped;
-- builds and installs the patched packages (`pkgbuilds/`: kew, and Mango in the Mango build) when
+- builds and installs the patched packages (`pkgbuilds/`: kew, Thunar, Yazi, and Mango in the Mango build) when
   the repo has a new version of one;
 - updates Zen (`flatpak update`);
 - updates **your configs** in `~/.config`: files you never changed are replaced, new ones added;
@@ -117,7 +117,7 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 | VPN | `VPN: on` / `VPN: off` in the bar, checked every 3 s: on while Happ's core is running (Happ in `/opt/happ`) or a VPN interface is up (tun, tap, WireGuard, PPP: OpenVPN, NetworkManager's VPNs); the tooltip says which |
 | Power | TLP, zram swap (zstd); lock at 5 min idle, screen off at 10, suspend at 15 on battery; battery warnings at 15% and 5% |
 | Devices | USB drives and SD cards auto-mount (udiskie) into `~/External/<label>` (a link to `/run/media/$USER`, made at login and checked whenever drives change, by `mbp-drives link`; an empty `~/External` folder is replaced, one with anything in it is left alone) and show as an icon in the bar while plugged in: click opens one in Thunar, right-click (or ⌘ Delete) ejects it (unmounts and powers it off; with several drives a menu asks which), Bluetooth in Settings with an icon in the bar (on, off, connected; blueman handles pairing prompts and file transfers, started when Settings' Bluetooth page or the Bluetooth manager opens), touchpad tap-to-click, TrackPoint |
-| Apps | btop, pfetch, nnn (terminal file manager), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin, Vimium and Dark Reader; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it; Shift+Z, X, C, V show the playlist, library, track and search, from the search too: a patched build, `pkgbuilds/kew-mbp`), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder; Ctrl+J and Ctrl+K move without changing the selection and Space adds the file to it or takes it out, to pick several; a folder opens with its top item selected: a patched build, `pkgbuilds/thunar-mbp`), Ristretto, Zathura, vim, the default text editor (text files open in it, in a terminal), Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
+| Apps | btop, pfetch, nnn (terminal file manager), Yazi (terminal file manager with previews, in the desktop's colours, its default config in `~/.config/yazi` to edit; square corners on its pop-ups: a patched build, `pkgbuilds/yazi-mbp`), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin, Vimium and Dark Reader; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it; Shift+Z, X, C, V show the playlist, library, track and search, from the search too: a patched build, `pkgbuilds/kew-mbp`), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder; Ctrl+J and Ctrl+K move without changing the selection and Space adds the file to it or takes it out, to pick several; a folder opens with its top item selected: a patched build, `pkgbuilds/thunar-mbp`), Ristretto, Zathura, vim, the default text editor (text files open in it, in a terminal), Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
 | Dev | git, base-devel, vim, Python + PyGObject, GTK 4, libadwaita |
 | Boot | systemd-boot on UEFI (GRUB if booted in legacy/BIOS mode) |
 
@@ -363,6 +363,7 @@ pkgbuilds/               Arch packages with a patch of ours, built with the ISO 
                          animated resizing of tiled windows, animations per layout; new windows next to the focused one;
                          ⌘ ⇧ H J K L move a floating window; ⌘ ⇧ M stashes a window or brings it back
   thunar-mbp/            Thunar: a folder opens with its top item selected
+  yazi-mbp/              Yazi: square corners on every pop-up and plugin border
 overlay/                 files copied onto both builds' root filesystems
   etc/skel/.config       shared desktop configs (also copied to the installed system)
   usr/local/bin/mbp-install         the installer
