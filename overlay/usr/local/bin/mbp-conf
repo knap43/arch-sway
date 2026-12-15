@@ -456,6 +456,10 @@ def yazi_flavour(v):
         parts = ([f'fg = "#{fg_}"'] if fg_ else []) + ([f'bg = "#{bg_}"'] if bg_ else [])
         return "{ " + ", ".join(parts + [f"{k} = true" for k, on_ in flags.items() if on_]) + " }"
     on_acc, quiet, red = s(acc_text, acc, bold=True), s(acc, raised), c[9]
+    # Square ends: Yazi caps the hovered file's bar, the tabs, the mode and the
+    # status bar's pieces with Powerline's half circles, drawn in the piece's
+    # colour; a full block there is the same width, square
+    square = '{ open = "\u2588", close = "\u2588" }'
     popups = "\n".join(f"[{p}]\nborder = {s(acc)}\ntitle = {s(acc)}\n" for p in ("confirm", "spot", "input", "tasks"))
     return f"""# {HEADER}
 [mgr]
@@ -467,6 +471,8 @@ find_position = {s(c[13], bold=True, italic=True)}
 [tabs]
 active = {on_acc}
 inactive = {quiet}
+sep_inner = {square}
+sep_outer = {square}
 
 [mode]
 normal_main = {on_acc}
@@ -480,11 +486,14 @@ unset_alt = {s(red, raised)}
 parent = {s(fg, raised)}
 current = {s(acc_text, acc)}
 preview = {s(fg, raised)}
+padding = {square}
 
 [status]
 perm_sep = {s(dim)}
 progress_normal = {s(acc, raised)}
 progress_error = {s(red, raised)}
+sep_left = {square}
+sep_right = {square}
 
 [which]
 border = {s(acc)}

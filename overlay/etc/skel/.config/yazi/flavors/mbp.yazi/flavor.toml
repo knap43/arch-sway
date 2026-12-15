@@ -8,6 +8,8 @@ find_position = { fg = "#d3869b", bold = true, italic = true }
 [tabs]
 active = { fg = "#282828", bg = "#cdbf9c", bold = true }
 inactive = { fg = "#cdbf9c", bg = "#3c3836" }
+sep_inner = { open = "█", close = "█" }
+sep_outer = { open = "█", close = "█" }
 
 [mode]
 normal_main = { fg = "#282828", bg = "#cdbf9c", bold = true }
@@ -21,11 +23,14 @@ unset_alt = { fg = "#fb4934", bg = "#3c3836" }
 parent = { fg = "#ebdbb2", bg = "#3c3836" }
 current = { fg = "#282828", bg = "#cdbf9c" }
 preview = { fg = "#ebdbb2", bg = "#3c3836" }
+padding = { open = "█", close = "█" }
 
 [status]
 perm_sep = { fg = "#928374" }
 progress_normal = { fg = "#cdbf9c", bg = "#3c3836" }
 progress_error = { fg = "#fb4934", bg = "#3c3836" }
+sep_left = { open = "█", close = "█" }
+sep_right = { open = "█", close = "█" }
 
 [which]
 border = { fg = "#cdbf9c" }
