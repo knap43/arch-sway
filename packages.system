@@ -28,6 +28,20 @@ less
 btop
 pfetch-rs
 nnn
+# Yazi, the terminal file manager, in the desktop's colours (mbp-conf's flavour),
+# and what it previews and searches with: video thumbnails, archives, JSON,
+# PDFs, images and SVGs; finding files and text; jumping to folders
+yazi
+ffmpegthumbnailer
+7zip
+jq
+poppler
+fd
+ripgrep
+fzf
+zoxide
+imagemagick
+resvg
 dosfstools
 exfatprogs
 unzip

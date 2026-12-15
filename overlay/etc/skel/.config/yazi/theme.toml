@@ -1,0 +1,7 @@
+# Yazi's look. Its colours come from the desktop's theme: the "mbp" flavour,
+# which mbp-conf rewrites whenever the theme or accent changes. Anything set
+# here overrides it; Yazi's own defaults (theme-dark.toml) are at
+# https://github.com/sxyazi/yazi/tree/main/yazi-config/preset
+[flavor]
+dark = "mbp"
+light = "mbp"

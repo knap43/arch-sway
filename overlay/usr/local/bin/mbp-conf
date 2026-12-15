@@ -445,6 +445,114 @@ def foot_colours(v):
     return "\n".join(lines) + "\n"
 
 
+def yazi_flavour(v):
+    """Yazi (the terminal file manager) in the desktop's colours: a flavour,
+    ~/.config/yazi/flavors/mbp.yazi/flavor.toml, that theme.toml names for
+    dark and light. Its own colours are the terminal's (foot_colours); this
+    puts the accent on the hovered file, tabs, mode and pop-ups' borders, and
+    dims what is secondary."""
+    t, (acc, acc_text) = theme(v), accent(v)
+    c, bg, fg, raised, line, dim = t["colours"], t["background"], t["foreground"], t["raised"], t["line"], t["dim"]
+
+    def s(fg_=None, bg_=None, **flags):
+        parts = ([f'fg = "#{fg_}"'] if fg_ else []) + ([f'bg = "#{bg_}"'] if bg_ else [])
+        return "{ " + ", ".join(parts + [f"{k} = true" for k, on_ in flags.items() if on_]) + " }"
+    on_acc, quiet, red = s(acc_text, acc, bold=True), s(acc, raised), c[9]
+    popups = "\n".join(f"[{p}]\nborder = {s(acc)}\ntitle = {s(acc)}\n" for p in ("confirm", "spot", "input", "tasks"))
+    return f"""# {HEADER}
+[mgr]
+cwd = {s(acc)}
+border_style = {s(line)}
+find_keyword = {s(c[11], bold=True, italic=True, underline=True)}
+find_position = {s(c[13], bold=True, italic=True)}
+
+[tabs]
+active = {on_acc}
+inactive = {quiet}
+
+[mode]
+normal_main = {on_acc}
+normal_alt = {quiet}
+select_main = {s(bg, red, bold=True)}
+select_alt = {s(red, raised)}
+unset_main = {s(bg, red, bold=True)}
+unset_alt = {s(red, raised)}
+
+[indicator]
+parent = {s(fg, raised)}
+current = {s(acc_text, acc)}
+preview = {s(fg, raised)}
+
+[status]
+perm_sep = {s(dim)}
+progress_normal = {s(acc, raised)}
+progress_error = {s(red, raised)}
+
+[which]
+border = {s(acc)}
+cand = {s(acc)}
+rest = {s(dim)}
+desc = {s(fg)}
+separator_style = {s(dim)}
+
+{popups}
+[pick]
+border = {s(acc)}
+active = {s(acc, bold=True)}
+
+[cmp]
+border = {s(acc)}
+active = {s(acc_text, acc)}
+
+[help]
+border = {s(acc)}
+chord = {s(acc)}
+hovered = {s(acc_text, acc, bold=True)}
+
+# The fallback icons in the terminal's colours, as the names are (folders
+# blue, programs green); named folders' and file types' icons keep Yazi's
+[icon]
+conds = [
+\t{{ if = "orphan", text = "\uf127", fg = "#{red}" }},
+\t{{ if = "link", text = "\uf481", fg = "#{dim}" }},
+\t{{ if = "block", text = "\uf0c9", fg = "#{c[11]}" }},
+\t{{ if = "char", text = "\uf1c0", fg = "#{c[11]}" }},
+\t{{ if = "fifo", text = "\uf1d1", fg = "#{c[11]}" }},
+\t{{ if = "sock", text = "\uf1e4", fg = "#{c[11]}" }},
+\t{{ if = "sticky", text = "\uf08d", fg = "#{c[11]}" }},
+\t{{ if = "dummy", text = "\uf057", fg = "#{red}" }},
+\t{{ if = "dir & hovered", text = "\ue5fe", fg = "#{c[4]}" }},
+\t{{ if = "dir", text = "\ue5ff", fg = "#{c[4]}" }},
+\t{{ if = "exec", text = "\uf489", fg = "#{c[2]}" }},
+\t{{ if = "!dir", text = "\uf15b", fg = "#{fg}" }},
+]
+"""
+
+
+YAZI_THEME = """# Yazi's look. Its colours come from the desktop's theme: the "mbp" flavour,
+# which mbp-conf rewrites whenever the theme or accent changes. Anything set
+# here overrides it; Yazi's own defaults (theme-dark.toml) are at
+# https://github.com/sxyazi/yazi/tree/main/yazi-config/preset
+[flavor]
+dark = "mbp"
+light = "mbp"
+"""
+
+
+def write_yazi_flavour(v):
+    """The flavour, and theme.toml naming it if there is none (kept: whatever
+    else is there)."""
+    yazi = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "yazi")
+    path = os.path.join(yazi, "flavors", "mbp.yazi", "flavor.toml")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".tmp", "w") as f:
+        f.write(yazi_flavour(v))
+    os.replace(path + ".tmp", path)
+    if not os.path.exists(os.path.join(yazi, "theme.toml")):
+        with open(os.path.join(yazi, "theme.toml"), "w") as f:
+            f.write(YAZI_THEME)
+
+
 def fuzzel_colours(v):
     """The launcher and menus (fuzzel.ini includes this file): the theme's
     background (as see-through as the terminal) and text, the selection and
@@ -1317,6 +1425,7 @@ def generate(v=None):
     gtk_settings(v)
     gtk_css_import()
     write_mousepad_scheme(v)
+    write_yazi_flavour(v)
     app_styles(v)
 
 
