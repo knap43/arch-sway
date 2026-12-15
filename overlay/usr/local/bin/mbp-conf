@@ -582,10 +582,13 @@ def mango_conf(v):
     # Arch's would stop at them, so they are left out where it runs.
     ring = v["BORDER_RING"] != "off" and int(v["BORDER_WIDTH"]) > 0 and mango_has_rings()
     ring_px = int(v["BORDER_RING_WIDTH"]) if ring else 0
+    outer_gap = max(0, int(v["GAPS"]) - (ring_px if v["BORDER_RING"] == "outside" else 0))
     lines += [f"border_px={int(v['BORDER_WIDTH']) + ring_px}",
               "monocle_no_border=0",          # every window keeps its border, tabbed ones too
               f"gap_inner_horizontal={v['GAPS']}", f"gap_inner_vertical={v['GAPS']}",
-              f"gap_outer_horizontal={v['GAPS']}", f"gap_outer_vertical={v['GAPS']}",
+              # a ring outside the accent border lies in the outer gap, so the
+              # accent border lines up with the bar's, as without one
+              f"gap_outer_horizontal={outer_gap}", f"gap_outer_vertical={outer_gap}",
               "monocle_no_gap=0",             # tabbed windows have the same gaps
               f"border_radius={v['ROUNDING']}",
               f"animations={1 if on(v, 'ANIMATIONS') else 0}",
