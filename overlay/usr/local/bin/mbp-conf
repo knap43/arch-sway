@@ -735,6 +735,9 @@ def mango_conf(v):
               # blur, which would fill that room too, nor behind an opaque one
               "layer_rule=layer_name:^osd$,no_shadow:1" +
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
+              # the app launcher (mbp-launcher) as the popup
+              "layer_rule=layer_name:^launcher$,no_shadow:1" +
+              (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
               # An opaque bar needs no blur behind it. Nor does one whose islands
               # have a shadow: Mango blurs behind every pixel that isn't fully
               # transparent, the shadow's faint ones too (it has no alpha
@@ -873,6 +876,21 @@ def osd_css(v):
             f"color: #{t['foreground']}; border: 2px solid #{acc};{shadow} }}\n"
             f"levelbar.osd-bar trough {{ background-color: #{t['raised']}; }}\n"
             f"levelbar.osd-bar block.filled {{ background-color: #{acc}; }}\n")
+
+
+def launcher_css(v):
+    """The app launcher (mbp-launcher): the popup's box, border and shadow;
+    the entry under the pointer in the accent colour."""
+    t, (acc, on_acc) = theme(v), accent(v)
+    shadow = (f" margin: {OSD_SHADOW_ROOM}px; box-shadow: {OSD_SHADOW};"
+              if on(v, "SHADOWS") and flavour() == "mango" else "")
+    return (f"/* {HEADER} */\n"
+            f".launcher-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
+            f"color: #{t['foreground']}; border: 2px solid #{acc};{shadow} }}\n"
+            f".launcher-box button:hover, .launcher-box list row:hover {{ background-color: #{acc}; color: #{on_acc}; }}\n"
+            f".launcher-box entry {{ background-color: #{t['raised']}; color: #{t['foreground']}; }}\n"
+            f".launcher-box .launcher-remove {{ color: #{t['urgent']}; }}\n"
+            f".launcher-box .launcher-remove:hover {{ background-color: #{t['urgent']}; color: #{t['background']}; }}\n")
 
 
 def mako_conf(v):
@@ -1400,6 +1418,7 @@ def generate(v=None):
                        ("waybar.jsonc", waybar_jsonc(v)), ("mako.conf", mako_conf(v)),
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)), ("wob.ini", wob_ini(v)),
+                       ("launcher.css", launcher_css(v)),
                        ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
                        ("menus.css", menus_css(v)), ("vim-keys.css", vim_keys_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))

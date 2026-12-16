@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""The app launcher at the bottom of the screen, as macOS's dock: the pointer
+at the bottom edge, near the middle, raises a list of apps' names, large
+enough to hit with the mouse; a click starts one. "Add new entry" at the
+foot of the list adds an installed app, or any command under a name of your
+own; a right click on an entry offers to remove it. It goes away when the
+pointer leaves it, or with Escape.
+
+The entries: ~/.config/mbp/launcher.json, a list of {"name", "app"} (an
+installed app's .desktop file) or {"name", "command"} (run by sh).
+Colours: ~/.config/mbp/generated/launcher.css (mbp-conf).
+GTK draws it in software (GSK_RENDERER=cairo), as the volume popup.
+It sits on the top layer, under fullscreen windows: a video or a game
+doesn't raise it."""
+import json
+import os
+import subprocess
+import sys
+
+CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.config")), "mbp")
+ENTRIES = os.path.join(CONFIG, "launcher.json")
+CSS = os.path.join(CONFIG, "generated", "launcher.css")
+LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
+WIDTH = 380                 # px: the list, and the strip at the bottom edge that raises it
+STRIP = 2                   # px: the strip's height
+SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
+HIDE_AFTER_MS = 350         # the pointer has left it this long
+SLIDE_MS = 180
+BASE_CSS = f"""
+window.launcher {{ background: none; }}
+.launcher-strip {{ min-height: {STRIP}px; }}
+.launcher-box {{ padding: 6px 0; margin-bottom: 6px; border-radius: 0; }}
+.launcher-box button {{ border-radius: 0; border: none; box-shadow: none; background: none;
+    min-height: 46px; padding: 0 22px; font-size: 16px; color: inherit; outline: none; }}
+.launcher-box button:hover {{ background-color: alpha(currentColor, 0.12); }}
+.launcher-box .launcher-add {{ opacity: 0.7; }}
+.launcher-box .launcher-add:hover {{ opacity: 1; }}
+.launcher-box separator {{ margin: 4px 0; background: alpha(currentColor, 0.2); min-height: 1px; }}
+.launcher-title {{ font-size: 16px; font-weight: bold; padding: 8px 22px 4px; }}
+.launcher-hint {{ font-size: 13px; opacity: 0.65; padding: 6px 22px 0; }}
+.launcher-box entry {{ border-radius: 0; margin: 4px 22px; min-height: 38px; font-size: 15px;
+    border: none; box-shadow: none; outline: none; }}
+.launcher-box list {{ background: none; color: inherit; }}
+.launcher-box list row {{ min-height: 40px; padding: 0 22px; font-size: 15px; border-radius: 0; outline: none; }}
+.launcher-box list row:hover {{ background-color: alpha(currentColor, 0.12); }}
+.launcher-box scrolledwindow {{ background: none; }}
+.launcher-small {{ font-size: 15px; min-height: 40px; }}
+"""
+
+
+# gtk4-layer-shell has to be loaded before libwayland-client: start again with
+# it. Apps started from here get neither it nor the software renderer.
+if os.path.exists(LAYER_SHELL) and LAYER_SHELL not in os.environ.get("LD_PRELOAD", ""):
+    os.environ["LD_PRELOAD"] = (LAYER_SHELL + " " + os.environ.get("LD_PRELOAD", "")).strip()
+    if "GSK_RENDERER" not in os.environ:
+        os.environ["GSK_RENDERER"] = "cairo"
+        os.environ["MBP_LAUNCHER_GSK"] = "1"
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+try:
+    import gi
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Gtk4LayerShell", "1.0")
+    gi.require_version("Gdk", "4.0")
+    gi.require_version("Pango", "1.0")
+    from gi.repository import Gdk, Gio, GLib, Gtk, Pango, Gtk4LayerShell as Layer
+except (ImportError, ValueError):
+    sys.exit("mbp-launcher: needs gtk4-layer-shell and python-gobject")
+
+
+def app_env():
+    """This one's environment, without what it added for itself."""
+    env = dict(os.environ)
+    rest = " ".join(p for p in env.get("LD_PRELOAD", "").split() if p != LAYER_SHELL)
+    if rest:
+        env["LD_PRELOAD"] = rest
+    else:
+        env.pop("LD_PRELOAD", None)
+    if env.pop("MBP_LAUNCHER_GSK", None):
+        env.pop("GSK_RENDERER", None)
+    return env
+
+
+def load_entries():
+    try:
+        with open(ENTRIES) as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return []
+    return [e for e in data if isinstance(e, dict) and e.get("name") and (e.get("app") or e.get("command"))] \
+        if isinstance(data, list) else []
+
+
+def save_entries(entries):
+    os.makedirs(CONFIG, exist_ok=True)
+    with open(ENTRIES + ".tmp", "w") as f:
+        json.dump(entries, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    os.replace(ENTRIES + ".tmp", ENTRIES)
+
+
+def launch(entry):
+    """In a session of its own (setsid -f), so it outlives this and isn't a child of it."""
+    if entry.get("app"):
+        info = Gio.DesktopAppInfo.new(entry["app"])
+        if not info or not info.get_filename():
+            return
+        argv = ["gio", "launch", info.get_filename()]
+    else:
+        argv = ["sh", "-c", entry["command"]]
+    subprocess.run(["setsid", "-f", *argv], env=app_env(), cwd=os.path.expanduser("~"),
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def label(text, *classes, xalign=0.5):
+    l = Gtk.Label(label=text, xalign=xalign, ellipsize=Pango.EllipsizeMode.END)
+    for c in classes:
+        l.add_css_class(c)
+    return l
+
+
+class Launcher:
+    def __init__(self, app):
+        self.win = Gtk.Window(application=app, decorated=False, resizable=False)
+        self.win.add_css_class("launcher")
+        Layer.init_for_window(self.win)
+        Layer.set_namespace(self.win, "launcher")
+        Layer.set_layer(self.win, Layer.Layer.TOP)
+        Layer.set_anchor(self.win, Layer.Edge.BOTTOM, True)
+        Layer.set_exclusive_zone(self.win, -1)          # at the very edge, whatever reserves space there
+        # The keyboard: only on the "Add new entry" page (see set_adding)
+        Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
+
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120,
+                               vhomogeneous=False, interpolate_size=True)
+        self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=WIDTH)
+        self.box.add_css_class("launcher-box")
+        self.box.append(self.stack)
+        self.revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_UP,
+                                     transition_duration=SLIDE_MS, child=self.box)
+        self.revealer.connect("notify::child-revealed", self.on_revealed)
+        strip = Gtk.Box(width_request=WIDTH)
+        strip.add_css_class("launcher-strip")
+        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        outer.append(self.revealer)
+        outer.append(strip)
+        self.win.set_child(outer)
+
+        motion = Gtk.EventControllerMotion()
+        motion.connect("enter", self.on_enter)
+        motion.connect("leave", self.on_leave)
+        self.win.add_controller(motion)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.on_key)
+        self.win.add_controller(keys)
+
+        self.base = Gtk.CssProvider()
+        self.base.load_from_string(BASE_CSS)
+        self.colours = Gtk.CssProvider()
+        self.css_stamp = None
+        display = self.win.get_display()
+        Gtk.StyleContext.add_provider_for_display(display, self.base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_display(display, self.colours, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+
+        self.show_source = self.hide_source = 0
+        self.adding = False                 # the "Add new entry" page: stays up without the pointer
+        self.inside = False                 # the pointer is on it
+        self.entries = []
+        self.entries_stamp = None
+        self.apps = None                    # installed apps, read when first needed
+        self.build_list()
+        self.win.set_visible(True)
+
+    # ---- showing and hiding --------------------------------------------------
+    def on_enter(self, *_):
+        self.inside = True
+        self.cancel("hide_source")
+        if not self.revealer.get_reveal_child() and not self.show_source:
+            self.show_source = GLib.timeout_add(SHOW_AFTER_MS, self.reveal)
+
+    def on_leave(self, *_):
+        self.inside = False
+        self.cancel("show_source")
+        self.hide_later()
+
+    def hide_later(self):
+        if self.revealer.get_reveal_child() and not self.adding and not self.hide_source:
+            self.hide_source = GLib.timeout_add(HIDE_AFTER_MS, self.conceal)
+
+    def on_key(self, _ctl, keyval, *_):
+        if keyval == Gdk.KEY_Escape:
+            if self.adding:
+                self.build_list()
+            else:
+                self.conceal()
+            return True
+        return False
+
+    def cancel(self, name):
+        if getattr(self, name):
+            GLib.source_remove(getattr(self, name))
+            setattr(self, name, 0)
+
+    def reveal(self):
+        self.show_source = 0
+        self.load_colours()
+        if self.entries_changed():
+            self.build_list()
+        self.revealer.set_reveal_child(True)
+        return False
+
+    def conceal(self):
+        self.hide_source = 0
+        self.cancel("show_source")
+        self.revealer.set_reveal_child(False)
+        return False
+
+    def on_revealed(self, *_):
+        if not self.revealer.get_child_revealed() and not self.revealer.get_reveal_child():
+            if self.adding:
+                self.build_list()
+            self.win.set_focus(None)
+
+    def load_colours(self):
+        try:
+            stamp = os.stat(CSS).st_mtime_ns
+        except OSError:
+            return
+        if stamp != self.css_stamp:
+            self.css_stamp = stamp
+            self.colours.load_from_path(CSS)
+
+    def entries_changed(self):
+        try:
+            stamp = os.stat(ENTRIES).st_mtime_ns
+        except OSError:
+            stamp = None
+        return stamp != self.entries_stamp
+
+    # ---- pages -----------------------------------------------------------------
+    def set_adding(self, adding):
+        """The "Add new entry" page takes the keyboard (for typing, and Escape)
+        until it's left; the list never does, or a window would lose it to an
+        invisible strip."""
+        self.adding = adding
+        Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.EXCLUSIVE if adding else Layer.KeyboardMode.NONE)
+
+    def set_page(self, page):
+        old = self.stack.get_visible_child()
+        self.stack.add_child(page)
+        self.stack.set_visible_child(page)
+        if old:
+            GLib.timeout_add(200, lambda: (old.get_parent() and self.stack.remove(old)) and False)
+
+    def build_list(self):
+        """The entries, then "Add new entry"."""
+        if self.adding:
+            self.set_adding(False)
+        self.entries = load_entries()
+        try:
+            self.entries_stamp = os.stat(ENTRIES).st_mtime_ns
+        except OSError:
+            self.entries_stamp = None
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        for i, entry in enumerate(self.entries):
+            page.append(self.entry_row(i, entry))
+        if self.entries:
+            page.append(Gtk.Separator())
+        add = Gtk.Button(child=label("+  Add new entry"))
+        add.add_css_class("launcher-add")
+        add.connect("clicked", lambda *_: self.build_add())
+        page.append(add)
+        self.set_page(page)
+        if not self.inside:                 # back from adding, the pointer elsewhere
+            self.hide_later()
+
+    def entry_row(self, i, entry):
+        """A button that starts it; a right click turns it into Remove / Keep."""
+        row = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=100)
+        button = Gtk.Button(child=label(entry["name"]))
+        button.connect("clicked", lambda *_: (self.conceal(), launch(entry)))
+        right = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
+        right.connect("pressed", lambda *_: row.set_visible_child_name("confirm"))
+        button.add_controller(right)
+        row.add_named(button, "entry")
+
+        confirm = Gtk.Box(homogeneous=True)
+        remove = Gtk.Button(child=label(f"Remove {entry['name']}"))
+        remove.add_css_class("launcher-remove")
+        remove.connect("clicked", lambda *_: self.remove(i))
+        keep = Gtk.Button(child=label("Keep"))
+        keep.connect("clicked", lambda *_: row.set_visible_child_name("entry"))
+        confirm.append(remove)
+        confirm.append(keep)
+        row.add_named(confirm, "confirm")
+        return row
+
+    def remove(self, i):
+        entries = load_entries()
+        if 0 <= i < len(entries) and entries[i] == self.entries[i]:
+            del entries[i]
+            save_entries(entries)
+        self.build_list()
+
+    def add(self, entry):
+        entries = load_entries()
+        entries.append(entry)
+        save_entries(entries)
+        self.build_list()
+
+    def installed_apps(self):
+        if self.apps is None:
+            seen, self.apps = set(), []
+            for info in Gio.AppInfo.get_all():
+                if not info.should_show() or not info.get_id() or info.get_id() in seen:
+                    continue
+                seen.add(info.get_id())
+                self.apps.append((info.get_display_name() or info.get_name(), info.get_id()))
+            self.apps.sort(key=lambda a: a[0].casefold())
+        return self.apps
+
+    def build_add(self):
+        """An installed app (search, click), or a name and a command."""
+        self.set_adding(True)
+        self.cancel("hide_source")
+        self.apps = None                    # newly installed ones too
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page.append(label("Add new entry", "launcher-title"))
+
+        search = Gtk.SearchEntry(placeholder_text="Search installed apps")
+        page.append(search)
+        apps = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=True)
+        apps.add_css_class("launcher-apps")
+        for name, app_id in self.installed_apps():
+            row = Gtk.ListBoxRow(child=label(name, xalign=0))
+            row.app = (name, app_id)
+            apps.append(row)
+        query = [""]
+        apps.set_filter_func(lambda row: query[0] in row.app[0].casefold())
+        apps.connect("row-activated", lambda _l, row: self.add({"name": row.app[0], "app": row.app[1]}))
+
+        def searched(*_):
+            query[0] = search.get_text().strip().casefold()
+            apps.invalidate_filter()
+        search.connect("search-changed", searched)
+        search.connect("activate", lambda *_: next(
+            (self.add({"name": r.app[0], "app": r.app[1]}) for r in iter_rows(apps) if r.get_child_visible()), None))
+        scroll = Gtk.ScrolledWindow(child=apps, hscrollbar_policy=Gtk.PolicyType.NEVER,
+                                    min_content_height=260, max_content_height=260)
+        page.append(scroll)
+
+        page.append(Gtk.Separator())
+        page.append(label("Or a command of your own", "launcher-hint", xalign=0))
+        name = Gtk.Entry(placeholder_text="Name")
+        command = Gtk.Entry(placeholder_text="Command, e.g. foot -e btop")
+        page.append(name)
+        page.append(command)
+
+        def custom(*_):
+            n, c = name.get_text().strip(), command.get_text().strip()
+            if n and c:
+                self.add({"name": n, "command": c})
+            elif not n:
+                name.grab_focus()
+            else:
+                command.grab_focus()
+        name.connect("activate", lambda *_: command.grab_focus())
+        command.connect("activate", custom)
+        buttons = Gtk.Box(homogeneous=True)
+        cancel = Gtk.Button(child=label("Cancel"))
+        cancel.add_css_class("launcher-small")
+        cancel.connect("clicked", lambda *_: self.build_list())
+        ok = Gtk.Button(child=label("Add"))
+        ok.add_css_class("launcher-small")
+        ok.connect("clicked", custom)
+        buttons.append(cancel)
+        buttons.append(ok)
+        page.append(buttons)
+        self.set_page(page)
+        search.grab_focus()
+
+
+def iter_rows(listbox):
+    row = listbox.get_first_child()
+    while row:
+        yield row
+        row = row.get_next_sibling()
+
+
+def main():
+    app = Gtk.Application(application_id="org.mbp.Launcher")
+
+    def activate(app):
+        if getattr(app, "launcher", None):
+            return
+        app.launcher = Launcher(app)
+        app.hold()
+    app.connect("activate", activate)
+    app.run([])
+
+
+if __name__ == "__main__":
+    main()

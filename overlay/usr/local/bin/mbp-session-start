@@ -52,6 +52,9 @@ bg mbp-nightlight start
 sock="${XDG_RUNTIME_DIR:-/tmp}/wob.sock"
 rm -f "$sock" && mkfifo "$sock" && bg mbp-osd-popup     # (wob on machines with 4 GB or less)
 
+# The app launcher: the pointer at the bottom edge, near the middle, raises it
+bg mbp-launcher
+
 # Lock, screen off and suspend when idle (times from the desktop settings)
 bg mbp-idle
 

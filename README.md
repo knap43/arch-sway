@@ -212,6 +212,13 @@ Focus follows the mouse pointer, displays 1080p or taller are scaled 1.5× and b
 Helper scripts live in `/usr/local/bin/mbp-*`. The default wallpaper is
 `/usr/share/backgrounds/mbp/gruvbox-lain.jpg` (the Gruvbox theme's).
 
+**The app launcher** (`mbp-launcher`) rises from the bottom of the screen, as macOS's dock, when the
+pointer rests on the bottom edge near the middle: a list of apps' names, large enough for the mouse;
+a click starts one, and it goes away when the pointer leaves it. *Add new entry*, at the foot of the
+list, adds an installed app (search, then click) or any command under a name of your own; a right click
+on an entry offers to remove it. It starts empty; the entries live in `~/.config/mbp/launcher.json`.
+It stays under fullscreen windows.
+
 **Themes** (⌘ T, or *Settings* → Appearance → Theme) set the colours of the terminal, the menus (fuzzel)
 and the bar, the accent colour and the wallpaper together: *Gruvbox*, the default, uses the
 [Gruvbox](https://github.com/morhetz/gruvbox) dark palette, a warm sand (`cdbf9c`) as the accent and a
