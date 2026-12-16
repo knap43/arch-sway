@@ -85,7 +85,7 @@ ACTIONS = [
     Action("cycle_windows", "Windows", "Cycle through every window", ["Mod+Shift+Tab"],
            "exec sway-cycle-windows", None),
     Action("overview", "Windows", "Overview of the workspaces", ["Mod+space"], None, "toggleworkspaceoverview,occupied"),
-    Action("window_overview", "Windows", "Overview of this workspace's windows", [], None, "toggleoverview"),
+    Action("window_overview", "Windows", "Overview of this workspace's windows", ["Mod+Shift+q"], None, "toggleoverview"),
     Action("scratchpad_move", "Windows", "Stash the window (scratchpad), or bring a shown one back out",
            ["Mod+Shift+m"], "exec mbp-layout stash", "stash"),
     Action("scratchpad_show", "Windows", "Show stashed windows", ["Mod+m"], "scratchpad show", "toggle_scratchpad"),
