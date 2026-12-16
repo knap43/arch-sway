@@ -213,7 +213,7 @@ Helper scripts live in `/usr/local/bin/mbp-*`. The default wallpaper is
 `/usr/share/backgrounds/mbp/gruvbox-lain.jpg` (the Gruvbox theme's).
 
 **The app launcher** (`mbp-launcher`) rises from the bottom of the screen, as macOS's dock, when the
-pointer rests on the bottom edge near the middle: a list of apps' names, large enough for the mouse;
+pointer rests on the bottom edge of any screen near the middle: a list of apps' names, large enough for the mouse;
 a click starts one, and it goes away when the pointer leaves it. *Add new entry*, at the foot of the
 list, adds an installed app (search, then click) or any command under a name of your own; a right click
 on an entry offers to remove it. It starts empty; the entries live in `~/.config/mbp/launcher.json`.
