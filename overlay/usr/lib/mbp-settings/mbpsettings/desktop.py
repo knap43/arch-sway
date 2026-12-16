@@ -3,7 +3,7 @@ notifications."""
 import json
 import os
 
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from .common import (action_row, button, combo_row, compositor, entry_row, group, page, run, run_async,
                      scale_row, spawn, spin_row, switch_row)
@@ -75,6 +75,7 @@ def appearance(win, conf):
     g.add(combo_row(conf, "TEXT_SCALE", {"0.9": "Smaller", "1": "Normal", "1.1": "Larger",
                                          "1.25": "Large", "1.5": "Largest"}, "Text size",
                     "GTK applications"))
+    g.add(font_row(conf))
     g.add(theme_row(win, conf))
     g.add(accent_row(win, conf))
     g.add(colour_row(conf, "BG_COLOUR", "background", "Background colour",
@@ -249,6 +250,39 @@ def hex_of(c):
 def colour_button(title):
     return Gtk.ColorDialogButton(dialog=Gtk.ColorDialog(title=title, with_alpha=False),
                                  valign=Gtk.Align.CENTER)
+
+
+DEFAULT_FONT = "JetBrains Mono"
+
+
+def font_row(conf):
+    """Any installed font family (its size: Text size)."""
+    row = Adw.ActionRow(title="Font",
+                        subtitle="Applications, the bar, menus, notifications, the lock screen and the app launcher;"
+                                 " the terminal keeps its own")
+    dialog = Gtk.FontDialog(title="Font")
+    pick = Gtk.FontDialogButton(dialog=dialog, level=Gtk.FontLevel.FAMILY, valign=Gtk.Align.CENTER,
+                                use_font=True)
+    reset = button(icon="edit-undo-symbolic", tooltip=f"Back to {DEFAULT_FONT}",
+                   on_click=lambda: conf.set("FONT", DEFAULT_FONT))
+    busy = []
+
+    def show(*_):
+        busy.append(1)
+        pick.set_font_desc(Pango.FontDescription.from_string(conf.get("FONT") or DEFAULT_FONT))
+        reset.set_visible(conf.get("FONT") not in ("", DEFAULT_FONT))
+        busy.pop()
+
+    def picked(b, _):
+        desc = b.get_font_desc()
+        if not busy and desc and desc.get_family() and not conf.set("FONT", desc.get_family()):
+            show()                      # refused (mbp-conf said why): back to the one in use
+    pick.connect("notify::font-desc", picked)
+    row.add_suffix(reset)
+    row.add_suffix(pick)
+    conf.on_change("FONT", show)
+    show()
+    return row
 
 
 def colour_row(conf, key, which, title, subtitle):

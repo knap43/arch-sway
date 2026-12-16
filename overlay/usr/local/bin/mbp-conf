@@ -168,6 +168,9 @@ SCHEMA = [
     ("THEME", "Appearance", "Light or dark", "choice", "dark", ["dark", "light"],
      "Applications, and the theme's own light or dark version: terminal, bar, menus, Thunar."),
     ("TEXT_SCALE", "Appearance", "Text size", "choice", "1", ["0.9", "1", "1.1", "1.25", "1.5"], "GTK applications."),
+    ("FONT", "Appearance", "Font", "text", "JetBrains Mono", r"[^\x00-\x1f\"\\;{}:,]{1,80}",
+     "A font family: GTK applications, the bar, menus, notifications, the lock screen and the app launcher"
+     " (the terminal keeps its own)."),
     ("COLOUR_THEME", "Appearance", "Theme", "choice", "gruvbox", list(THEMES),
      "Terminal colours, accent colour and wallpaper together (Mod+T switches)."),
     ("ACCENT", "Appearance", "Accent colour", "text", "gruvbox",
@@ -576,7 +579,8 @@ def fuzzel_colours(v):
     # The background is as see-through as the terminal's (Settings → Appearance)
     alpha = {k: "ff" for k in colours}
     alpha["background"] = f"{round(float(v['TERMINAL_OPACITY']) * 255):02x}"
-    return "\n".join([f"# {HEADER}", "[colors]"] + [f"{k}={c}{alpha[k]}" for k, c in colours.items()]) + "\n"
+    return "\n".join([f"# {HEADER}", "[main]", f"font={v['FONT']}:size=11", "[colors]"]
+                     + [f"{k}={c}{alpha[k]}" for k, c in colours.items()]) + "\n"
 
 
 def sway_vars(v):
@@ -765,6 +769,7 @@ def mango_conf(v):
               # windows move left and right with ⌘⇧ Z / X
               *(["bind=SUPER+SHIFT,h,move_floating,left", "bind=SUPER+SHIFT,l,move_floating,right"]
                 if mango_release("0.19.15-7") else []),
+              f"tab_bar_decorate_font_desc={v['FONT']} 10",
               f"tab_bar_decorate_focus_bg_color=0x{bg}ff",
               f"tab_bar_decorate_focus_fg_color=0x{fg}ff",
               f"mouse_accel_speed={accel(v)}", f"trackpad_accel_speed={accel(v)}",
@@ -807,7 +812,9 @@ def waybar_css(v):
             + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n"
             + f"@define-color bar_line #{t['line']};\n"
             + f"@define-color accent_dim #{accent_dim(v)};\n"
-            + f"@define-color tooltip_bg alpha(#{t['background']}, {popup_opacity(v)});\n")
+            + f"@define-color tooltip_bg alpha(#{t['background']}, {popup_opacity(v)});\n"
+            # Settings' font, over style.css's (a more specific selector: this file comes first)
+            + f'window#waybar *, tooltip * {{ font-family: "{v["FONT"]}", "Symbols Nerd Font", monospace; }}\n')
 
 
 ISLAND_PAD = 3                        # px above and below the modules in an island
@@ -859,6 +866,7 @@ def wob_ini(v):
             f"border_color = {acc}ff\nbackground_color = {t['background']}ff\nbar_color = {acc}ff\n")
 
 
+GTK_FONT_SIZE = 11                    # pt: the font's size in GTK; Text size scales it
 OSD_SHADOW_ROOM = 32                  # px around the popup for its shadow
 OSD_SHADOW = "0 8px 20px alpha(black, 0.65)"
 
@@ -885,6 +893,7 @@ def launcher_css(v):
     shadow = (f" margin: {OSD_SHADOW_ROOM}px; box-shadow: {OSD_SHADOW};"
               if on(v, "SHADOWS") and flavour() == "mango" else "")
     return (f"/* {HEADER} */\n"
+            f'window.launcher {{ font-family: "{v["FONT"]}", monospace; }}\n'
             f".launcher-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
             f"color: #{t['foreground']}; border: 2px solid #{acc};{shadow} }}\n"
             f".launcher-box button:hover, .launcher-box list row:hover {{ background-color: #{acc}; color: #{on_acc}; }}\n"
@@ -896,7 +905,7 @@ def launcher_css(v):
 def mako_conf(v):
     timeout = int(v["NOTIFY_TIMEOUT"]) * 1000
     t = theme(v)
-    return "\n".join([f"# {HEADER}", f"default-timeout={timeout}", f"anchor={v['NOTIFY_POSITION']}",
+    return "\n".join([f"# {HEADER}", f"font={v['FONT']} 10", f"default-timeout={timeout}", f"anchor={v['NOTIFY_POSITION']}",
                       f"background-color=#{t['background']}", f"text-color=#{t['foreground']}",
                       f"border-color=#{accent(v)[0]}", "", "[mode=do-not-disturb]", "invisible=1"]) + "\n"
 
@@ -910,10 +919,12 @@ def gtk_settings(v):
     except OSError:
         lines = ["[Settings]"]
     lines = [l for l in lines if not l.startswith(("gtk-application-prefer-dark-theme", "gtk-icon-theme-name",
-                                                    "gtk-cursor-theme-name", "gtk-cursor-theme-size"))]
+                                                    "gtk-cursor-theme-name", "gtk-cursor-theme-size",
+                                                    "gtk-font-name"))]
     at = 1 if lines and lines[0].startswith("[") else 0
     lines[at:at] = [f"gtk-application-prefer-dark-theme={dark}", f"gtk-icon-theme-name={icon_theme(v)}",
-                    f"gtk-cursor-theme-name={pointer_theme(v)}", f"gtk-cursor-theme-size={POINTER_SIZE}"]
+                    f"gtk-cursor-theme-name={pointer_theme(v)}", f"gtk-cursor-theme-size={POINTER_SIZE}",
+                    f"gtk-font-name={v['FONT']} {GTK_FONT_SIZE}"]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:
         f.write("\n".join(lines) + "\n")
@@ -1291,6 +1302,7 @@ def gsettings(v):
     quiet("gsettings", "set", iface, "color-scheme", "prefer-dark" if v["THEME"] == "dark" else "default")
     quiet("gsettings", "set", iface, "gtk-theme", "Adwaita")
     quiet("gsettings", "set", iface, "text-scaling-factor", v["TEXT_SCALE"])
+    quiet("gsettings", "set", iface, "font-name", f"{v['FONT']} {GTK_FONT_SIZE}")
     quiet("gsettings", "set", iface, "cursor-theme", pointer_theme(v))
     quiet("gsettings", "set", iface, "cursor-size", str(POINTER_SIZE))
 
@@ -1352,7 +1364,7 @@ window {{
     background-position: center;
     background-repeat: no-repeat;
 }}
-* {{ font-family: "JetBrains Mono", monospace; border-radius: 0; box-shadow: none; text-shadow: none; }}
+* {{ font-family: "{v['FONT']}", monospace; border-radius: 0; box-shadow: none; text-shadow: none; }}
 #clock-label {{ font-size: 72px; color: #eeeeee; {shadow} }}
 #date-label {{ font-size: 16px; color: #dddddd; {shadow} }}
 #input-field {{

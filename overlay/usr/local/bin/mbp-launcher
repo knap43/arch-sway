@@ -21,13 +21,16 @@ CONFIG = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.expanduser("~/.c
 ENTRIES = os.path.join(CONFIG, "launcher.json")
 CSS = os.path.join(CONFIG, "generated", "launcher.css")
 LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
-WIDTH = 380                 # px: the list, and the strip at the bottom edge that raises it
+MIN_WIDTH = 200             # px: the list is as wide as its longest name, at least this,
+MAX_CHARS = 30              # and at most this many characters (longer ones end in …);
+ADD_WIDTH = 380             # px: the Add new entry page. The strip that raises it: as wide as the list
 STRIP = 6                   # px: the strip's height; it's painted 1% black: Mango passes the
                             # pointer to no surface that's wholly transparent
 SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
 SLIDE_MS = 180
 BASE_CSS = f"""
-window.launcher {{ background: none; font-family: "JetBrains Mono", monospace; }}   /* as foot and the bar */
+window.launcher {{ background: none; font-family: "JetBrains Mono", monospace; }}   /* launcher.css: Settings' font */
+.launcher-box {{ min-width: {MIN_WIDTH}px; }}
 .launcher-strip {{ min-height: {STRIP}px; background: alpha(black, 0.01); }}
 .launcher-box {{ padding: 6px 0; margin-bottom: 6px; border-radius: 0; }}
 .launcher-box button {{ border-radius: 0; border: none; box-shadow: none; background: none;
@@ -113,7 +116,10 @@ def launch(entry):
 
 
 def label(text, *classes, xalign=0.5):
-    l = Gtk.Label(label=text, xalign=xalign, ellipsize=Pango.EllipsizeMode.END)
+    l = Gtk.Label(label=text, xalign=xalign)
+    if len(text) > MAX_CHARS:           # (a limit makes a short one as wide as the limit)
+        l.set_ellipsize(Pango.EllipsizeMode.END)
+        l.set_max_width_chars(MAX_CHARS)
     for c in classes:
         l.add_css_class(c)
     return l
@@ -155,14 +161,14 @@ class Launcher:
         Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120,
-                               vhomogeneous=False, interpolate_size=True)
-        self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=WIDTH)
+                               vhomogeneous=False, hhomogeneous=False, interpolate_size=True)
+        self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.box.add_css_class("launcher-box")
         self.box.append(self.stack)
         self.revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_UP,
                                      transition_duration=SLIDE_MS, child=self.box)
         self.revealer.connect("notify::child-revealed", self.on_revealed)
-        strip = Gtk.Box(width_request=WIDTH)
+        strip = Gtk.Box()
         strip.add_css_class("launcher-strip")
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer.append(self.revealer)
@@ -281,7 +287,8 @@ class Launcher:
 
     def entry_row(self, i, entry):
         """A button that starts it; a right click turns it into Remove / Keep."""
-        row = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=100)
+        row = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=100,
+                        hhomogeneous=False, interpolate_size=True)   # the list's width: the names
         button = Gtk.Button(child=label(entry["name"]))
         button.connect("clicked", lambda *_: (self.conceal(), launch(entry)))
         right = Gtk.GestureClick(button=Gdk.BUTTON_SECONDARY)
@@ -290,7 +297,7 @@ class Launcher:
         row.add_named(button, "entry")
 
         confirm = Gtk.Box(homogeneous=True)
-        remove = Gtk.Button(child=label(f"Remove {entry['name']}"))
+        remove = Gtk.Button(child=label("Remove"))
         remove.add_css_class("launcher-remove")
         remove.connect("clicked", lambda *_: self.remove(i))
         keep = Gtk.Button(child=label("Keep"))
@@ -328,7 +335,7 @@ class Launcher:
         """An installed app (search, click), or a name and a command."""
         self.set_adding(True)
         self.apps = None                    # newly installed ones too
-        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=ADD_WIDTH)
         page.append(label("Add new entry", "launcher-title"))
 
         search = Gtk.SearchEntry(placeholder_text="Search installed apps")
