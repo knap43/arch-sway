@@ -22,7 +22,7 @@ ENTRIES = os.path.join(CONFIG, "launcher.json")
 CSS = os.path.join(CONFIG, "generated", "launcher.css")
 LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
 WIDTH = 380                 # px: the list, and the strip at the bottom edge that raises it
-STRIP = 20                  # px: the strip's height; it's painted 1% black: Mango passes the
+STRIP = 6                   # px: the strip's height; it's painted 1% black: Mango passes the
                             # pointer to no surface that's wholly transparent
 SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
 HIDE_AFTER_MS = 350         # the pointer has left it this long
