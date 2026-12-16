@@ -154,7 +154,7 @@ class Launcher:
         self.win.add_css_class("launcher")
         Layer.init_for_window(self.win)
         Layer.set_monitor(self.win, monitor)
-        Layer.set_namespace(self.win, "launcher")
+        Layer.set_namespace(self.win, "mbp-launcher")   # not fuzzel's default, "launcher"
         Layer.set_layer(self.win, Layer.Layer.TOP)
         Layer.set_anchor(self.win, Layer.Edge.BOTTOM, True)
         Layer.set_exclusive_zone(self.win, -1)          # at the very edge, whatever reserves space there

@@ -739,8 +739,9 @@ def mango_conf(v):
               # blur, which would fill that room too, nor behind an opaque one
               "layer_rule=layer_name:^osd$,no_shadow:1" +
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
-              # the app launcher (mbp-launcher) as the popup
-              "layer_rule=layer_name:^launcher$,no_shadow:1" +
+              # the app launcher (mbp-launcher) as the popup; not fuzzel, whose default
+              # namespace is "launcher": it gets the shadow
+              "layer_rule=layer_name:^mbp-launcher$,no_shadow:1" +
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
               # An opaque bar needs no blur behind it. Nor does one whose islands
               # have a shadow: Mango blurs behind every pixel that isn't fully
