@@ -217,7 +217,7 @@ and the bar, the accent colour and the wallpaper together: *Gruvbox*, the defaul
 [Gruvbox](https://github.com/morhetz/gruvbox) dark palette, a warm sand (`cdbf9c`) as the accent and a
 sepia, dithered Lain (`gruvbox-lain.jpg`; the hazy mountain lake, `gruvbox.jpg`, stays in Settings → Wallpaper);
 *Classic* is grey with a blue accent and `wallpaper.jpg`; *Everforest* uses the
-[Everforest](https://github.com/sainnhe/everforest) dark palette in the terminal, its green as the
+[Everforest](https://github.com/sainnhe/everforest) dark palette in the terminal, its text colour as the
 accent and a foggy forest (`/usr/share/backgrounds/mbp/everforest.jpg`). Menus and the bar change at once;
 terminals opened afterwards get the new colours; the accent and wallpaper can still be changed on their own. `mbp-conf theme NAME`
 does it from a shell. Each theme has a light version, used when Settings → Appearance is Light. Themes live in `THEMES` in `mbp-conf`. The fish prompt is `[$PWD]$`, set in

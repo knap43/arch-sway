@@ -9,9 +9,9 @@ Tether looks the same.
 ACCENTS = {"blue": ("#5e81ac", "#ffffff"), "teal": ("#88c0d0", "#1e1e1e"), "green": ("#a3be8c", "#1e1e1e"),
            "yellow": ("#ebcb8b", "#1e1e1e"), "orange": ("#d08770", "#1e1e1e"), "red": ("#bf616a", "#ffffff"),
            "purple": ("#b48ead", "#1e1e1e"), "grey": ("#6b6b6b", "#ffffff"),
-           "everforest": ("#a7c080", "#2d353b"), "gruvbox": ("#cdbf9c", "#282828")}
+           "everforest": ("#d3c6aa", "#2d353b"), "gruvbox": ("#cdbf9c", "#282828")}
 # A theme's own accent in its light version; mbp-conf has the same
-LIGHT_ACCENTS = {"gruvbox": ("#7c6f64", "#fbf1c7"), "everforest": ("#8da101", "#1e1e1e")}
+LIGHT_ACCENTS = {"gruvbox": ("#7c6f64", "#fbf1c7"), "everforest": ("#5c6a72", "#fdf6e3")}
 
 # Each theme names libadwaita's colours plus the few of our own (mbp_*) that
 # the rules below use, so the two themes differ only here.
