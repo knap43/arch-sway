@@ -32,7 +32,8 @@ BASE_CSS = f"""
 window.launcher {{ background: none; font-family: "JetBrains Mono", monospace; }}   /* launcher.css: Settings' font */
 .launcher-box {{ min-width: {MIN_WIDTH}px; }}
 .launcher-strip {{ min-height: {STRIP}px; background: alpha(black, 0.01); }}
-.launcher-box {{ padding: 6px 0; margin-bottom: 6px; border-radius: 0; }}
+.launcher-outer {{ min-height: {STRIP}px; }}
+.launcher-box {{ padding: 6px 0; margin-bottom: {STRIP + 6}px; border-radius: 0; }}  /* 6px above the strip */
 .launcher-box button {{ border-radius: 0; border: none; box-shadow: none; background: none;
     min-height: 46px; padding: 0 22px; font-size: 16px; color: inherit; outline: none; }}
 .launcher-box button:hover {{ background-color: alpha(currentColor, 0.12); }}
@@ -168,11 +169,13 @@ class Launcher:
         self.revealer = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_UP,
                                      transition_duration=SLIDE_MS, child=self.box)
         self.revealer.connect("notify::child-revealed", self.on_revealed)
-        strip = Gtk.Box()
+        # The strip lies over the revealer's foot rather than below it: the list
+        # slides out from the screen's very edge, not from the strip's top.
+        strip = Gtk.Box(valign=Gtk.Align.END)
         strip.add_css_class("launcher-strip")
-        outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        outer.append(self.revealer)
-        outer.append(strip)
+        outer = Gtk.Overlay(child=self.revealer)
+        outer.add_css_class("launcher-outer")
+        outer.add_overlay(strip)
         self.win.set_child(outer)
 
         motion = Gtk.EventControllerMotion()
