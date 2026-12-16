@@ -83,6 +83,8 @@ bindsym --to-code {
     $mod+Shift+space   focus mode_toggle
 }
 floating_modifier $mod normal
+# ⌘ and a click of the mouse wheel close the window under the pointer
+bindsym --whole-window $mod+button2 kill
 
 # ⌘+H J K L resize (narrower, taller, shorter, wider; hold to repeat), ⌘+arrows
 # focus, and Shift with either moves the window.

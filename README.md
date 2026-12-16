@@ -156,7 +156,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ Space / ⌘ Q | app launcher (Mango: ⌘ Q; ⌘ Space is the overview) |
 | ⌘ E / ⌘ B | Thunar / Zen Browser |
 | ⌘ V | clipboard history |
-| ⌘ W | close window |
+| ⌘ W, or ⌘ and a click of the mouse wheel | close window (the wheel: the one under the pointer) |
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |
 | ⌘ Z / ⌘ X or ⌘ ; / ⌘ ' | previous / next window or tab; add ⇧ to move the window left / right |
 | ⌘ F / ⌘ ⇧ F | fullscreen / floating |
