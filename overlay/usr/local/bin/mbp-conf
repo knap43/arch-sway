@@ -183,7 +183,7 @@ SCHEMA = [
      "The terminal's, the bar's and menus' text, as rrggbb; empty: the theme's."),
     ("BORDER_WIDTH", "Appearance", "Border width (px)", "int", "2", (0, 10), ""),
     ("BORDER_RING", "Appearance", "Double border", "choice", "off", ["off", "outside", "inside"],
-     "Mango: a second ring in the background colour, outside the accent border or between it and the window."),
+     "Mango: a second ring in the background colour, outside the accent border or between it and the window; the volume popup and the dock too."),
     ("BORDER_RING_WIDTH", "Appearance", "Double border: the second ring's width (px)", "int", "2", (1, 10),
      "Added to the border width."),
     ("GAPS", "Appearance", "Gaps (px)", "int", "10", (5, 40),
@@ -872,17 +872,49 @@ OSD_SHADOW_ROOM = 32                  # px around the popup for its shadow
 OSD_SHADOW = "0 8px 20px alpha(black, 0.65)"
 
 
+POPUP_BORDER = 2                      # px: the popups' accent border
+
+
+def popup_frame(v, keep_bottom=False):
+    """The GTK popups' (volume, launcher) border, as the windows': in the
+    accent colour, and with Double border (Mango) a second ring in the
+    background colour, outside it or inside it. The outer of the two is a
+    box-shadow's spread, drawn beyond the box, so the box has a margin to hold
+    it; with Shadows on (Mango), the shadow after it, in a margin that holds
+    both. keep_bottom: leave the bottom margin to the popup's own CSS (the
+    launcher: its room above the strip)."""
+    t, (acc, _) = theme(v), accent(v)
+    ring = v["BORDER_RING"] != "off" and flavour() == "mango" and mango_has_rings()
+    ring_px = int(v["BORDER_RING_WIDTH"])
+    if ring and v["BORDER_RING"] == "inside":
+        border, outer = f"{ring_px}px solid #{t['background']}", (POPUP_BORDER, acc)
+    elif ring:
+        border, outer = f"{POPUP_BORDER}px solid #{acc}", (ring_px, t["background"])
+    else:
+        border, outer = f"{POPUP_BORDER}px solid #{acc}", None
+    shadow = on(v, "SHADOWS") and flavour() == "mango"
+    shadows = ([f"0 0 0 {outer[0]}px #{outer[1]}"] if outer else []) + ([OSD_SHADOW] if shadow else [])
+    css = f" border: {border};"
+    if shadows:
+        css += f" box-shadow: {', '.join(shadows)};"
+    if shadow:
+        css += f" margin: {OSD_SHADOW_ROOM}px;"
+    elif outer and keep_bottom:
+        css += f" margin-top: {outer[0]}px; margin-left: {outer[0]}px; margin-right: {outer[0]}px;"
+    elif outer:
+        css += f" margin: {outer[0]}px;"
+    return css
+
+
 def osd_css(v):
     """The volume and brightness popup (mbp-osd-popup): the bar's colours and
     see-through background, the level in the accent colour, its border too;
     with Shadows on (Mango), a shadow GTK draws, with room for it
     around the box."""
     t, (acc, _) = theme(v), accent(v)
-    shadow = (f" margin: {OSD_SHADOW_ROOM}px; box-shadow: {OSD_SHADOW};"
-              if on(v, "SHADOWS") and flavour() == "mango" else "")
     return (f"/* {HEADER} */\n"
             f".osd-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
-            f"color: #{t['foreground']}; border: 2px solid #{acc};{shadow} }}\n"
+            f"color: #{t['foreground']};{popup_frame(v)} }}\n"
             f"levelbar.osd-bar trough {{ background-color: #{t['raised']}; }}\n"
             f"levelbar.osd-bar block.filled {{ background-color: #{acc}; }}\n")
 
@@ -891,12 +923,10 @@ def launcher_css(v):
     """The app launcher (mbp-launcher): the popup's box, border and shadow;
     the entry under the pointer in the accent colour."""
     t, (acc, on_acc) = theme(v), accent(v)
-    shadow = (f" margin: {OSD_SHADOW_ROOM}px; box-shadow: {OSD_SHADOW};"
-              if on(v, "SHADOWS") and flavour() == "mango" else "")
     return (f"/* {HEADER} */\n"
             f'window.launcher {{ font-family: "{v["FONT"]}", monospace; }}\n'
             f".launcher-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
-            f"color: #{t['foreground']}; border: 2px solid #{acc};{shadow} }}\n"
+            f"color: #{t['foreground']};{popup_frame(v, keep_bottom=True)} }}\n"
             f".launcher-box button:hover, .launcher-box list row:hover {{ background-color: #{acc}; color: #{on_acc}; }}\n"
             f".launcher-box entry {{ background-color: #{t['raised']}; color: #{t['foreground']}; }}\n"
             f".launcher-box .launcher-remove {{ color: #{t['urgent']}; }}\n"
