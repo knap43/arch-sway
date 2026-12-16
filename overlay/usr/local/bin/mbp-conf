@@ -183,7 +183,7 @@ SCHEMA = [
      "The terminal's, the bar's and menus' text, as rrggbb; empty: the theme's."),
     ("BORDER_WIDTH", "Appearance", "Border width (px)", "int", "2", (0, 10), ""),
     ("BORDER_RING", "Appearance", "Double border", "choice", "off", ["off", "outside", "inside"],
-     "Mango: a second ring in the background colour, outside the accent border or between it and the window; the volume popup and the dock too."),
+     "Mango: a second ring in the background colour, outside the accent border or between it and the window; the bar, menus, notifications, the volume popup and the dock too."),
     ("BORDER_RING_WIDTH", "Appearance", "Double border: the second ring's width (px)", "int", "2", (1, 10),
      "Added to the border width."),
     ("GAPS", "Appearance", "Gaps (px)", "int", "10", (5, 40),
@@ -740,9 +740,12 @@ def mango_conf(v):
               f"blur_params_num_passes={BLUR_LEVELS[v['BLUR_STRENGTH']]['mango'][1]}",
               f"shadows={1 if on(v, 'SHADOWS') else 0}",
               # and under menus (Mango leaves out the bar: it
-              # doesn't shadow what reserves screen space; notifications: none)
+              # doesn't shadow what reserves screen space)
               f"layer_shadows={1 if on(v, 'SHADOWS') else 0}",
-              "layer_rule=layer_name:^notifications$,no_shadow:1",   # but not mako's
+              # mako's: the shadow (Shadows) and the outer of its two rings (Double
+              # border); around its whole surface (see mako_conf)
+              "layer_rule=layer_name:^notifications$,no_shadow:0"
+              + (f",ring_px:{mako_rings(v)[1][0]},ring_color:0x{mako_rings(v)[1][1]}ff" if mako_rings(v)[1] else ""),
               # nor the popup's: it draws its own (osd.css), around its box; and no
               # blur, which would fill that room too, nor behind an opaque one
               "layer_rule=layer_name:^osd$,no_shadow:1" +
@@ -835,12 +838,20 @@ SHADOW_ROOM = 12                      # px below the islands for their shadow (a
 ISLAND_SHADOW = "0 2px 5px alpha(black, 0.45)"   # fades out within that room
 
 
+def island_rings(v):
+    """The islands' border and, with Double border, the ring around it:
+    popup_rings, the border as wide as the windows'."""
+    return popup_rings(v, mango_has_rings(), int(v["BORDER_WIDTH"]))
+
+
 def shadow_room(v):
     """Room below the islands for their shadow (Settings → Appearance →
-    Shadows, Mango): it overlaps the gap above the windows (the
-    bar's negative margin, waybar.jsonc), so it can't be more than the gap."""
+    Shadows, Mango) and their outer ring (Double border): it overlaps the gap
+    above the windows (the bar's negative margin, waybar.jsonc), so it can't
+    be more than the gap."""
     on_ = on(v, "SHADOWS") and flavour() == "mango"
-    return min(SHADOW_ROOM, int(v["GAPS"])) if on_ else 0
+    outer = island_rings(v)[1]
+    return min(max(SHADOW_ROOM if on_ else 0, outer[0] if outer else 0), int(v["GAPS"]))
 
 
 def waybar_islands_css(v):
@@ -850,14 +861,19 @@ def waybar_islands_css(v):
     goes inside them, so the current workspace's colour fills an island's
     height."""
     gap, room = int(v["GAPS"]), shadow_room(v)
+    # Double border: the outer ring a box-shadow's spread, in the gap around
+    # the island (and the room below it), before the shadow
+    inner, outer = island_rings(v)
+    shadows = ([f"0 0 0 {outer[0]}px #{outer[1]}"] if outer else []) + \
+              ([ISLAND_SHADOW] if on(v, "SHADOWS") and flavour() == "mango" else [])
     return (f"/* {HEADER} */\n"
             "window#waybar { background: transparent; }\n"
             "window#waybar .modules-left, window#waybar .modules-center, window#waybar .modules-right {\n"
             "    background: @bar_bg;\n"
-            f"    border: {v['BORDER_WIDTH']}px solid @accent;\n"
+            f"    border: {inner[0]}px solid #{inner[1]};\n"
             f"    border-radius: {v['ROUNDING']}px;\n"
             f"    margin: {gap}px {gap}px {room}px {gap}px;\n"
-            + (f"    box-shadow: {ISLAND_SHADOW};\n" if room else "") + "}\n"
+            + (f"    box-shadow: {', '.join(shadows)};\n" if shadows else "") + "}\n"
             # every module's own content (text, and the tray's icons), so the
             # tallest one grows too and the island with it
             f"window#waybar label, window#waybar #tray {{ padding-top: {ISLAND_PAD}px; padding-bottom: {ISLAND_PAD}px; }}\n")
@@ -884,22 +900,23 @@ OSD_SHADOW_ROOM = 32                  # px around the popup for its shadow
 OSD_SHADOW = "0 8px 20px alpha(black, 0.65)"
 
 
-POPUP_BORDER = 2                      # px: the popups' accent border
+POPUP_BORDER = 2                      # px: the popups' accent border (fuzzel's, mako's: their config)
 
 
-def popup_rings(v, ring_ok=True):
+def popup_rings(v, ring_ok=True, border=POPUP_BORDER):
     """The popups' two rings, as the windows' (Settings → Appearance → Double
     border, Mango): (inner, outer), each (px, rrggbb), the accent border and a
     ring in the background colour around it, or the other way round (inside);
-    outer None without one. ring_ok: what draws the outer ring is there."""
+    outer None without one. ring_ok: what draws the outer ring is there.
+    border: the accent border's width."""
     t, (acc, _) = theme(v), accent(v)
     ring = v["BORDER_RING"] != "off" and flavour() == "mango" and ring_ok
     ring_px = int(v["BORDER_RING_WIDTH"])
     if ring and v["BORDER_RING"] == "inside":
-        return (ring_px, t["background"]), (POPUP_BORDER, acc)
+        return (ring_px, t["background"]), (border, acc)
     if ring:
-        return (POPUP_BORDER, acc), (ring_px, t["background"])
-    return (POPUP_BORDER, acc), None
+        return (border, acc), (ring_px, t["background"])
+    return (border, acc), None
 
 
 def popup_frame(v, keep_bottom=False):
@@ -953,12 +970,23 @@ def launcher_css(v):
             f".launcher-box .launcher-remove:hover {{ background-color: #{t['urgent']}; color: #{t['background']}; }}\n")
 
 
+def mako_rings(v):
+    """mako's border, and the ring Mango draws around its surface (as
+    fuzzel_rings); mako's border keeps its width (mako/config)."""
+    return popup_rings(v, mango_release("0.19.15-12"))
+
+
 def mako_conf(v):
+    """Notifications. In Mango, its shadow and ring go around mako's whole
+    surface, so the notifications stack with no room between them, as one
+    card, and the room is outside it (outer-margin, a layer-shell margin)."""
     timeout = int(v["NOTIFY_TIMEOUT"]) * 1000
     t = theme(v)
+    stack = ["margin=0", "outer-margin=10"] if flavour() == "mango" else []
     return "\n".join([f"# {HEADER}", f"font={v['FONT']} 10", f"default-timeout={timeout}", f"anchor={v['NOTIFY_POSITION']}",
                       f"background-color=#{t['background']}", f"text-color=#{t['foreground']}",
-                      f"border-color=#{accent(v)[0]}", "", "[mode=do-not-disturb]", "invisible=1"]) + "\n"
+                      f"border-color=#{mako_rings(v)[0][1]}", *stack,
+                      "", "[mode=do-not-disturb]", "invisible=1"]) + "\n"
 
 
 def gtk_settings(v):
