@@ -119,11 +119,34 @@ def label(text, *classes, xalign=0.5):
     return l
 
 
+class Style:
+    """The base look and the generated colours, once for every screen's launcher."""
+    def __init__(self, display):
+        self.base = Gtk.CssProvider()
+        self.base.load_from_string(BASE_CSS)
+        self.colours = Gtk.CssProvider()
+        self.stamp = None
+        Gtk.StyleContext.add_provider_for_display(display, self.base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        Gtk.StyleContext.add_provider_for_display(display, self.colours, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+
+    def load(self):
+        try:
+            stamp = os.stat(CSS).st_mtime_ns
+        except OSError:
+            return
+        if stamp != self.stamp:
+            self.stamp = stamp
+            self.colours.load_from_path(CSS)
+
+
 class Launcher:
-    def __init__(self, app):
+    """One screen's: a strip along the middle of its bottom edge, and the list above it."""
+    def __init__(self, app, monitor, style):
+        self.style = style
         self.win = Gtk.Window(application=app, decorated=False, resizable=False)
         self.win.add_css_class("launcher")
         Layer.init_for_window(self.win)
+        Layer.set_monitor(self.win, monitor)
         Layer.set_namespace(self.win, "launcher")
         Layer.set_layer(self.win, Layer.Layer.TOP)
         Layer.set_anchor(self.win, Layer.Edge.BOTTOM, True)
@@ -153,14 +176,6 @@ class Launcher:
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.on_key)
         self.win.add_controller(keys)
-
-        self.base = Gtk.CssProvider()
-        self.base.load_from_string(BASE_CSS)
-        self.colours = Gtk.CssProvider()
-        self.css_stamp = None
-        display = self.win.get_display()
-        Gtk.StyleContext.add_provider_for_display(display, self.base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        Gtk.StyleContext.add_provider_for_display(display, self.colours, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
 
         self.show_source = self.hide_source = 0
         self.adding = False                 # the "Add new entry" page: stays up without the pointer
@@ -203,7 +218,7 @@ class Launcher:
 
     def reveal(self):
         self.show_source = 0
-        self.load_colours()
+        self.style.load()
         if self.entries_changed():
             self.build_list()
         self.revealer.set_reveal_child(True)
@@ -220,15 +235,6 @@ class Launcher:
             if self.adding:
                 self.build_list()
             self.win.set_focus(None)
-
-    def load_colours(self):
-        try:
-            stamp = os.stat(CSS).st_mtime_ns
-        except OSError:
-            return
-        if stamp != self.css_stamp:
-            self.css_stamp = stamp
-            self.colours.load_from_path(CSS)
 
     def entries_changed(self):
         try:
@@ -390,10 +396,20 @@ def iter_rows(listbox):
 def main():
     app = Gtk.Application(application_id="org.mbp.Launcher")
 
+    def screens(monitors, *_):
+        """A launcher on every screen; again whenever one is plugged in or out."""
+        for launcher in app.launchers:
+            launcher.win.destroy()
+        app.launchers = [Launcher(app, monitors.get_item(i), app.style) for i in range(monitors.get_n_items())]
+
     def activate(app):
-        if getattr(app, "launcher", None):
+        if hasattr(app, "launchers"):
             return
-        app.launcher = Launcher(app)
+        display = Gdk.Display.get_default()
+        app.style, app.launchers = Style(display), []
+        monitors = display.get_monitors()
+        monitors.connect("items-changed", screens)
+        screens(monitors)
         app.hold()
     app.connect("activate", activate)
     app.run([])
