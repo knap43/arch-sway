@@ -22,13 +22,14 @@ ENTRIES = os.path.join(CONFIG, "launcher.json")
 CSS = os.path.join(CONFIG, "generated", "launcher.css")
 LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
 WIDTH = 380                 # px: the list, and the strip at the bottom edge that raises it
-STRIP = 20                  # px: the strip's height (thinner ones, 2 and 6 px, Mango at fractional scales never puts the pointer in)
+STRIP = 20                  # px: the strip's height; it's painted 1% black: Mango passes the
+                            # pointer to no surface that's wholly transparent
 SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
 HIDE_AFTER_MS = 350         # the pointer has left it this long
 SLIDE_MS = 180
 BASE_CSS = f"""
 window.launcher {{ background: none; }}
-.launcher-strip {{ min-height: {STRIP}px; }}
+.launcher-strip {{ min-height: {STRIP}px; background: alpha(black, 0.01); }}
 .launcher-box {{ padding: 6px 0; margin-bottom: 6px; border-radius: 0; }}
 .launcher-box button {{ border-radius: 0; border: none; box-shadow: none; background: none;
     min-height: 46px; padding: 0 22px; font-size: 16px; color: inherit; outline: none; }}
