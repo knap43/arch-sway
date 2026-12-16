@@ -25,7 +25,6 @@ WIDTH = 380                 # px: the list, and the strip at the bottom edge tha
 STRIP = 6                   # px: the strip's height; it's painted 1% black: Mango passes the
                             # pointer to no surface that's wholly transparent
 SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
-HIDE_AFTER_MS = 350         # the pointer has left it this long
 SLIDE_MS = 180
 BASE_CSS = f"""
 window.launcher {{ background: none; }}
@@ -178,7 +177,7 @@ class Launcher:
         keys.connect("key-pressed", self.on_key)
         self.win.add_controller(keys)
 
-        self.show_source = self.hide_source = 0
+        self.show_source = 0
         self.adding = False                 # the "Add new entry" page: stays up without the pointer
         self.inside = False                 # the pointer is on it
         self.entries = []
@@ -190,18 +189,18 @@ class Launcher:
     # ---- showing and hiding --------------------------------------------------
     def on_enter(self, *_):
         self.inside = True
-        self.cancel("hide_source")
         if not self.revealer.get_reveal_child() and not self.show_source:
             self.show_source = GLib.timeout_add(SHOW_AFTER_MS, self.reveal)
 
     def on_leave(self, *_):
         self.inside = False
         self.cancel("show_source")
-        self.hide_later()
+        self.hide_now()
 
-    def hide_later(self):
-        if self.revealer.get_reveal_child() and not self.adding and not self.hide_source:
-            self.hide_source = GLib.timeout_add(HIDE_AFTER_MS, self.conceal)
+    def hide_now(self):
+        """The instant the pointer is off it (but not the Add new entry page)."""
+        if self.revealer.get_reveal_child() and not self.adding:
+            self.conceal()
 
     def on_key(self, _ctl, keyval, *_):
         if keyval == Gdk.KEY_Escape:
@@ -226,7 +225,6 @@ class Launcher:
         return False
 
     def conceal(self):
-        self.hide_source = 0
         self.cancel("show_source")
         self.revealer.set_reveal_child(False)
         return False
@@ -279,7 +277,7 @@ class Launcher:
         page.append(add)
         self.set_page(page)
         if not self.inside:                 # back from adding, the pointer elsewhere
-            self.hide_later()
+            self.hide_now()
 
     def entry_row(self, i, entry):
         """A button that starts it; a right click turns it into Remove / Keep."""
@@ -329,7 +327,6 @@ class Launcher:
     def build_add(self):
         """An installed app (search, click), or a name and a command."""
         self.set_adding(True)
-        self.cancel("hide_source")
         self.apps = None                    # newly installed ones too
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         page.append(label("Add new entry", "launcher-title"))
