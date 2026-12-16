@@ -27,7 +27,7 @@ STRIP = 6                   # px: the strip's height; it's painted 1% black: Man
 SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
 SLIDE_MS = 180
 BASE_CSS = f"""
-window.launcher {{ background: none; }}
+window.launcher {{ background: none; font-family: "JetBrains Mono", monospace; }}   /* as foot and the bar */
 .launcher-strip {{ min-height: {STRIP}px; background: alpha(black, 0.01); }}
 .launcher-box {{ padding: 6px 0; margin-bottom: 6px; border-radius: 0; }}
 .launcher-box button {{ border-radius: 0; border: none; box-shadow: none; background: none;
