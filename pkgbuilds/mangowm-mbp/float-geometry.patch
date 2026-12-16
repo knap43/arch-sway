@@ -1,0 +1,165 @@
+diff --git a/include/mango/manage/client.h b/include/mango/manage/client.h
+index a06a673..2eb0b5a 100644
+--- a/include/mango/manage/client.h
++++ b/include/mango/manage/client.h
+@@ -204,6 +204,10 @@ struct Client {
+ 	float focused_opacity;
+ 	float unfocused_opacity;
+ 	char oldmonname[128];
++	/* mbp: a floating window's place and size on the display it left as that
++	 * display went off, given back when it returns */
++	struct wlr_box oldmon_geom;
++	bool has_oldmon_geom;
+ 	int32_t no_blur;
+ 	float blur_opacity;
+ 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_toplevel;
+diff --git a/src/manage/client.c b/src/manage/client.c
+index c02f631..5be8429 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -1696,6 +1696,77 @@ void check_match_tag_floating_rule(Client *c, Monitor *mon) {
+ 	}
+ }
+ 
++/* mbp: the size a program's floating window opens at (mbp-layout): its fixed
++ * one from Settings → Windows (WINDOW_SIZES in ~/.config/mbp/settings.conf),
++ * else the size its last floating window had ($XDG_STATE_HOME/mbp/
++ * window-sizes.tsv: program, width, height). Mango sizes the window as it
++ * maps, where the daemon could only resize it once it was on screen. */
++static void mbp_size_file(char *path, size_t len, const char *env,
++						  const char *fallback, const char *name) {
++	const char *dir = getenv(env), *home = getenv("HOME");
++	if (dir && *dir)
++		snprintf(path, len, "%s/mbp/%s", dir, name);
++	else
++		snprintf(path, len, "%s/%s/mbp/%s", home ? home : "", fallback, name);
++}
++
++static bool mbp_remembered_size(const char *appid, int32_t *w, int32_t *h) {
++	char path[4096], line[4096], *value = NULL, *item, *save = NULL;
++	size_t n = appid ? strlen(appid) : 0;
++	bool found = false;
++	int iw, ih;
++	FILE *f;
++
++	if (!n || strcmp(appid, "broken") == 0)
++		return false;
++
++	mbp_size_file(path, sizeof(path), "XDG_CONFIG_HOME", ".config",
++				  "settings.conf");
++	if ((f = fopen(path, "r"))) {
++		while (fgets(line, sizeof(line), f)) {
++			char *s = line;
++			while (*s == ' ' || *s == '\t')
++				s++;
++			if (strncmp(s, "WINDOW_SIZES=", 13) == 0) {
++				free(value);
++				value = strdup(s + 13);
++			}
++		}
++		fclose(f);
++	}
++	for (item = value ? strtok_r(value, ",\n", &save) : NULL; item;
++		 item = strtok_r(NULL, ",\n", &save)) {
++		while (*item == ' ')
++			item++;
++		char *eq = strchr(item, '=');
++		if (eq && (size_t)(eq - item) == n && strncmp(item, appid, n) == 0 &&
++			sscanf(eq + 1, "%dx%d", &iw, &ih) == 2 && iw > 0 && ih > 0) {
++			*w = iw;
++			*h = ih;
++			found = true;
++		}
++	}
++	free(value);
++	if (found)
++		return true;
++
++	mbp_size_file(path, sizeof(path), "XDG_STATE_HOME", ".local/state",
++				  "window-sizes.tsv");
++	if ((f = fopen(path, "r"))) {
++		while (fgets(line, sizeof(line), f)) {
++			if (strncmp(line, appid, n) == 0 && line[n] == '\t' &&
++				sscanf(line + n + 1, "%d\t%d", &iw, &ih) == 2 && iw > 0 &&
++				ih > 0) {
++				*w = iw;
++				*h = ih;
++				found = true;
++			}
++		}
++		fclose(f);
++	}
++	return found;
++}
++
+ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
+ 	/* rule matching */
+ 	const char *appid, *title;
+@@ -1817,16 +1888,30 @@ void client_set_rules(Client *c, Monitor **rule_mon, uint32_t *rule_tags) {
+ 	if (mon)
+ 		set_size_per(mon, c, false);
+ 
++	/* mbp: a program's own window (no dialog: one with a parent or a fixed
++	 * size) floats at its remembered size, unless a rule sizes it */
++	int32_t mbp_w = 0, mbp_h = 0;
++	bool mbp_sized = !c->iscustomsize && !parent && !client_is_float_type(c) &&
++					 mbp_remembered_size(appid, &mbp_w, &mbp_h);
++
+ 	// if no geom rule hit and is normal winodw, use the center pos and record
+ 	// the hit size
+ 	if (!c->iscustompos &&
+ 		(!client_is_x11(c) || (c->geom.x == 0 && c->geom.y == 0))) {
+ 		struct wlr_box pending_center_geom =
+ 			c->iscustomsize ? c->float_geom : c->geom;
++		if (mbp_sized) {
++			pending_center_geom.width = mbp_w;
++			pending_center_geom.height = mbp_h;
++		}
+ 		c->float_geom = c->geom =
+ 			client_center_geometry(c, mon, pending_center_geom, 0, 0);
+ 	} else if (!c->iscustomsize) {
+ 		c->float_geom = c->geom;
++		if (mbp_sized) {
++			c->float_geom.width = mbp_w;
++			c->float_geom.height = mbp_h;
++		}
+ 	}
+ 
+ 	/*-----------------------apply rule action-------------------------*/
+diff --git a/src/manage/monitor.c b/src/manage/monitor.c
+index 1c15b2b..bb97b37 100644
+--- a/src/manage/monitor.c
++++ b/src/manage/monitor.c
+@@ -1025,6 +1025,14 @@ void monitor_close(Monitor *m) {
+ 
+ 	wl_list_for_each(c, &server.clients, link) {
+ 		if (c->mon == m) {
++			/* mbp: where a floating window was, for when this display comes
++			 * back (suspend switches it off): it would come back centred */
++			if (c->oldmonname[0] == '\0' ||
++				strcmp(c->oldmonname, m->wlr_output->name) == 0) {
++				c->oldmon_geom = c->isfloating ? c->geom : c->float_geom;
++				c->has_oldmon_geom = c->oldmon_geom.width > 0 &&
++									 c->oldmon_geom.height > 0;
++			}
+ 
+ 			if (server.selected_monitor == NULL) {
+ 				if (c->foreign_toplevel) {
+@@ -1194,6 +1202,17 @@ void handle_output_layout_change(struct wl_listener *listener, void *data) {
+ 			if (c->mon && c->mon != m && client_surface(c)->mapped &&
+ 				strcmp(c->oldmonname, m->wlr_output->name) == 0) {
+ 				client_change_mon(c, m);
++				/* mbp: back where it was, not centred */
++				if (c->has_oldmon_geom && c->mon == m) {
++					c->float_geom = c->oldmon_geom;
++					if (c->isfloating && !c->isfullscreen &&
++						!c->ismaximizescreen) {
++						c->geom = c->float_geom;
++						if (VISIBLEON(c, m))
++							resize(c, c->geom, (ResizeOpts){.interact = 1});
++					}
++				}
++				c->has_oldmon_geom = false;
+ 			}
+ 		}
+ 

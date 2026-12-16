@@ -369,7 +369,8 @@ pkgbuilds/               Arch packages with a patch of ours, built with the ISO 
   kew-mbp/               kew: Shift+Z, X, C, V switch views from the search too
   mangowm-mbp/           Mango: double borders (border_ring_px, _color, _inside); tells mbp-layout of resizes;
                          animated resizing of tiled windows, animations per layout; new windows next to the focused one;
-                         ⌘ ⇧ H J K L move a floating window; ⌘ ⇧ M stashes a window or brings it back
+                         ⌘ ⇧ H J K L move a floating window; ⌘ ⇧ M stashes a window or brings it back;
+                         floating windows stay put across suspend and open at their remembered size
   thunar-mbp/            Thunar: a folder opens with its top item selected
   yazi-mbp/              Yazi: square corners on every pop-up and plugin border
 overlay/                 files copied onto both builds' root filesystems
