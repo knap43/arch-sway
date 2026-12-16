@@ -1,0 +1,156 @@
+diff --git a/include/mango/animation/layer.h b/include/mango/animation/layer.h
+index 900109c..60ba3bc 100644
+--- a/include/mango/animation/layer.h
++++ b/include/mango/animation/layer.h
+@@ -11,6 +11,7 @@ void get_layer_target_geometry(LayerSurface *l, struct wlr_box *target_box);
+ void set_layer_dir_animaiton(LayerSurface *l, struct wlr_box *geo);
+ void layer_draw_shield(LayerSurface *l);
+ void layer_draw_shadow(LayerSurface *l);
++void layer_draw_ring(LayerSurface *l);
+ void layer_scene_buffer_apply_effect(struct wlr_scene_buffer *buffer,
+ 									 int32_t sx, int32_t sy, void *data);
+ void fadeout_layer_animation_next_tick(LayerSurface *l);
+diff --git a/include/mango/config/parse.h b/include/mango/config/parse.h
+index c972985..6d2867c 100644
+--- a/include/mango/config/parse.h
++++ b/include/mango/config/parse.h
+@@ -266,6 +266,9 @@ typedef struct {
+ 	int32_t no_blur;
+ 	int32_t no_animation;
+ 	int32_t no_shadow;
++	/* A ring drawn around the surface (mbp): its width, 0 for none, and colour */
++	int32_t ring_px;
++	float ring_color[4];
+ } ConfigLayerRule;
+ 
+ typedef struct {
+diff --git a/include/mango/manage/layer.h b/include/mango/manage/layer.h
+index 44e52fb..09e035d 100644
+--- a/include/mango/manage/layer.h
++++ b/include/mango/manage/layer.h
+@@ -16,6 +16,8 @@ typedef struct LayerSurface {
+ 	struct wlr_scene_tree *scene;
+ 	struct wlr_scene_tree *popups;
+ 	struct wlr_scene_shadow *shadow;
++	struct wlr_scene_rect *ring[4]; /* top, bottom, left, right; NULL: none */
++	int32_t ring_px;
+ 	struct wlr_scene_blur *blur;
+ 	struct wlr_scene_rect *shield;
+ 	struct wlr_scene_layer_surface_v1 *scene_layer;
+diff --git a/src/animation/layer.c b/src/animation/layer.c
+index 813c650..f034d86 100644
+--- a/src/animation/layer.c
++++ b/src/animation/layer.c
+@@ -247,6 +247,23 @@ void layer_draw_shield(LayerSurface *l) {
+ 	}
+ }
+ 
++void layer_draw_ring(LayerSurface *l) {
++	if (!l->mapped || !l->ring[0])
++		return;
++
++	int32_t width, height, r = l->ring_px;
++	layer_actual_size(l, &width, &height);
++
++	wlr_scene_node_set_position(&l->ring[0]->node, -r, -r);
++	wlr_scene_rect_set_size(l->ring[0], width + 2 * r, r);
++	wlr_scene_node_set_position(&l->ring[1]->node, -r, height);
++	wlr_scene_rect_set_size(l->ring[1], width + 2 * r, r);
++	wlr_scene_node_set_position(&l->ring[2]->node, -r, 0);
++	wlr_scene_rect_set_size(l->ring[2], r, height);
++	wlr_scene_node_set_position(&l->ring[3]->node, width, 0);
++	wlr_scene_rect_set_size(l->ring[3], r, height);
++}
++
+ void layer_draw_shadow(LayerSurface *l) {
+ 	if (!l->mapped || !l->shadow)
+ 		return;
+@@ -708,9 +725,11 @@ bool layer_draw_frame(LayerSurface *l) {
+ 		layer_animation_next_tick(l);
+ 		layer_draw_shield(l);
+ 		layer_draw_shadow(l);
++		layer_draw_ring(l);
+ 	} else {
+ 		layer_draw_shield(l);
+ 		layer_draw_shadow(l);
++		layer_draw_ring(l);
+ 		l->need_output_flush = false;
+ 	}
+ 	return true;
+diff --git a/src/config/option_defs.c b/src/config/option_defs.c
+index 716b11d..db053a6 100644
+--- a/src/config/option_defs.c
++++ b/src/config/option_defs.c
+@@ -1548,6 +1548,19 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
+ 					rule->no_animation = CLAMP_INT(atoi(val), 0, 1);
+ 				} else if (strcmp(key, "no_shadow") == 0) {
+ 					rule->no_shadow = CLAMP_INT(atoi(val), 0, 1);
++				} else if (strcmp(key, "ring_px") == 0) {
++					rule->ring_px = CLAMP_INT(atoi(val), 0, 50);
++				} else if (strcmp(key, "ring_color") == 0) {
++					int64_t color = parse_color(val);
++					if (color == -1) {
++						mango_error(false, WLR_ERROR,
++									"Invalid layer rule ring_color "
++									"format: \033[1m\033[31m%s\033[0m\n",
++									val);
++						parse_error = true;
++					} else {
++						convert_hex_to_rgba(rule->ring_color, color);
++					}
+ 				} else {
+ 					mango_error(false, WLR_ERROR,
+ 								"Unknown "
+diff --git a/src/manage/layer.c b/src/manage/layer.c
+index ddb55ff..3d5cb07 100644
+--- a/src/manage/layer.c
++++ b/src/manage/layer.c
+@@ -219,6 +219,8 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
+ 	l->shield_when_capture = false;
+ 	l->no_blur = 0;
+ 	l->shadow = NULL;
++	l->ring_px = 0;
++	float ring_color[4] = {0};
+ 	l->need_output_flush = true;
+ 	l->animation_type_open = ANIM_TYPE_UNSET;
+ 	l->animation_type_close = ANIM_TYPE_UNSET;
+@@ -233,6 +235,10 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
+ 			APPLY_INT_PROP(l, r, no_blur);
+ 			APPLY_INT_PROP(l, r, no_animation);
+ 			APPLY_INT_PROP(l, r, no_shadow);
++			if (r->ring_px > 0) {
++				l->ring_px = r->ring_px;
++				memcpy(ring_color, r->ring_color, sizeof(ring_color));
++			}
+ 			APPLY_INT_PROP(l, r, animation_type_open);
+ 			APPLY_INT_PROP(l, r, animation_type_close);
+ 		}
+@@ -246,6 +252,16 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
+ 	wlr_scene_node_lower_to_bottom(&l->shield->node);
+ 	wlr_scene_node_set_enabled(&l->shield->node, false);
+ 
++	// Initializes the ring (layer_rule ring_px), outside the surface: four
++	// sides, so a see-through surface doesn't show it behind itself.
++	for (int32_t i = 0; i < 4; i++) {
++		l->ring[i] = l->ring_px > 0
++						 ? wlr_scene_rect_create(l->scene, 0, 0, ring_color)
++						 : NULL;
++		if (l->ring[i])
++			wlr_scene_node_lower_to_bottom(&l->ring[i]->node);
++	}
++
+ 	// Initializes the shadow.
+ 	if (layer_surface->current.layer != ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM &&
+ 		layer_surface->current.layer != ZWLR_LAYER_SHELL_V1_LAYER_BACKGROUND) {
+@@ -617,5 +633,11 @@ void handle_layer_surface_unmap(struct wl_listener *listener, void *data) {
+ 		wlr_scene_node_destroy(&l->shadow->node);
+ 		l->shadow = NULL;
+ 	}
++	for (int32_t i = 0; i < 4; i++) {
++		if (l->ring[i]) {
++			wlr_scene_node_destroy(&l->ring[i]->node);
++			l->ring[i] = NULL;
++		}
++	}
+ 	l->being_unmapped = false;
+ }

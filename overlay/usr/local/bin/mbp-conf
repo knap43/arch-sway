@@ -567,6 +567,13 @@ def write_yazi_flavour(v):
             f.write(YAZI_THEME)
 
 
+def fuzzel_rings(v):
+    """fuzzel's border, and the ring Mango draws around it (layer_rule ring_px,
+    our Mango from 0.19.15-12): popup_rings. fuzzel's border keeps its width
+    (fuzzel.ini), so with the ring inside, that ring is as wide as it."""
+    return popup_rings(v, mango_release("0.19.15-12"))
+
+
 def fuzzel_colours(v):
     """The launcher and menus (fuzzel.ini includes this file): the theme's
     background (as see-through as the terminal) and text, the selection and
@@ -575,7 +582,8 @@ def fuzzel_colours(v):
     bg, fg = accent(v)
     colours = {"background": t["background"], "text": t["foreground"], "prompt": t["foreground"],
                "input": t["foreground"], "placeholder": t["dim"], "counter": t["dim"], "match": t["match"],
-               "selection": bg, "selection-text": fg, "selection-match": fg, "border": bg}
+               "selection": bg, "selection-text": fg, "selection-match": fg,
+               "border": fuzzel_rings(v)[0][1]}
     # The background is as see-through as the terminal's (Settings → Appearance)
     alpha = {k: "ff" for k in colours}
     alpha["background"] = f"{round(float(v['TERMINAL_OPACITY']) * 255):02x}"
@@ -743,6 +751,10 @@ def mango_conf(v):
               # namespace is "launcher": it gets the shadow
               "layer_rule=layer_name:^mbp-launcher$,no_shadow:1" +
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
+              # fuzzel (namespace "launcher"): the outer of its two rings (Double
+              # border), which fuzzel, drawing one border, can't
+              *([f"layer_rule=layer_name:^launcher$,ring_px:{fuzzel_rings(v)[1][0]},"
+                 f"ring_color:0x{fuzzel_rings(v)[1][1]}ff"] if fuzzel_rings(v)[1] else []),
               # An opaque bar needs no blur behind it. Nor does one whose islands
               # have a shadow: Mango blurs behind every pixel that isn't fully
               # transparent, the shadow's faint ones too (it has no alpha
@@ -875,6 +887,21 @@ OSD_SHADOW = "0 8px 20px alpha(black, 0.65)"
 POPUP_BORDER = 2                      # px: the popups' accent border
 
 
+def popup_rings(v, ring_ok=True):
+    """The popups' two rings, as the windows' (Settings → Appearance → Double
+    border, Mango): (inner, outer), each (px, rrggbb), the accent border and a
+    ring in the background colour around it, or the other way round (inside);
+    outer None without one. ring_ok: what draws the outer ring is there."""
+    t, (acc, _) = theme(v), accent(v)
+    ring = v["BORDER_RING"] != "off" and flavour() == "mango" and ring_ok
+    ring_px = int(v["BORDER_RING_WIDTH"])
+    if ring and v["BORDER_RING"] == "inside":
+        return (ring_px, t["background"]), (POPUP_BORDER, acc)
+    if ring:
+        return (POPUP_BORDER, acc), (ring_px, t["background"])
+    return (POPUP_BORDER, acc), None
+
+
 def popup_frame(v, keep_bottom=False):
     """The GTK popups' (volume, launcher) border, as the windows': in the
     accent colour, and with Double border (Mango) a second ring in the
@@ -883,15 +910,8 @@ def popup_frame(v, keep_bottom=False):
     it; with Shadows on (Mango), the shadow after it, in a margin that holds
     both. keep_bottom: leave the bottom margin to the popup's own CSS (the
     launcher: its room above the strip)."""
-    t, (acc, _) = theme(v), accent(v)
-    ring = v["BORDER_RING"] != "off" and flavour() == "mango" and mango_has_rings()
-    ring_px = int(v["BORDER_RING_WIDTH"])
-    if ring and v["BORDER_RING"] == "inside":
-        border, outer = f"{ring_px}px solid #{t['background']}", (POPUP_BORDER, acc)
-    elif ring:
-        border, outer = f"{POPUP_BORDER}px solid #{acc}", (ring_px, t["background"])
-    else:
-        border, outer = f"{POPUP_BORDER}px solid #{acc}", None
+    inner, outer = popup_rings(v, mango_has_rings())
+    border = f"{inner[0]}px solid #{inner[1]}"
     shadow = on(v, "SHADOWS") and flavour() == "mango"
     shadows = ([f"0 0 0 {outer[0]}px #{outer[1]}"] if outer else []) + ([OSD_SHADOW] if shadow else [])
     css = f" border: {border};"

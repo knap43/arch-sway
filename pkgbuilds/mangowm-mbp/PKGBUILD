@@ -1,4 +1,4 @@
-# Arch's mangowm (extra/mangowm, by Robin Candau), with nine patches:
+# Arch's mangowm (extra/mangowm, by Robin Candau), with ten patches:
 # - a double border. border_ring_px draws a second ring of border_ring_color
 #   over the border's outer edge (border_ring_inside=1: against the window
 #   instead), the rest of border_px keeping the focus/border colour.
@@ -28,12 +28,15 @@
 #   own floating window opens at its fixed size (Settings → Windows) or its
 #   last one (mbp-layout's window-sizes.tsv), not at its own size and then
 #   resized by the daemon a moment later.
+# - layer-ring: layer_rule's ring_px and ring_color draw a ring around a layer
+#   surface, outside it: fuzzel's menus get the double border so (mbp-conf),
+#   fuzzel itself drawing just one.
 # Built by ../make.sh; the installer and mbp-update put it in place of mangowm.
 
 pkgname=mangowm-mbp
 _name=mango
 pkgver=0.19.15
-pkgrel=11
+pkgrel=12
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
 arch=('x86_64')
@@ -54,7 +57,8 @@ source=("mangowm-${pkgver}.tar.gz::https://github.com/mangowm/mango/archive/refs
         "stash.patch"
         "dialog-ipc.patch"
         "move-diagonal.patch"
-        "float-geometry.patch")
+        "float-geometry.patch"
+        "layer-ring.patch")
 sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '6f364feaa98f2243bac3081708da614ee22f013dbf9b959e0ce7e6855af42091'
             '53837e1181e81f08d1a9b342e7b5a0044a62614f77808c13e9aed762e62b96b1'
@@ -64,7 +68,8 @@ sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             'd70f1d0899142bfe6bec3f489f784bd7ae6ec99656ef6375a76d23034abca810'
             '031de6ec11f70205b829d0deac37d628bb46f491097a7a0f86776f8630ec8ff4'
             '7ad3278040a03752205e1763ff6547925c0d01f0ad7fbbf08f93b694827739ef'
-            '212abf328d7b0029aac93929ea5e8cd262f9b30f877c38103657069790c15fdd')
+            '212abf328d7b0029aac93929ea5e8cd262f9b30f877c38103657069790c15fdd'
+            '6bc264b497a116f798de3fe1db89d0df0febda63984c5ca9b8185252d20251dc')
 
 prepare() {
 	cd "${_name}-${pkgver}"
@@ -77,6 +82,7 @@ prepare() {
 	patch -Np1 -i "${srcdir}/dialog-ipc.patch"
 	patch -Np1 -i "${srcdir}/move-diagonal.patch"
 	patch -Np1 -i "${srcdir}/float-geometry.patch"
+	patch -Np1 -i "${srcdir}/layer-ring.patch"
 }
 
 build() {
