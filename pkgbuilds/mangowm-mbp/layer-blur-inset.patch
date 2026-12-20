@@ -1,0 +1,98 @@
+diff --git a/include/mango/config/parse.h b/include/mango/config/parse.h
+index 6d2867c..d67da8d 100644
+--- a/include/mango/config/parse.h
++++ b/include/mango/config/parse.h
+@@ -269,6 +269,8 @@ typedef struct {
+ 	/* A ring drawn around the surface (mbp): its width, 0 for none, and colour */
+ 	int32_t ring_px;
+ 	float ring_color[4];
++	/* Blur only this far inside the surface's edges (mbp), 0 for all of it */
++	int32_t blur_inset;
+ } ConfigLayerRule;
+ 
+ typedef struct {
+diff --git a/include/mango/manage/layer.h b/include/mango/manage/layer.h
+index 09e035d..3cd8b5c 100644
+--- a/include/mango/manage/layer.h
++++ b/include/mango/manage/layer.h
+@@ -18,6 +18,7 @@ typedef struct LayerSurface {
+ 	struct wlr_scene_shadow *shadow;
+ 	struct wlr_scene_rect *ring[4]; /* top, bottom, left, right; NULL: none */
+ 	int32_t ring_px;
++	int32_t blur_inset;
+ 	struct wlr_scene_blur *blur;
+ 	struct wlr_scene_rect *shield;
+ 	struct wlr_scene_layer_surface_v1 *scene_layer;
+diff --git a/src/animation/layer.c b/src/animation/layer.c
+index f034d86..3a01f00 100644
+--- a/src/animation/layer.c
++++ b/src/animation/layer.c
+@@ -512,7 +512,8 @@ void layer_animation_next_tick(LayerSurface *l) {
+ 		.height = animated.height,
+ 	};
+ 
+-	if (config.blur && config.blur_layer && !l->no_blur && l->blur)
++	if (config.blur && config.blur_layer && !l->no_blur && l->blur &&
++		l->blur_inset == 0)
+ 		wlr_scene_blur_set_size(l->blur, l->animation.current.width,
+ 								l->animation.current.height);
+ 
+diff --git a/src/config/option_defs.c b/src/config/option_defs.c
+index db053a6..dd197a8 100644
+--- a/src/config/option_defs.c
++++ b/src/config/option_defs.c
+@@ -1550,6 +1550,8 @@ bool parse_option(Config *config, char *key, char *value, int line_number) {
+ 					rule->no_shadow = CLAMP_INT(atoi(val), 0, 1);
+ 				} else if (strcmp(key, "ring_px") == 0) {
+ 					rule->ring_px = CLAMP_INT(atoi(val), 0, 50);
++				} else if (strcmp(key, "blur_inset") == 0) {
++					rule->blur_inset = CLAMP_INT(atoi(val), 0, 500);
+ 				} else if (strcmp(key, "ring_color") == 0) {
+ 					int64_t color = parse_color(val);
+ 					if (color == -1) {
+diff --git a/src/manage/layer.c b/src/manage/layer.c
+index 3d5cb07..d2f3278 100644
+--- a/src/manage/layer.c
++++ b/src/manage/layer.c
+@@ -168,6 +168,24 @@ void iter_layer_scene_buffers(struct wlr_scene_buffer *buffer, int32_t sx,
+ 
+ 	LayerSurface *l = (LayerSurface *)user_data;
+ 
++	/* layer_rule blur_inset: a plain rectangle inside the surface, for one that
++	 * draws its own shadow around a box. The mask below would blur behind the
++	 * shadow too: it leaves out only what is wholly transparent. */
++	if (l->blur_inset > 0) {
++		int32_t width = l->geom.width - 2 * l->blur_inset;
++		int32_t height = l->geom.height - 2 * l->blur_inset;
++		bool show = width > 0 && height > 0;
++		wlr_scene_node_set_enabled(&l->blur->node, show);
++		if (!show)
++			return;
++		wlr_scene_node_set_position(&l->blur->node, l->blur_inset,
++									l->blur_inset);
++		wlr_scene_blur_set_size(l->blur, width, height);
++		wlr_scene_blur_set_should_only_blur_bottom_layer(
++			l->blur, layer_blur_uses_wallpaper(l));
++		return;
++	}
++
+ 	wlr_scene_node_set_enabled(&l->blur->node, true);
+ 	wlr_scene_blur_set_transparency_mask_source(l->blur, buffer);
+ 	wlr_scene_blur_set_size(l->blur, l->geom.width, l->geom.height);
+@@ -220,6 +238,7 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
+ 	l->no_blur = 0;
+ 	l->shadow = NULL;
+ 	l->ring_px = 0;
++	l->blur_inset = 0;
+ 	float ring_color[4] = {0};
+ 	l->need_output_flush = true;
+ 	l->animation_type_open = ANIM_TYPE_UNSET;
+@@ -235,6 +254,8 @@ void handle_layer_surface_map(struct wl_listener *listener, void *data) {
+ 			APPLY_INT_PROP(l, r, no_blur);
+ 			APPLY_INT_PROP(l, r, no_animation);
+ 			APPLY_INT_PROP(l, r, no_shadow);
++			if (r->blur_inset > 0)
++				l->blur_inset = r->blur_inset;
+ 			if (r->ring_px > 0) {
+ 				l->ring_px = r->ring_px;
+ 				memcpy(ring_color, r->ring_color, sizeof(ring_color));

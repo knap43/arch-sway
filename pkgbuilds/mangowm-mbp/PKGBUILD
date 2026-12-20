@@ -1,4 +1,4 @@
-# Arch's mangowm (extra/mangowm, by Robin Candau), with ten patches:
+# Arch's mangowm (extra/mangowm, by Robin Candau), with twelve patches:
 # - a double border. border_ring_px draws a second ring of border_ring_color
 #   over the border's outer edge (border_ring_inside=1: against the window
 #   instead), the rest of border_px keeping the focus/border colour.
@@ -31,12 +31,16 @@
 # - layer-ring: layer_rule's ring_px and ring_color draw a ring around a layer
 #   surface, outside it: fuzzel's menus get the double border so (mbp-conf),
 #   fuzzel itself drawing just one.
+# - border-blur: a focused window's blur goes under its border, not over it: at
+#   a fractional scale it's drawn up to 2 px too wide, and thinned the border.
+# - layer-blur-inset: layer_rule's blur_inset blurs only that far inside a layer
+#   surface's edges: behind the dock's box, not behind the shadow around it.
 # Built by ../make.sh; the installer and mbp-update put it in place of mangowm.
 
 pkgname=mangowm-mbp
 _name=mango
 pkgver=0.19.15
-pkgrel=12
+pkgrel=13
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
 arch=('x86_64')
@@ -58,7 +62,9 @@ source=("mangowm-${pkgver}.tar.gz::https://github.com/mangowm/mango/archive/refs
         "dialog-ipc.patch"
         "move-diagonal.patch"
         "float-geometry.patch"
-        "layer-ring.patch")
+        "layer-ring.patch"
+        "border-blur.patch"
+        "layer-blur-inset.patch")
 sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '6f364feaa98f2243bac3081708da614ee22f013dbf9b959e0ce7e6855af42091'
             '53837e1181e81f08d1a9b342e7b5a0044a62614f77808c13e9aed762e62b96b1'
@@ -69,7 +75,9 @@ sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '031de6ec11f70205b829d0deac37d628bb46f491097a7a0f86776f8630ec8ff4'
             '7ad3278040a03752205e1763ff6547925c0d01f0ad7fbbf08f93b694827739ef'
             '212abf328d7b0029aac93929ea5e8cd262f9b30f877c38103657069790c15fdd'
-            '6bc264b497a116f798de3fe1db89d0df0febda63984c5ca9b8185252d20251dc')
+            '6bc264b497a116f798de3fe1db89d0df0febda63984c5ca9b8185252d20251dc'
+            '41aeb2dcb69a7c70c1995a93fda951ef2f10a3f36d732a7132d7c794d7524f87'
+            'f86fccd9e1253d9fe7c3c1ae3143b016137786cd9908aeea2729ef61cd2ea87d')
 
 prepare() {
 	cd "${_name}-${pkgver}"
@@ -83,6 +91,8 @@ prepare() {
 	patch -Np1 -i "${srcdir}/move-diagonal.patch"
 	patch -Np1 -i "${srcdir}/float-geometry.patch"
 	patch -Np1 -i "${srcdir}/layer-ring.patch"
+	patch -Np1 -i "${srcdir}/border-blur.patch"
+	patch -Np1 -i "${srcdir}/layer-blur-inset.patch"
 }
 
 build() {

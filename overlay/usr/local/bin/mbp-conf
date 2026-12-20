@@ -752,8 +752,7 @@ def mango_conf(v):
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
               # the app launcher (mbp-launcher) as the popup; not fuzzel, whose default
               # namespace is "launcher": it gets the shadow
-              "layer_rule=layer_name:^mbp-launcher$,no_shadow:1" +
-              (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
+              "layer_rule=layer_name:^mbp-launcher$,no_shadow:1" + launcher_blur(v),
               # fuzzel (namespace "launcher"): the outer of its two rings (Double
               # border), which fuzzel, drawing one border, can't
               *([f"layer_rule=layer_name:^launcher$,ring_px:{fuzzel_rings(v)[1][0]},"
@@ -954,6 +953,20 @@ def osd_css(v):
             f"color: #{t['foreground']};{popup_frame(v)} }}\n"
             f"levelbar.osd-bar trough {{ background-color: #{t['raised']}; }}\n"
             f"levelbar.osd-bar block.filled {{ background-color: #{acc}; }}\n")
+
+
+def launcher_blur(v):
+    """The launcher's blur, for its layer_rule: none behind an opaque one; with
+    Shadows on, behind its box only, not the shadow around it (blur_inset, our
+    Mango's: as far in as the box's margin and border, see popup_frame, as the
+    blur can spill a pixel or two, which the border then covers)."""
+    if v["TERMINAL_OPACITY"] == "1":
+        return ",no_blur:1"
+    if not on(v, "SHADOWS"):
+        return ""
+    if not mango_release("0.19.15-13"):
+        return ",no_blur:1"
+    return f",blur_inset:{OSD_SHADOW_ROOM + popup_rings(v, mango_has_rings())[0][0]}"
 
 
 def launcher_css(v):

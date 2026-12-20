@@ -1,0 +1,16 @@
+diff --git a/src/animation/client.c b/src/animation/client.c
+index 92117b6..8937191 100644
+--- a/src/animation/client.c
++++ b/src/animation/client.c
+@@ -2009,6 +2009,11 @@ void client_set_unfocused_opacity_animation(Client *c) {
+ void client_set_focused_opacity_animation(Client *c) {
+ 	wlr_scene_node_lower_to_bottom(&c->border->node);
+ 	wlr_scene_node_place_above(&c->border_ring->node, &c->border->node);
++	/* The blur below the border: at a fractional scale it is drawn up to two
++	 * pixels past its box, over the border's inner edge otherwise. */
++	if (c->blur) {
++		wlr_scene_node_lower_to_bottom(&c->blur->node);
++	}
+ 	if (c->shadow) {
+ 		wlr_scene_node_lower_to_bottom(&c->shadow->node);
+ 	}
