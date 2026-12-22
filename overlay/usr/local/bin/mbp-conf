@@ -1034,18 +1034,6 @@ def gtk_settings(v):
         f.write("\n".join(lines) + "\n")
 
 
-def graph_paper(fg, cell=16, every=5):
-    """A window's background as an engineering pad's: faint lines in the text
-    colour every `cell` pixels, a stronger one every `every` cells. Layers of
-    one-pixel gradients, drawn over the window's (see-through) colour: Mousepad's;
-    style.py gives Settings, Tether and RetroHub the same."""
-    minor, major, big = f"alpha(#{fg}, 0.05)", f"alpha(#{fg}, 0.10)", cell * every
-    lines = [f"linear-gradient(to {side}, {colour} 1px, transparent 1px)"
-             for colour in (major, minor) for side in ("right", "bottom")]
-    return (f"background-image: {', '.join(lines)};\n"
-            f"    background-size: {big}px {big}px, {big}px {big}px, {cell}px {cell}px, {cell}px {cell}px;")
-
-
 def thunar_css(v):
     """Thunar (GTK 3) in the desktop's colours: the theme's (or picked)
     background, see-through like the terminal, its text, and the selection in
@@ -1117,14 +1105,12 @@ def mousepad_css(v):
     return f"""/* {HEADER} */
 window.mousepad, window.mousepad.background {{
     background-color: alpha(#{bg}, {op}); color: #{fg};
-    {graph_paper(fg)}
 }}
 .mousepad scrolledwindow, .mousepad viewport, .mousepad textview, .mousepad textview text,
 .mousepad textview border, .mousepad notebook, .mousepad notebook > stack, .mousepad statusbar,
 .mousepad menubar, .mousepad toolbar, .mousepad .toolbar, .mousepad searchbar, .mousepad revealer > box {{
     background-color: transparent; background-image: none; color: #{fg};
 }}
-/* The graph paper only behind the text: the bars and the tabs cover it */
 .mousepad menubar, .mousepad toolbar, .mousepad .toolbar, .mousepad statusbar, .mousepad searchbar,
 .mousepad revealer > box, .mousepad notebook > header {{ background-color: alpha(#{bg}, {op}); }}
 .mousepad textview text selection, .mousepad entry selection {{ background-color: #{select}; color: #{fg}; }}

@@ -59,7 +59,7 @@ BASE_CSS = """
 window, window.background {
     background-color: @window_bg_color;
     /* Graph paper, like an engineering pad's: faint lines in the text colour
-       every 16 px, stronger ones every fifth (as mbp-conf's graph_paper) */
+       every 16 px, stronger ones every fifth */
     background-image: linear-gradient(to right, alpha(@window_fg_color, 0.10) 1px, transparent 1px),
                       linear-gradient(to bottom, alpha(@window_fg_color, 0.10) 1px, transparent 1px),
                       linear-gradient(to right, alpha(@window_fg_color, 0.05) 1px, transparent 1px),
