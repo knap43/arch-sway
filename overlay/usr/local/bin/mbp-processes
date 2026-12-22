@@ -1,0 +1,378 @@
+#!/usr/bin/env python3
+"""Quit a stuck program (Mod+Ctrl+Esc): a small window with your programs, the
+busiest first, quicker to open than btop.
+
+Type to filter, arrows to pick. Enter asks the program to quit; Enter again, if
+it doesn't, forces it (Delete forces it at once). Escape clears the search or
+closes. A program's processes of the same kind (a browser's tabs) are one line.
+CPU is of one core, as in top: 100% is one core kept busy.
+
+Only your own programs are listed, without those the session itself runs on
+(the compositor, systemd, D-Bus) and the terminal this is shown in.
+
+  mbp-processes            show it here
+  mbp-processes --toggle   open it in its own window, or close that window
+"""
+import curses
+import locale
+import os
+import signal
+import subprocess
+import sys
+import time
+
+APP_ID = "mbp-processes"
+SESSION = {"mango", "sway", "systemd", "(sd-pam)", "dbus-daemon", "dbus-broker", "dbus-broker-lau"}
+# These run other programs: two of them are the same program only if what they run is
+RUNNERS = ("python", "bash", "sh", "fish", "zsh", "dash", "node", "perl", "ruby", "java", "wine")
+TICK = os.sysconf("SC_CLK_TCK")
+PAGE = os.sysconf("SC_PAGE_SIZE")
+REFRESH = 1.0            # seconds between two looks at /proc
+PATIENCE = 2.0           # how long a program gets to quit before Enter is suggested again
+
+
+# ---- reading /proc -------------------------------------------------------------
+class Proc:
+    __slots__ = ("pid", "ppid", "comm", "state", "ticks", "start", "mem", "args", "exe")
+
+
+def is_runner(name):
+    return name.rstrip("0123456789.").removesuffix("-preloader") in RUNNERS or name.startswith("wine")
+
+
+def read(pid, known):
+    """One process, or None if it's gone. What doesn't change is taken from known."""
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
+            head, _, rest = f.read().rpartition(")")
+        with open(f"/proc/{pid}/statm") as f:
+            _, resident, shared = f.read().split()[:3]
+    except (OSError, ValueError):
+        return None
+    rest = rest.split()
+    p = Proc()
+    p.pid, p.comm = pid, head.partition("(")[2]
+    p.state, p.ppid = rest[0], int(rest[1])
+    p.ticks, p.start = int(rest[11]) + int(rest[12]), int(rest[19])
+    p.mem = max(0, int(resident) - int(shared)) * PAGE       # its own, not the shared libraries
+    old = known.get(pid)
+    if old and old.start == p.start and old.comm == p.comm:
+        p.args, p.exe = old.args, old.exe
+        return p
+    try:
+        with open(f"/proc/{pid}/cmdline", encoding="utf-8", errors="replace") as f:
+            p.args = [a for a in f.read().split("\0") if a]
+    except OSError:
+        p.args = []
+    try:
+        p.exe = os.readlink(f"/proc/{pid}/exe").removesuffix(" (deleted)")
+    except OSError:                                          # sandboxed
+        p.exe = p.args[0].split(" --")[0] if p.args else p.comm
+    return p
+
+
+def mine(entry, uid):
+    """Whether it's this user's. The folder of a process that hides its memory
+    (a browser's sandboxed ones) is root's: its status file tells."""
+    owner = entry.stat().st_uid
+    if owner:
+        return owner == uid
+    with open(f"/proc/{entry.name}/status", errors="replace") as f:
+        return next((int(line.split()[1]) for line in f if line.startswith("Uid:")), 0) == uid
+
+
+def scan(known):
+    """{pid: Proc} of this user's processes, without zombies (nothing left to quit)."""
+    uid, out = os.getuid(), {}
+    for e in os.scandir("/proc"):
+        if not e.name.isdigit():
+            continue
+        try:
+            if not mine(e, uid):
+                continue
+        except OSError:
+            continue
+        p = read(int(e.name), known)
+        if p and p.state not in "ZX":
+            out[p.pid] = p
+    return out
+
+
+def name(p):
+    """What to call it: the script for an interpreter, else the process's name
+    (the kernel cuts it at 15 characters: the whole one, where it can be told)."""
+    if is_runner(p.comm):
+        for a in p.args[1:]:
+            if a == "-c":
+                break
+            if not a.startswith("-"):
+                return os.path.basename(a.rstrip("/")) or p.comm
+    if len(p.comm) == 15:
+        for a in [p.exe] + p.args[:2]:
+            if os.path.basename(a).startswith(p.comm):
+                return os.path.basename(a)
+    return p.comm
+
+
+class Program:
+    """A process and those below it that are the same program."""
+
+    def __init__(self, root):
+        self.root, self.name, self.procs = root, name(root), [root]
+        self.key = (root.pid, root.start)
+        self.cpu = self.mem = 0
+
+    def command(self):
+        return " ".join(self.root.args).replace("\n", " ").replace("\t", " ")
+
+    def blocked(self):
+        return any(p.state == "D" for p in self.procs)
+
+    def stopped(self):
+        return self.root.state in "Tt"
+
+
+def same(p, parent):
+    if p.exe != parent.exe:
+        return False
+    if is_runner(os.path.basename(p.exe)):
+        # a shell or python with no script of its own isn't its parent's program
+        return name(p) == name(parent) and not is_runner(name(p))
+    return True
+
+
+def programs(procs, before, elapsed):
+    """The list: busiest first, then by memory. before: the previous scan."""
+    hidden, pid = set(), os.getpid()
+    while pid in procs:                      # this, its terminal, and what started it
+        hidden.add(pid)
+        pid = procs[pid].ppid
+    root_of, out = {}, {}
+
+    def root(p):
+        chain = []
+        while p.pid not in root_of:
+            chain.append(p.pid)
+            parent = procs.get(p.ppid)
+            if not parent or not same(p, parent):
+                root_of[p.pid] = p.pid
+                break
+            p = parent
+        top = root_of[p.pid]
+        for c in chain:
+            root_of[c] = top
+        return top
+
+    for p in procs.values():
+        if p.pid in hidden or p.comm in SESSION:
+            continue
+        r = root(p)
+        if r in hidden:
+            r = p.pid
+        prog = out.get(r)
+        if not prog:
+            prog = out[r] = Program(procs[r])
+        if p.pid != r:
+            prog.procs.append(p)
+        old = before.get(p.pid)
+        if old and old.start == p.start and elapsed > 0:
+            prog.cpu += max(0, p.ticks - old.ticks) / TICK / elapsed * 100
+        prog.mem += p.mem
+    # rounded, so that idle programs don't trade places all the time
+    return sorted(out.values(), key=lambda g: (-round(g.cpu), -g.mem, g.root.pid))
+
+
+def totals():
+    """(busy ticks, all ticks), used memory, all memory."""
+    with open("/proc/stat") as f:
+        t = [int(x) for x in f.readline().split()[1:9]]
+    info = {}
+    with open("/proc/meminfo") as f:
+        for line in f:
+            k, v = line.split(":")
+            info[k] = int(v.split()[0]) * 1024
+    return (sum(t) - t[3] - t[4], sum(t)), info["MemTotal"] - info["MemAvailable"], info["MemTotal"]
+
+
+# ---- quitting --------------------------------------------------------------------
+def send(p, sig):
+    """The signal, to this very process: a pidfd, so that a number since reused
+    by another process is never hit."""
+    try:
+        fd = os.pidfd_open(p.pid)
+    except OSError:
+        return
+    try:
+        now = read(p.pid, {})
+        if now and now.start == p.start:
+            signal.pidfd_send_signal(fd, sig)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+
+
+def quit_program(prog, force):
+    if force:
+        for p in prog.procs:                 # the main one first
+            send(p, signal.SIGKILL)
+    else:
+        send(prog.root, signal.SIGTERM)      # it closes its other processes itself
+        if prog.stopped():
+            send(prog.root, signal.SIGCONT)  # a paused one only gets to it once it runs
+
+
+# ---- the window --------------------------------------------------------------------
+def size(n):
+    return f"{n / 2**30:.1f} GB" if n >= 2**30 else f"{n / 2**20:.0f} MB"
+
+
+def main(scr):
+    curses.curs_set(0)
+    curses.use_default_colors()
+    many = curses.COLORS >= 256
+    curses.init_pair(1, curses.COLOR_BLUE, -1)
+    curses.init_pair(2, curses.COLOR_RED, -1)
+    curses.init_pair(3, 245 if many else curses.COLOR_WHITE, -1)
+    HEAD, BAD, DIM = curses.color_pair(1) | curses.A_BOLD, curses.color_pair(2) | curses.A_BOLD, curses.color_pair(3)
+
+    def put(y, x, text, attr=0):
+        h, w = scr.getmaxyx()
+        if 0 <= y < h and 0 <= x < w - 1:
+            try:
+                scr.addnstr(y, x, text, w - 1 - x, attr)
+            except curses.error:
+                pass
+
+    query, picked, top = "", None, 0
+    chose, slid = False, 0                   # arrows used; when the first row last changed by itself
+    asked = {}                               # Program.key -> (when, forced)
+    procs, (busy, ticks) = scan({}), totals()[0]
+    looked = time.monotonic()
+    time.sleep(0.15)                         # CPU use is the difference between two looks
+    listed, cpu, used, total = [], 0, 0, 1
+    due = 0
+
+    while True:
+        now = time.monotonic()
+        if now >= due:
+            fresh = scan(procs)
+            now = time.monotonic()
+            listed = programs(fresh, procs, now - looked)
+            procs, looked, due = fresh, now, now + REFRESH
+            (b, t), used, total = totals()
+            cpu, busy, ticks = 100 * (b - busy) / max(1, t - ticks), b, t
+            keys = {g.key for g in listed}
+            asked = {k: v for k, v in asked.items() if k in keys}
+
+        words = query.lower().split()
+        rows = [g for g in listed if all(w in f"{g.name} {g.command()} {g.root.pid}".lower() for w in words)]
+        # The busiest is chosen, until the arrows or Enter choose one: then the
+        # choice stays on its program while the list moves around it
+        at = next((i for i, g in enumerate(rows) if g.key == picked), None) if chose else None
+        if at is None:
+            at, chose = 0, False
+            if rows and picked not in (None, rows[0].key):
+                slid = now
+        picked = rows[at].key if rows else None
+
+        h, w = scr.getmaxyx()
+        view = max(1, h - 5)
+        top = max(0, min(top, len(rows) - view))
+        top = min(max(top, at - view + 1), at)
+        scr.erase()
+        put(0, 1, "Quit a program", HEAD)
+        load = f"CPU {cpu:.0f}%   Memory {size(used)} of {size(total)}"
+        put(0, max(16, w - len(load) - 2), load, DIM)
+        put(1, 1, f"Search: {query}▏", 0 if query else DIM)
+        namew = max(12, min(26, w // 3))
+        put(2, 1, f"{'Program':<{namew}} {'CPU':>5} {'Memory':>8}", DIM)
+        if not rows:
+            put(3, 1, "No program matches that.", DIM)
+        for i, g in enumerate(rows[top:top + view]):
+            y, chosen = 3 + i, top + i == at
+            attr = curses.A_REVERSE if chosen else 0
+            label = g.name + (f" ({len(g.procs)})" if len(g.procs) > 1 else "")
+            if len(label) > namew:
+                label = label[:namew - 1] + "…"
+            if chosen:
+                put(y, 0, " " * (w - 1), attr)
+            put(y, 1, f"{label:<{namew}}", attr)
+            put(y, 2 + namew, f"{g.cpu:>4.0f}%", attr if chosen or g.cpu < 80 else BAD)
+            put(y, 8 + namew, f"{size(g.mem):>8}", attr)
+            note, mark = g.command(), attr if chosen else DIM
+            if g.key in asked:
+                when, forced = asked[g.key]
+                late = now - when > PATIENCE
+                note = (("can't be forced: waiting for a disk or a driver" if g.blocked() else "still here") if late
+                        else "forcing…") if forced else ("doesn't quit: Enter forces it" if late else "quitting…")
+                mark = attr if chosen else BAD
+            elif g.blocked() or g.stopped():
+                note = ("[waiting for a disk or a driver] " if g.blocked() else "[paused] ") + note
+            put(y, 18 + namew, note, mark)
+        force = rows and picked in asked
+        put(h - 1, 1, f"Enter {'force it' if force else 'quit'} · Del force at once · ↑↓ choose · Esc close", DIM)
+        scr.refresh()
+
+        scr.timeout(max(10, int((due - time.monotonic()) * 1000)))
+        try:
+            ch = scr.get_wch()
+        except curses.error:
+            continue                         # nothing pressed: look again
+        except KeyboardInterrupt:
+            return
+        move = None
+        if ch == "\x1b":
+            if not query:
+                return
+            query, picked, chose = "", None, False
+        elif ch in ("\n", "\r", curses.KEY_ENTER, curses.KEY_DC):
+            # not if another program took the row just as the key went down
+            if rows and time.monotonic() - slid > 0.35:
+                g, chose = rows[at], True
+                forced = ch == curses.KEY_DC or g.key in asked
+                quit_program(g, forced)
+                asked[g.key] = (time.monotonic(), forced)
+                due = min(due, time.monotonic() + 0.2)       # show soon that it's gone
+        elif ch in (curses.KEY_BACKSPACE, "\x7f", "\b"):
+            query, picked, chose = query[:-1], None, False
+        elif ch == "\x15":                   # Ctrl+U
+            query, picked, chose = "", None, False
+        elif ch in (curses.KEY_UP, "\x10"):  # or Ctrl+P / Ctrl+N, as in fuzzel
+            move = at - 1
+        elif ch in (curses.KEY_DOWN, "\x0e"):
+            move = at + 1
+        elif ch == curses.KEY_PPAGE:
+            move = at - view
+        elif ch == curses.KEY_NPAGE:
+            move = at + view
+        elif ch == curses.KEY_HOME:
+            move = 0
+        elif ch == curses.KEY_END:
+            move = len(rows) - 1
+        elif isinstance(ch, str) and ch.isprintable():
+            query, picked, chose = query + ch, None, False
+        if move is not None and rows:
+            picked, chose = rows[max(0, min(move, len(rows) - 1))].key, True
+
+
+def toggle():
+    """Close the window if it's open, otherwise open it."""
+    if subprocess.run(["pkill", "-f", "--", f"--app-id={APP_ID} "], capture_output=True).returncode == 0:
+        return
+    if os.environ.get("SWAYSOCK"):
+        # sway shows nothing over a fullscreen window, perhaps the very one that's
+        # stuck (Mango puts this window above it: mbp-conf's window rule)
+        subprocess.run(["swaymsg", "fullscreen", "disable"], capture_output=True)
+    os.execvp("foot", ["foot", f"--app-id={APP_ID}", "--title=Quit a program", "mbp-processes"])
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--toggle"]:
+        toggle()
+    elif not sys.argv[1:]:
+        locale.setlocale(locale.LC_ALL, "")
+        os.environ.setdefault("ESCDELAY", "25")      # Escape closes at once
+        curses.wrapper(main)
+    else:
+        sys.exit(__doc__)

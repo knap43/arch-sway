@@ -106,6 +106,8 @@ ACTIONS = [
            "exec mbp-screenshot --full", "spawn,mbp-screenshot --full"),
     Action("power_menu", "System", "Power menu", ["Mod+Escape"],
            "exec mbp-power-menu", "spawn,mbp-power-menu"),
+    Action("processes", "System", "Quit a stuck program", ["Mod+Ctrl+Escape"],
+           "exec mbp-processes --toggle", "spawn,mbp-processes --toggle"),
     Action("eject", "System", "Eject an external drive", ["Mod+Delete"],
            "exec mbp-drives eject", "spawn,mbp-drives eject"),
     Action("lock", "System", "Lock the screen", [], "exec mbp-lock", "spawn,mbp-lock"),
@@ -129,7 +131,8 @@ FIXED = [
     ("Focus floating ⇄ tiled", ["Mod+Shift+space"]),
 ]
 # Leaves the capture mode Settings uses while you press a new shortcut, in case
-# Settings goes away mid-way. Can't be given to anything else.
+# Settings goes away mid-way. Outside that mode it's "Quit a stuck program"'s, and
+# can't be given to anything else (the capture can't see it pressed).
 ESCAPE_HATCH = "Mod+Ctrl+Escape"
 
 

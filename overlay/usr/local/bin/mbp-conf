@@ -655,7 +655,8 @@ def sway_conf(v):
         lines.append(" ".join(parts))
     lines += [f"seat * xcursor_theme {pointer_theme(v)} {POINTER_SIZE}",
               f"seat * hide_cursor {int(v['HIDE_CURSOR_SEC']) * 1000}",
-              f"seat * hide_cursor when-typing {'enable' if on(v, 'HIDE_CURSOR_TYPING') else 'disable'}"]
+              f"seat * hide_cursor when-typing {'enable' if on(v, 'HIDE_CURSOR_TYPING') else 'disable'}",
+              'for_window [app_id="^mbp-processes$"] floating enable, resize set 680 420, move position center']
     if on(v, "SWIPE_WORKSPACES"):
         lines += ["bindgesture swipe:3:left exec sway-workspace-next",
                   "bindgesture swipe:3:right workspace prev_on_output"]
@@ -793,7 +794,10 @@ def mango_conf(v):
               f"trackpad_disable_while_typing={1 if on(v, 'DISABLE_WHILE_TYPING') else 0}",
               f"cursor_theme={pointer_theme(v)}", f"cursor_size={POINTER_SIZE}",
               f"cursor_hide_timeout={v['HIDE_CURSOR_SEC']}",
-              f"cursor_hide_on_keypress={1 if on(v, 'HIDE_CURSOR_TYPING') else 0}"]
+              f"cursor_hide_on_keypress={1 if on(v, 'HIDE_CURSOR_TYPING') else 0}",
+              # "Quit a stuck program": above everything, a stuck fullscreen window
+              # too. (Here, not in config.conf, so that an edited one gets it.)
+              "window_rule=is_floating:1,is_overlay:1,width:680,height:420,app_id:^mbp-processes$"]
     if on(v, "SWIPE_WORKSPACES"):
         lines += ["gesturebind=none,left,3,viewtoright_have_client",
                   "gesturebind=none,right,3,viewtoleft_have_client"]
