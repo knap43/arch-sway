@@ -109,7 +109,8 @@ def appearance(win, conf):
     g.add(switch_row(conf, "ANIMATIONS", "Animations",
                      "Windows, and border colours fade as focus changes; menus and the launcher appear at once"))
     g.add(switch_row(conf, "SHADOWS", "Shadows", "Under windows, the bar's islands and the volume popup; in Mango also menus"))
-    g.add(switch_row(conf, "BLUR", "Blur", "Behind see-through windows, such as a translucent terminal"))
+    g.add(switch_row(conf, "BLUR", "Blur", "Behind see-through windows, such as a translucent terminal"
+                     + ("; with Shadows on too, the bar and the volume popup are solid" if compositor() == "mango" else "")))
     strength = combo_row(conf, "BLUR_STRENGTH", {"light": "Light", "medium": "Medium", "strong": "Strong"},
                          "Blur strength", "Stronger takes more GPU time")
     strength.set_sensitive(conf.get("BLUR") == "on")

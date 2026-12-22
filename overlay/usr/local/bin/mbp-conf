@@ -761,7 +761,8 @@ def mango_conf(v):
               # An opaque bar needs no blur behind it. Nor does one whose islands
               # have a shadow: Mango blurs behind every pixel that isn't fully
               # transparent, the shadow's faint ones too (it has no alpha
-              # threshold), so the shadow would turn into a blurred smear. As the popup above: with Shadows on, the shadow wins.
+              # threshold), so the shadow would turn into a blurred smear. As the popup above: with
+              # Shadows on, the shadow wins, and the bar is solid (shadowed_opacity).
               "layer_rule=layer_name:^waybar$,no_shadow:1" +
               (",no_blur:1" if on(v, "SHADOWS") or v["TERMINAL_OPACITY"] == "1" else ""),
               # As macOS: a large, very soft shadow centred under the window and
@@ -825,10 +826,11 @@ def waybar_css(v):
     colours = {"bar_fg": t["bar_text"], "bar_dim": t["dim"], "bar_warn": t["warn"],
                "bar_urgent": t["urgent"], "accent": bg, "accent_text": fg}
     # The bar's background is as see-through as the terminal and menus
-    # (TERMINAL_OPACITY); bar_base is the same colour, solid, for text on colour.
+    # (TERMINAL_OPACITY; solid where its shadow rules out blur: shadowed_opacity);
+    # bar_base is the same colour, solid, for text on colour.
     return (f"/* {HEADER} */\n" + "".join(f"@define-color {k} #{c};\n" for k, c in colours.items())
             + f"@define-color bar_base #{t['background']};\n"
-            + f"@define-color bar_bg alpha(#{t['background']}, {v['TERMINAL_OPACITY']});\n"
+            + f"@define-color bar_bg alpha(#{t['background']}, {shadowed_opacity(v)});\n"
             + f"@define-color bar_line #{t['line']};\n"
             + f"@define-color accent_dim #{accent_dim(v)};\n"
             + f"@define-color tooltip_bg alpha(#{t['background']}, {popup_opacity(v)});\n"
@@ -948,12 +950,12 @@ def popup_frame(v, keep_bottom=False):
 
 def osd_css(v):
     """The volume and brightness popup (mbp-osd-popup): the bar's colours and
-    see-through background, the level in the accent colour, its border too;
+    background (as see-through: shadowed_opacity), the level in the accent colour, its border too;
     with Shadows on (Mango), a shadow GTK draws, with room for it
     around the box."""
     t, (acc, _) = theme(v), accent(v)
     return (f"/* {HEADER} */\n"
-            f".osd-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
+            f".osd-box {{ background-color: alpha(#{t['background']}, {shadowed_opacity(v)}); "
             f"color: #{t['foreground']};{popup_frame(v)} }}\n"
             f"levelbar.osd-bar trough {{ background-color: #{t['raised']}; }}\n"
             f"levelbar.osd-bar block.filled {{ background-color: #{acc}; }}\n")
@@ -973,13 +975,19 @@ def launcher_blur(v):
     return f",blur_inset:{OSD_SHADOW_ROOM + popup_rings(v, mango_has_rings())[0][0]}"
 
 
+def launcher_opacity(v):
+    """As see-through as the terminal where its blur can keep off its shadow
+    (launcher_blur), else as the popup."""
+    return v["TERMINAL_OPACITY"] if mango_release("0.19.15-13") else shadowed_opacity(v)
+
+
 def launcher_css(v):
     """The app launcher (mbp-launcher): the popup's box, border and shadow;
     the entry under the pointer in the accent colour."""
     t, (acc, on_acc) = theme(v), accent(v)
     return (f"/* {HEADER} */\n"
             f'window.launcher {{ font-family: "{v["FONT"]}", monospace; }}\n'
-            f".launcher-box {{ background-color: alpha(#{t['background']}, {v['TERMINAL_OPACITY']}); "
+            f".launcher-box {{ background-color: alpha(#{t['background']}, {launcher_opacity(v)}); "
             f"color: #{t['foreground']};{popup_frame(v, keep_bottom=True)} }}\n"
             f".launcher-box button:hover, .launcher-box list row:hover {{ background-color: #{acc}; color: #{on_acc}; }}\n"
             f".launcher-box entry {{ background-color: #{t['raised']}; color: #{t['foreground']}; }}\n"
@@ -1551,6 +1559,14 @@ def flavour():
             return f.read().strip() or compositor()
     except OSError:
         return compositor()
+
+
+def shadowed_opacity(v):
+    """The background of what draws its own shadow (the bar's islands, the
+    volume popup): as see-through as the terminal, but solid with Shadows and
+    Blur both on in Mango, which would blur the shadow too: its blur is off
+    then (mango_conf), and see-through without blur is hard to read."""
+    return "1" if on(v, "SHADOWS") and on(v, "BLUR") and flavour() == "mango" else v["TERMINAL_OPACITY"]
 
 
 def popup_opacity(v):
