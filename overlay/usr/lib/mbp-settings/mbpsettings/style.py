@@ -58,13 +58,6 @@ BASE_CSS = """
    the layers inside it adding up */
 window, window.background {
     background-color: @window_bg_color;
-    /* Graph paper, like an engineering pad's: faint lines in the text colour
-       every 16 px, stronger ones every fifth */
-    background-image: linear-gradient(to right, alpha(@window_fg_color, 0.10) 1px, transparent 1px),
-                      linear-gradient(to bottom, alpha(@window_fg_color, 0.10) 1px, transparent 1px),
-                      linear-gradient(to right, alpha(@window_fg_color, 0.05) 1px, transparent 1px),
-                      linear-gradient(to bottom, alpha(@window_fg_color, 0.05) 1px, transparent 1px);
-    background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
 }
 window .background, .view, preferencespage, scrolledwindow, toolbarview, navigation-view { background-color: transparent; }
 headerbar { background-color: @mbp_raised; box-shadow: none; border-bottom: 1px solid @mbp_border; min-height: 38px; }
@@ -78,7 +71,7 @@ row.activatable:hover { background-color: @mbp_hover; }
 row separator, list.boxed-list > row { border-color: @mbp_border; }
 button { box-shadow: none; }
 button:not(.flat) { background-color: @mbp_button; }
-/* Entries and bars cover the graph paper, as the cards do */
+/* Entries and bars stand out from the window, as the cards do */
 entry, spinbutton { background-color: @mbp_field; }
 searchbar > revealer > box, actionbar > revealer > box, viewswitcherbar { background-color: @mbp_raised; }
 button.suggested-action { background-color: @accent_bg_color; color: @accent_fg_color; }
@@ -118,7 +111,7 @@ def desktop_colours(bg, fg, opacity):
     """libadwaita's colours from the desktop's background and text colours: the
     window as see-through as the terminal; what lies on it (headerbar, sidebar,
     cards, buttons, entries) the background mixed with a little of the text
-    colour, as see-through as the window, so it covers the graph paper; a hover
+    colour, as see-through as the window, so it stands out from it; a hover
     a faint tint over those; popovers and dialogs, their own surfaces, solid."""
     bg, fg = "#" + bg.lstrip("#"), "#" + fg.lstrip("#")
     try:

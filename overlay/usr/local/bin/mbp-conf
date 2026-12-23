@@ -168,10 +168,10 @@ SCHEMA = [
     ("THEME", "Appearance", "Light or dark", "choice", "dark", ["dark", "light"],
      "Applications, and the theme's own light or dark version: terminal, bar, menus, Thunar."),
     ("TEXT_SCALE", "Appearance", "Text size", "choice", "1", ["0.9", "1", "1.1", "1.25", "1.5"], "GTK applications."),
-    ("FONT", "Appearance", "Font", "text", "JetBrains Mono", r"[^\x00-\x1f\"\\;{}:,]{1,80}",
+    ("FONT", "Appearance", "Font", "text", "Go Mono", r"[^\x00-\x1f\"\\;{}:,]{1,80}",
      "A font family: GTK applications, the bar, menus, notifications, the lock screen and the app launcher"
      " (the terminal has its own: Terminal font)."),
-    ("TERMINAL_FONT", "Appearance", "Terminal font", "text", "JetBrains Mono", r"[^\x00-\x1f\"\\;{}:,]{1,80}",
+    ("TERMINAL_FONT", "Appearance", "Terminal font", "text", "Go Mono", r"[^\x00-\x1f\"\\;{}:,]{1,80}",
      "A font family for the terminal (foot), best a monospaced one; new terminals."),
     ("COLOUR_THEME", "Appearance", "Theme", "choice", "gruvbox", list(THEMES),
      "Terminal colours, accent colour and wallpaper together (Mod+T switches)."),
@@ -230,6 +230,7 @@ def load():
     values = {key: s[4] for key, s in BY_KEY.items()}
     if flavour() == "mango":
         values["DEFAULT_LAYOUT"] = "scrolling"        # its own layout; the others open tabbed
+    seen = set()
     try:
         with open(SETTINGS) as f:
             for line in f:
@@ -238,10 +239,16 @@ def load():
                     continue
                 key, value = line.split("=", 1)
                 key, value = key.strip(), value.strip()
+                seen.add(key)
                 if key in BY_KEY and validate(key, value) is None:
                     values[key] = value
     except FileNotFoundError:
         pass
+    # Settings saved before Terminal font (save writes every key, FONT too):
+    # that terminal had JetBrains Mono (foot.ini's), and keeps it; new ones
+    # get Go Mono
+    if "FONT" in seen and "TERMINAL_FONT" not in seen:
+        values["TERMINAL_FONT"] = "JetBrains Mono"
     return values
 
 

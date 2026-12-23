@@ -7,7 +7,7 @@
 
 /* Waybar, in both flavours (Mango, and the mini's sway). */
 * {
-    font-family: "JetBrains Mono", "Symbols Nerd Font", monospace;
+    font-family: "Go Mono", "Symbols Nerd Font", monospace;
     font-size: 12px;
     font-weight: bold;
     min-height: 0;

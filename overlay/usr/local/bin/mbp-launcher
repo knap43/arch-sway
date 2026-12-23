@@ -29,7 +29,7 @@ STRIP = 6                   # px: the strip's height; it's painted 1% black: Man
 SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
 SLIDE_MS = 180
 BASE_CSS = f"""
-window.launcher {{ background: none; font-family: "JetBrains Mono", monospace; }}   /* launcher.css: Settings' font */
+window.launcher {{ background: none; font-family: "Go Mono", monospace; }}   /* launcher.css: Settings' font */
 .launcher-box {{ min-width: {MIN_WIDTH}px; }}
 .launcher-strip {{ min-height: {STRIP}px; background: alpha(black, 0.01); }}
 .launcher-outer {{ min-height: {STRIP}px; }}

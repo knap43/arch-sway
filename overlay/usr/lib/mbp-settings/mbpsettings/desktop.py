@@ -256,7 +256,7 @@ def colour_button(title):
                                  valign=Gtk.Align.CENTER)
 
 
-DEFAULT_FONT = "JetBrains Mono"
+DEFAULT_FONT = "Go Mono"
 
 
 def font_row(conf, key, title, subtitle, monospace=False):
