@@ -1,4 +1,4 @@
-# Arch's mangowm (extra/mangowm, by Robin Candau), with twelve patches:
+# Arch's mangowm (extra/mangowm, by Robin Candau), with thirteen patches:
 # - a double border. border_ring_px draws a second ring of border_ring_color
 #   over the border's outer edge (border_ring_inside=1: against the window
 #   instead), the rest of border_px keeping the focus/border colour.
@@ -35,12 +35,20 @@
 #   a fractional scale it's drawn up to 2 px too wide, and thinned the border.
 # - layer-blur-inset: layer_rule's blur_inset blurs only that far inside a layer
 #   surface's edges: behind the dock's box, not behind the shadow around it.
+# - display-restore: windows go back to their own display after suspend.
+#   Mango noted a window's home display only the first time one went off, so
+#   a window moved since went back to the wrong one; and with every display
+#   off at once, the first one back took all windows where they were, some on
+#   the other display's part of the layout: drawn there, or nowhere. Now each
+#   display going off notes its windows (but not one it got from another),
+#   only those go back, one waiting for its own display sits in the middle of
+#   another, and float-geometry's places are kept relative to the display.
 # Built by ../make.sh; the installer and mbp-update put it in place of mangowm.
 
 pkgname=mangowm-mbp
 _name=mango
 pkgver=0.19.15
-pkgrel=13
+pkgrel=14
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
 arch=('x86_64')
@@ -64,7 +72,8 @@ source=("mangowm-${pkgver}.tar.gz::https://github.com/mangowm/mango/archive/refs
         "float-geometry.patch"
         "layer-ring.patch"
         "border-blur.patch"
-        "layer-blur-inset.patch")
+        "layer-blur-inset.patch"
+        "display-restore.patch")
 sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '6f364feaa98f2243bac3081708da614ee22f013dbf9b959e0ce7e6855af42091'
             '53837e1181e81f08d1a9b342e7b5a0044a62614f77808c13e9aed762e62b96b1'
@@ -77,7 +86,8 @@ sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '212abf328d7b0029aac93929ea5e8cd262f9b30f877c38103657069790c15fdd'
             '6bc264b497a116f798de3fe1db89d0df0febda63984c5ca9b8185252d20251dc'
             '41aeb2dcb69a7c70c1995a93fda951ef2f10a3f36d732a7132d7c794d7524f87'
-            'f86fccd9e1253d9fe7c3c1ae3143b016137786cd9908aeea2729ef61cd2ea87d')
+            'f86fccd9e1253d9fe7c3c1ae3143b016137786cd9908aeea2729ef61cd2ea87d'
+            '4ef6a3445b3195530d7e45aaa97f2cb2f90b4d47c0ca7eb184e75a6b9451cf39')
 
 prepare() {
 	cd "${_name}-${pkgver}"
@@ -93,6 +103,7 @@ prepare() {
 	patch -Np1 -i "${srcdir}/layer-ring.patch"
 	patch -Np1 -i "${srcdir}/border-blur.patch"
 	patch -Np1 -i "${srcdir}/layer-blur-inset.patch"
+	patch -Np1 -i "${srcdir}/display-restore.patch"
 }
 
 build() {

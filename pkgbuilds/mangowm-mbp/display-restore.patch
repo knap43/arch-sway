@@ -1,0 +1,117 @@
+diff --git a/include/mango/manage/client.h b/include/mango/manage/client.h
+index 2eb0b5a..d8da7d5 100644
+--- a/include/mango/manage/client.h
++++ b/include/mango/manage/client.h
+@@ -208,6 +208,9 @@ struct Client {
+ 	 * display went off, given back when it returns */
+ 	struct wlr_box oldmon_geom;
+ 	bool has_oldmon_geom;
++	/* mbp: moved off oldmonname because that display went off, and not
++	 * since moved by hand: only such a window goes back when it returns */
++	bool mbp_displaced;
+ 	int32_t no_blur;
+ 	float blur_opacity;
+ 	struct wlr_ext_foreign_toplevel_handle_v1 *ext_foreign_toplevel;
+diff --git a/src/manage/client.c b/src/manage/client.c
+index 5be8429..ecabd07 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -4376,6 +4376,7 @@ void client_update_oldmonname_record(Client *c, Monitor *m) {
+ 	memset(c->oldmonname, 0, sizeof(c->oldmonname));
+ 	strncpy(c->oldmonname, m->wlr_output->name, sizeof(c->oldmonname) - 1);
+ 	c->oldmonname[sizeof(c->oldmonname) - 1] = '\0';
++	c->mbp_displaced = false;			/* mbp: moved by hand: home now */
+ }
+ 
+ void client_set_bounds(Client *c, struct wlr_box *bbox) {
+diff --git a/src/manage/monitor.c b/src/manage/monitor.c
+index bb97b37..9aeea0d 100644
+--- a/src/manage/monitor.c
++++ b/src/manage/monitor.c
+@@ -1023,17 +1023,29 @@ void monitor_close(Monitor *m) {
+ 		set_selected_monitor(next);
+ 	}
+ 
++	/* mbp: first note, for every window on this display, that it is its
++	 * home and where a floating one was, for when it comes back (suspend
++	 * switches it off): Mango noted the home only once in a window's life, so
++	 * a window moved since went back to the display it left long ago; and
++	 * this before any moves, as moving a group moves its other windows too.
++	 * A window already displaced keeps the home it was displaced from. */
+ 	wl_list_for_each(c, &server.clients, link) {
+-		if (c->mon == m) {
+-			/* mbp: where a floating window was, for when this display comes
+-			 * back (suspend switches it off): it would come back centred */
+-			if (c->oldmonname[0] == '\0' ||
+-				strcmp(c->oldmonname, m->wlr_output->name) == 0) {
+-				c->oldmon_geom = c->isfloating ? c->geom : c->float_geom;
+-				c->has_oldmon_geom = c->oldmon_geom.width > 0 &&
+-									 c->oldmon_geom.height > 0;
+-			}
++		if (c->mon != m || c->mbp_displaced)
++			continue;
++		memset(c->oldmonname, 0, sizeof(c->oldmonname));
++		strncpy(c->oldmonname, m->wlr_output->name, sizeof(c->oldmonname) - 1);
++		/* its place on the display, which may come back elsewhere in the
++		 * layout (it was absolute: then off that display, unseen) */
++		c->oldmon_geom = c->isfloating ? c->geom : c->float_geom;
++		c->oldmon_geom.x -= m->m.x;
++		c->oldmon_geom.y -= m->m.y;
++		c->has_oldmon_geom =
++			c->oldmon_geom.width > 0 && c->oldmon_geom.height > 0;
++		c->mbp_displaced = true;
++	}
+ 
++	wl_list_for_each(c, &server.clients, link) {
++		if (c->mon == m) {
+ 			if (server.selected_monitor == NULL) {
+ 				if (c->foreign_toplevel) {
+ 					wlr_foreign_toplevel_handle_v1_output_leave(
+@@ -1046,10 +1058,6 @@ void monitor_close(Monitor *m) {
+ 			} else {
+ 				client_set_group_mon(c, server.selected_monitor);
+ 			}
+-			// record the oldmonname which is used to restore
+-			if (c->oldmonname[0] == '\0') {
+-				client_update_oldmonname_record(c, m);
+-			}
+ 		}
+ 	}
+ 	if (server.selected_monitor) {
+@@ -1199,12 +1207,20 @@ void handle_output_layout_change(struct wl_listener *listener, void *data) {
+ 			}
+ 
+ 			// restore window to old monitor
+-			if (c->mon && c->mon != m && client_surface(c)->mapped &&
++			/* mbp: also one left on no display (every display went off, as
++			 * in suspend), which Mango gave to the first display back, as it
++			 * was, maybe on another display's part of the layout: drawn
++			 * there, or nowhere, while it belonged to this one */
++			if (c->mbp_displaced && c->mon != m &&
++				client_surface(c)->mapped &&
+ 				strcmp(c->oldmonname, m->wlr_output->name) == 0) {
++				c->mbp_displaced = false;
+ 				client_change_mon(c, m);
+ 				/* mbp: back where it was, not centred */
+ 				if (c->has_oldmon_geom && c->mon == m) {
+ 					c->float_geom = c->oldmon_geom;
++					c->float_geom.x += m->m.x;
++					c->float_geom.y += m->m.y;
+ 					if (c->isfloating && !c->isfullscreen &&
+ 						!c->ismaximizescreen) {
+ 						c->geom = c->float_geom;
+@@ -1257,6 +1273,14 @@ void handle_output_layout_change(struct wl_listener *listener, void *data) {
+ 			if (!c->mon && client_surface(c)->mapped) {
+ 				c->mon = server.selected_monitor;
+ 				reset_foreign_tolevel(c, NULL, c->mon);
++				/* mbp: until its own display is back, in the middle of this
++				 * one, not where it was on another (off this one's screen) */
++				if (c->isfloating && !c->isfullscreen) {
++					c->float_geom = c->geom =
++						client_center_geometry(c, c->mon, c->geom, 0, 0);
++					resize(c, c->geom, (ResizeOpts){.interact = 0});
++				}
++				arrange(c->mon, false, false);
+ 			}
+ 			if (c->tags == 0 && !c->is_in_scratchpad) {
+ 				c->tags = server.selected_monitor
