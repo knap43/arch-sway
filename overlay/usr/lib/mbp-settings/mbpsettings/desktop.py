@@ -75,7 +75,10 @@ def appearance(win, conf):
     g.add(combo_row(conf, "TEXT_SCALE", {"0.9": "Smaller", "1": "Normal", "1.1": "Larger",
                                          "1.25": "Large", "1.5": "Largest"}, "Text size",
                     "GTK applications"))
-    g.add(font_row(conf))
+    g.add(font_row(conf, "FONT", "Font",
+                   "Applications, the bar, menus, notifications, the lock screen and the app launcher"))
+    g.add(font_row(conf, "TERMINAL_FONT", "Terminal font", "New terminals; monospaced fonts only",
+                   monospace=True))
     g.add(theme_row(win, conf))
     g.add(accent_row(win, conf))
     g.add(colour_row(conf, "BG_COLOUR", "background", "Background colour",
@@ -256,32 +259,36 @@ def colour_button(title):
 DEFAULT_FONT = "JetBrains Mono"
 
 
-def font_row(conf):
-    """Any installed font family (its size: Text size)."""
-    row = Adw.ActionRow(title="Font",
-                        subtitle="Applications, the bar, menus, notifications, the lock screen and the app launcher;"
-                                 " the terminal keeps its own")
-    dialog = Gtk.FontDialog(title="Font")
+def font_row(conf, key, title, subtitle, monospace=False):
+    """Any installed font family for KEY (its size: Text size); with
+    MONOSPACE, only those whose letters are all one width."""
+    row = Adw.ActionRow(title=title, subtitle=subtitle)
+    dialog = Gtk.FontDialog(title=title)
+    if monospace:
+        def is_mono(item):
+            family = item if isinstance(item, Pango.FontFamily) else item.get_family()
+            return family.is_monospace()
+        dialog.set_filter(Gtk.CustomFilter.new(is_mono))
     pick = Gtk.FontDialogButton(dialog=dialog, level=Gtk.FontLevel.FAMILY, valign=Gtk.Align.CENTER,
                                 use_font=True)
     reset = button(icon="edit-undo-symbolic", tooltip=f"Back to {DEFAULT_FONT}",
-                   on_click=lambda: conf.set("FONT", DEFAULT_FONT))
+                   on_click=lambda: conf.set(key, DEFAULT_FONT))
     busy = []
 
     def show(*_):
         busy.append(1)
-        pick.set_font_desc(Pango.FontDescription.from_string(conf.get("FONT") or DEFAULT_FONT))
-        reset.set_visible(conf.get("FONT") not in ("", DEFAULT_FONT))
+        pick.set_font_desc(Pango.FontDescription.from_string(conf.get(key) or DEFAULT_FONT))
+        reset.set_visible(conf.get(key) not in ("", DEFAULT_FONT))
         busy.pop()
 
     def picked(b, _):
         desc = b.get_font_desc()
-        if not busy and desc and desc.get_family() and not conf.set("FONT", desc.get_family()):
+        if not busy and desc and desc.get_family() and not conf.set(key, desc.get_family()):
             show()                      # refused (mbp-conf said why): back to the one in use
     pick.connect("notify::font-desc", picked)
     row.add_suffix(reset)
     row.add_suffix(pick)
-    conf.on_change("FONT", show)
+    conf.on_change(key, show)
     show()
     return row
 

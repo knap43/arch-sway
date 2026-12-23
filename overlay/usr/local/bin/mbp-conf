@@ -170,7 +170,9 @@ SCHEMA = [
     ("TEXT_SCALE", "Appearance", "Text size", "choice", "1", ["0.9", "1", "1.1", "1.25", "1.5"], "GTK applications."),
     ("FONT", "Appearance", "Font", "text", "JetBrains Mono", r"[^\x00-\x1f\"\\;{}:,]{1,80}",
      "A font family: GTK applications, the bar, menus, notifications, the lock screen and the app launcher"
-     " (the terminal keeps its own)."),
+     " (the terminal has its own: Terminal font)."),
+    ("TERMINAL_FONT", "Appearance", "Terminal font", "text", "JetBrains Mono", r"[^\x00-\x1f\"\\;{}:,]{1,80}",
+     "A font family for the terminal (foot), best a monospaced one; new terminals."),
     ("COLOUR_THEME", "Appearance", "Theme", "choice", "gruvbox", list(THEMES),
      "Terminal colours, accent colour and wallpaper together (Mod+T switches)."),
     ("ACCENT", "Appearance", "Accent colour", "text", "gruvbox",
@@ -439,9 +441,11 @@ def theme(v):
 
 
 def foot_colours(v):
-    """The terminal's colours for the theme (foot.ini includes this file)."""
+    """The terminal's font and its colours for the theme (foot.ini includes
+    this file, after its own [main], so this font wins over one there)."""
     t = theme(v)
-    lines = [f"# {HEADER}", "[colors-dark]", f"background={t['background']}", f"foreground={t['foreground']}",
+    lines = [f"# {HEADER}", "[main]", f"font={v['TERMINAL_FONT']}:size=10",
+             "[colors-dark]", f"background={t['background']}", f"foreground={t['foreground']}",
              f"alpha={v['TERMINAL_OPACITY']}"]
     lines += [f"regular{i}={c}" for i, c in enumerate(t["colours"][:8])]
     lines += [f"bright{i}={c}" for i, c in enumerate(t["colours"][8:])]
