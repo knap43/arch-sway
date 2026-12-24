@@ -51,7 +51,7 @@ pkgver=0.19.15
 pkgrel=14
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
-arch=('x86_64')
+arch=('x86_64' 'aarch64')
 license=('GPL-3.0-or-later')
 depends=('glibc' 'wayland-protocols' 'pango' 'wayland' 'libinput' 'libdrm' 'cairo'
          'pixman' 'libdisplay-info' 'libliftoff' 'seatd' 'xorg-xwayland' 'glib2'

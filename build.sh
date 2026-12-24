@@ -34,6 +34,20 @@ if [[ -f $HERE/editions/$FLAVOUR/edition.conf ]]; then
     EDITION_DIR="$HERE/editions/$EDITION"
     source "$EDITION_DIR/edition.conf"
 fi
+# On ARM (Apple Silicon) only --stage works, for install-arm.sh and mbp-update;
+# arch/aarch64/packages changes the lists, and the x86-only apps are left out.
+# RetroHub goes with them: it starts Windows games, x86 ports and the emulators.
+# MBP_ARCH=aarch64 stages the ARM files on another machine.
+ARCH=${MBP_ARCH:-$(uname -m)} ARCH_PKGS=""
+case $ARCH in
+    x86_64) GOARCH=amd64 ;;
+    aarch64)
+        GOARCH=arm64 ARCH_PKGS="$HERE/arch/aarch64/packages"
+        [[ -n $STAGE ]] || { echo "The ISO is for x86 only. On an Apple Silicon Mac, run ./install-arm.sh (README)." >&2; exit 1; }
+        [[ -z $EDITION ]] || { echo "The $EDITION edition is for x86 only; on ARM there is only mango." >&2; exit 1; }
+        SKIP+=" retrohub emulators" ;;
+    *) echo "Unsupported architecture: $ARCH" >&2; exit 1 ;;
+esac
 skip() { [[ " $SKIP " == *" $1 "* ]]; }
 extra() { [[ " $EXTRA " == *" $1 "* ]]; }
 FLAVOUR_DIR="$HERE/compositors/$FLAVOUR"
@@ -53,9 +67,11 @@ fi
 iso() { [[ -z $STAGE ]]; }
 
 # The installed system's packages: shared ones + the flavour's (+ the edition's,
-# less the ones it drops). One name per line; '#' starts a comment, also after a name.
+# less the ones it drops; + or - the architecture's).
+# One name per line; '#' starts a comment, also after a name.
 pkg_list() {
     cat "$HERE/packages.system" "$FLAVOUR_DIR/packages" ${EDITION_DIR:+"$EDITION_DIR/packages"} \
+        ${ARCH_PKGS:+"$ARCH_PKGS"} \
         | sed -E 's/#.*//; s/[[:space:]]+$//; s/^[[:space:]]+//; /^$/d' \
         | awk '/^-/ { drop[substr($0, 2)] = 1; next } { p[++n] = $0 }
                END { for (i = 1; i <= n; i++) if (!(p[i] in drop)) print p[i] }'
@@ -210,7 +226,7 @@ skip toofan || toofan_ver=${TOOFAN_VERSION:-$(git ls-remote --tags --refs "$toof
     | awk -F/ '{print $3}' | sed 's/^v//' | grep -E '^[0-9]+(\.[0-9]+)*$' | sort -V | tail -1 || true)}
 toofan_ok=""
 if [[ -n $toofan_ver ]]; then
-    toofan_tar="toofan_${toofan_ver}_linux_amd64.tar.gz"
+    toofan_tar="toofan_${toofan_ver}_linux_${GOARCH}.tar.gz"
     toofan_dl="$toofan_repo/releases/download/v$toofan_ver"
     mkdir -p "$HERE/cache"
     if [[ ! -f $HERE/cache/$toofan_tar ]]; then
@@ -384,8 +400,8 @@ elif [[ -n $STAGE ]]; then
     if command -v flatpak >/dev/null && flatpak --system info "$ZEN_APP" >/dev/null 2>&1; then
         branch_app=$(flatpak --system info "$ZEN_APP" | awk -F': *' '/^ *Branch:/ {print $2; exit}')
         zen_systemconfig "/var/lib/flatpak/app/$ZEN_APP/current/active/files/bin/distribution/policies.json"
-        install -d "$ROOT/var/lib/flatpak/extension/$ZEN_APP.systemconfig/x86_64"
-        cp -a "$WORK/zen-sys" "$ROOT/var/lib/flatpak/extension/$ZEN_APP.systemconfig/x86_64/${branch_app:-stable}"
+        install -d "$ROOT/var/lib/flatpak/extension/$ZEN_APP.systemconfig/$ARCH"
+        cp -a "$WORK/zen-sys" "$ROOT/var/lib/flatpak/extension/$ZEN_APP.systemconfig/$ARCH/${branch_app:-stable}"
         zen_ok=1
     fi
 elif command -v flatpak >/dev/null; then
@@ -402,7 +418,7 @@ elif command -v flatpak >/dev/null; then
         fp uninstall -y --noninteractive --unused || true
         branch_app=$(fp info "$ZEN_APP" 2>/dev/null | awk -F': *' '/^ *Branch:/ {print $2; exit}')
         zen_systemconfig "$FP/app/$ZEN_APP/current/active/files/bin/distribution/policies.json"
-        zen_sys="$FP/extension/$ZEN_APP.systemconfig/x86_64/${branch_app:-stable}"
+        zen_sys="$FP/extension/$ZEN_APP.systemconfig/$ARCH/${branch_app:-stable}"
         sudo rm -rf "$zen_sys"
         sudo install -d "$(dirname "$zen_sys")"
         sudo cp -a "$WORK/zen-sys" "$zen_sys"

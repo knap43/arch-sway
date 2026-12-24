@@ -1,0 +1,35 @@
+# Changes to the package lists on ARM: Macs with Apple Silicon running Arch
+# Linux ARM with Asahi's kernel (Asahi ALARM). build.sh applies them after the
+# shared, compositor and edition lists; "-name" drops a package.
+
+# The kernel, its firmware and the boot chain belong to Asahi, not to us
+-linux
+-linux-headers
+-linux-firmware
+-intel-ucode
+-amd-ucode
+-broadcom-wl-dkms
+
+# Intel and AMD graphics; Apple's GPU has a Vulkan driver of its own
+-libva-intel-driver
+-intel-media-driver
+-vulkan-intel
+-vulkan-radeon
+-lib32-vulkan-intel
+-lib32-vulkan-radeon
+-lib32-mesa
+vulkan-asahi
+
+# Speakers (with their safety daemon) and choosing the startup disk
+asahi-desktop-meta
+
+# The games stack: x86 only, or not in Arch Linux ARM's repositories
+-umu-launcher
+-wine
+-winetricks
+-gamemode
+-lib32-gamemode
+-mangohud
+-lib32-mangohud
+-mupen64plus
+-zenity

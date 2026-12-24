@@ -240,6 +240,19 @@ def apps_page(win, conf):
 
 
 # ---- About -------------------------------------------------------------------
+APPLE_CHIPS = {"t8103": "M1", "t6000": "M1 Pro", "t6001": "M1 Max", "t6002": "M1 Ultra",
+               "t8112": "M2", "t6020": "M2 Pro", "t6021": "M2 Max", "t6022": "M2 Ultra"}
+
+
+def apple_silicon():
+    """(model, chip) of an Apple Silicon Mac, from its device tree; ("", "") elsewhere."""
+    ids = read("/proc/device-tree/compatible").split("\0")
+    if not any(i.startswith("apple,") for i in ids):
+        return "", ""
+    chip = next((APPLE_CHIPS[i[6:]] for i in ids if i[6:] in APPLE_CHIPS), "Silicon")
+    return read("/proc/device-tree/model").strip("\0"), f"Apple {chip}"
+
+
 def about_page(win, conf):
     p = page("About", "help-about-symbolic")
     hn = system_proxy("org.freedesktop.hostname1", "/org/freedesktop/hostname1", "org.freedesktop.hostname1")
@@ -270,6 +283,9 @@ def about_page(win, conf):
         if len(q) > 5 and q[1] in ("VGA compatible controller", "Display controller", "3D controller"):
             gpu = f"{q[3]} {q[5]}".replace(" Corporation", "")
             break
+    model, chip = apple_silicon()     # no PCI graphics or processor name there
+    if chip:
+        vendor, product, cpu, gpu = "", model, chip, f"{chip} GPU"
     disk = shutil.disk_usage("/")
     osname = next((l.split("=", 1)[1].strip('"') for l in read("/etc/os-release").splitlines()
                    if l.startswith("PRETTY_NAME=")), "Linux")

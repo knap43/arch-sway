@@ -77,6 +77,49 @@ sudo dd bs=4M if=out/mbp-mango-*.iso of=/dev/sdX status=progress oflag=sync
    system starts again, remove the stick and reboot once more.
    Log in on the console — the compositor starts by itself.
 
+## Apple Silicon (M1, M2)
+
+The ISO and `mbp-install` are for x86 only. On an Apple Silicon Mac the desktop goes on top of
+[Asahi ALARM](https://asahi-alarm.org) (Arch Linux ARM with Asahi's kernel), beside macOS.
+**Never erase the whole disk there**: it also holds the Mac's boot and recovery partitions.
+
+1. **In macOS**, back up, keep the charger in, and have some 40 GB free or more. In Terminal:
+
+   ```sh
+   curl https://asahi-alarm.org/installer-bootstrap.sh | sh
+   ```
+
+   Resize macOS when it offers to, pick **Asahi Alarm Minimal**, and follow its last instructions
+   to the letter: shut down fully, then hold the power button until the startup options appear.
+   macOS 27 changed how the startup disk is recognised. If Linux is missing from the startup options
+   after upgrading macOS, run the installer again and look for its macOS 27 boot picker fix.
+2. **In the new system**, log in as `root`, password `root`. Join the Wi-Fi and make your user
+   (`you` stands for its name):
+
+   ```sh
+   nmcli device wifi connect "NETWORK" password "PASSWORD"
+   passwd                                  # a root password of your own
+   pacman -Syu --needed sudo git
+   useradd -m -G wheel you && passwd you
+   echo '%wheel ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-wheel && chmod 440 /etc/sudoers.d/10-wheel
+   timedatectl set-timezone Europe/Moscow
+   hostnamectl set-hostname macbook
+   reboot                                  # into the upgraded kernel
+   ```
+3. **Log in as that user** and install the desktop:
+
+   ```sh
+   git clone https://github.com/knap43/arch-sway && cd arch-sway && ./install-arm.sh
+   ```
+
+   It needs the internet throughout, and builds the four patched packages on the Mac. Reboot, log in on
+   the console, and the desktop starts. Then lock root: `sudo passwd -l root`.
+
+`install-arm.sh` leaves the disks, the kernel and the boot loader alone; `mbp-update` works as elsewhere.
+What differs from x86 (`arch/aarch64/packages`): the kernel, firmware and speakers' setup are Asahi's;
+RetroHub, Wine, umu, the emulators and the 32-bit libraries are left out, while tiny-games and toofan
+stay; the battery's charge limit is 80% or none. There is no ARM build of the mini edition.
+
 ## Update an installed system
 
 No new ISO needed: run **`mbp-update`** (or Settings → About → *Update the desktop*). It fetches
@@ -365,6 +408,8 @@ without access the ISO is built without them. Best scores are kept in `~/.local/
 
 ```
 build.sh                 builds the ISO: ./build.sh [mango|mini]
+install-arm.sh           installs the desktop on an Apple Silicon Mac running Arch Linux ARM
+arch/aarch64/packages    what ARM adds to the package lists, and drops (-name)
 packages.system          packages shared by both builds (live ISO and installed system)
 pkgbuilds/               Arch packages with a patch of ours, built with the ISO and by mbp-update
   make.sh                builds them: make.sh [--outdated] [--for LIST] FOLDER

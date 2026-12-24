@@ -1,5 +1,6 @@
 """Power: battery, idle (lock, screen off, suspend) and what the lid does."""
 import glob
+import os
 
 from gi.repository import Adw, GLib, Gtk
 
@@ -9,9 +10,16 @@ LID_CONF = "/etc/systemd/logind.conf.d/50-mbp-lid.conf"
 LID = [("suspend", "Suspend"), ("lock", "Lock the screen"), ("ignore", "Nothing"), ("poweroff", "Power off")]
 LIMITS = [("100", "Full (no limit)"), ("95", "95%"), ("90", "90%"), ("80", "80%"), ("60", "60%")]
 
+APPLE_LIMITS = [("100", "Full (no limit)"), ("80", "80%")]     # all TLP takes on Apple Silicon
+
+
+def batteries():
+    """The batteries' sysfs folders; Apple Silicon's is called macsmc-battery."""
+    return sorted(glob.glob("/sys/class/power_supply/BAT*") + glob.glob("/sys/class/power_supply/macsmc-battery"))
+
 
 def battery():
-    for d in sorted(glob.glob("/sys/class/power_supply/BAT*")):
+    for d in batteries():
         def num(*names):
             for n in names:
                 v = read(f"{d}/{n}")
@@ -35,9 +43,11 @@ def lid_action():
 
 def charge_limit():
     """The charge limit the firmware applies now, or None if it can't limit charging."""
-    for f in sorted(glob.glob("/sys/class/power_supply/BAT*/charge_control_end_threshold")):
-        v = read(f)
-        return v if v.isdigit() else "100"
+    for d in batteries():
+        f = f"{d}/charge_control_end_threshold"
+        if os.path.exists(f):
+            v = read(f)
+            return v if v.isdigit() else "100"
     return None
 
 
@@ -100,7 +110,8 @@ def power(win, conf):
             return True
         limit = charge_limit()
         if limit is not None:
-            options = LIMITS if limit in dict(LIMITS) else LIMITS + [(limit, f"{limit}%")]
+            limits = APPLE_LIMITS if batteries()[0].endswith("macsmc-battery") else LIMITS
+            options = limits if limit in dict(limits) else limits + [(limit, f"{limit}%")]
             g.add(root_combo(win, "Limit charge to",
                              "Stopping short of full makes the battery last more years · asks for your password",
                              options, limit, "charge-limit", "Charge limit saved"))

@@ -11,6 +11,7 @@ info() { printf '\e[34m::\e[0m %s\n' "$*"; }
 ask()  { local p=$1 d=${2-} r; read -rp "$p${d:+ [$d]}: " r; printf '%s' "${r:-$d}"; }
 
 [[ $EUID -eq 0 ]] || die "Run as root: sudo mbp-install"
+[[ $(uname -m) == x86_64 ]] || die "This installer is for x86 and wipes the whole disk. On an Apple Silicon Mac, use install-arm.sh (README)."
 [[ -f $PKG_LIST ]] || die "Package list missing: $PKG_LIST"
 
 # Packages come from the repository on the USB stick when the ISO has one

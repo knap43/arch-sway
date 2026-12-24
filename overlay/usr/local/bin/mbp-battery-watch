@@ -3,7 +3,9 @@
 # Warnings reset as soon as the charger is plugged in.
 warned_low=0 warned_crit=0
 while sleep 60; do
-    bat=$(compgen -G '/sys/class/power_supply/BAT*' | head -n1) || continue
+    # macsmc-battery: Apple Silicon
+    bat=$(ls -d /sys/class/power_supply/{BAT*,macsmc-battery} 2>/dev/null | head -n1)
+    [[ -n $bat ]] || continue
     cap=$(<"$bat/capacity") status=$(<"$bat/status")
     if [[ $status != Discharging ]]; then
         warned_low=0 warned_crit=0

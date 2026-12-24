@@ -308,7 +308,9 @@ def read(path):
 def swap_alt_win(v):
     if v["SWAP_ALT_WIN"] != "auto":
         return v["SWAP_ALT_WIN"] == "on"
-    return not read(f"{SYSFS}/class/dmi/id/sys_vendor").startswith("Apple")
+    # Apple Silicon names itself in the device tree
+    return not (read(f"{SYSFS}/class/dmi/id/sys_vendor").startswith("Apple")
+                or "apple," in read(f"{SYSFS}/firmware/devicetree/base/compatible"))
 
 
 def xkb_options(v):
