@@ -1565,6 +1565,36 @@ def app_styles(v):
         os.replace(path + ".tmp", path)
 
 
+THUNAR_KEYS = "/etc/skel/.config/Thunar/accels.scm"
+
+
+def thunar_keys():
+    """Adds the shortcuts the default Thunar/accels.scm has gained to yours.
+    Thunar writes that file anew itself (every action, with a ; before those at
+    Thunar's own default), so to mbp-update it always looks changed by you, and
+    new keys would only reach accels.scm.new. An action you have a key for (or
+    took it from) stays as it is, and so does a key you use for something else.
+    A running Thunar may write its old keys back; the next login adds them again."""
+    path = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "Thunar", "accels.scm")
+    entry = re.compile(r'^\(gtk_accel_path "([^"]+)" "([^"]*)"\)', re.M)
+    try:
+        with open(THUNAR_KEYS) as f:
+            defaults = entry.findall(f.read())
+        with open(path) as f:
+            text = f.read()
+    except OSError:                    # no Thunar, or a new home: it gets the whole file
+        return
+    mine = dict(entry.findall(text))
+    taken = {key for key in mine.values() if key}
+    missing = [(action, key) for action, key in defaults if action not in mine and key not in taken]
+    if missing:
+        with open(path + ".tmp", "w") as f:
+            f.write(text.rstrip("\n") + "\n" + "".join(f'(gtk_accel_path "{a}" "{k}")\n' for a, k in missing))
+        os.replace(path + ".tmp", path)
+    if os.path.exists(path + ".new"):  # from an mbp-update that didn't know this
+        os.remove(path + ".new")
+
+
 def generate(v=None):
     v = v or load()
     os.makedirs(GENERATED, exist_ok=True)
@@ -1588,6 +1618,7 @@ def generate(v=None):
     write_mousepad_scheme(v)
     write_yazi_flavour(v)
     app_styles(v)
+    thunar_keys()
 
 
 # ---- applying to the running session -----------------------------------------
