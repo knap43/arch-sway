@@ -113,11 +113,14 @@ file core etc/systemd/user/tether.service 644
 # Wallpapers, keyboard layout (mbp:swap_alt_win, see mbp-conf), polkit rule
 # for Wi-Fi, no Desktop/Documents/... made at login
 files_in core usr/share/backgrounds/mbp 644 -name '*.jpg'
+files_in core usr/local/share/fonts 644       # Go Mono, the default font, and its licence
+fc-cache ${DEST:+--sysroot="$DEST"} /usr/local/share/fonts 2>/dev/null || true
 files_in core etc/xkb 644
 file core etc/polkit-1/rules.d/50-mbp-networkmanager.rules 644
 file core etc/udev/rules.d/60-mbp-external-writeback.rules 644   # copies to sticks finish for real
 file core etc/udev/rules.d/60-mbp-apple-fn.rules 644   # Apple Silicon: Fn <-> left Control
 file core etc/xdg/user-dirs.conf 644
+file core etc/xdg/xdg-terminals.list 644       # programs that need a terminal open in foot
 # The system log's size limits, where the edition has them (mini: 1 GB of memory)
 file core etc/systemd/journald.conf.d/50-mbp-mini.conf 644
 
