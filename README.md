@@ -211,7 +211,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ Return | tiled: this window takes the left half, the others share the right (Mango: swaps it into the master area) |
 | ⌘ ⇧ Tab | cycle through all windows (the mini) |
 | ⌘ Space | Mango: overview of the workspaces in use (click one, or Esc or ⌘ Space to leave). |
-| ⌘ ⇧ Q | Mango: the older overview of one workspace's windows (Esc, Return or ⌘ ⇧ Q to leave) |
+| ⌘ ⇧ Q | Mango: the older overview of one workspace's windows (Esc, Return or ⌘ ⇧ Q to leave); the bar says "overview" meanwhile |
 | ⌘ M / ⌘ ⇧ M | show the scratchpad / stash the window there (a window shown from it: back out, tiled or floating as before); windows keep their size |
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |

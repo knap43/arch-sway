@@ -46,8 +46,9 @@
         "on-click": "mbp-layout cycle"
     },
     "mango/keymode": {
-        "format-default": "",         // shown only in other modes, e.g. resize
-        "format-overview": ""         // (the overview's mode, see mango/config.conf)
+        // shown only in other modes: resize, and overview while the windows'
+        // overview is open (see mango/config.conf)
+        "format-default": ""
     },
     "network": {
         // Nerd Font icons (Symbols Nerd Font): signal strength, wired, or off
