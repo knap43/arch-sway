@@ -6,7 +6,7 @@ one is plugged in (custom/drives, in waybar/tabs.jsonc).
                      unmounted (udisksctl monitor); the bar itself has
                      mbp-layout bar write it to a file (state(), below)
   mbp-drives open    click: opens the drive in Thunar, mounting it if needed
-  mbp-drives eject   right-click, or ⌘ Delete: unmounts the drive and powers it
+  mbp-drives eject   right-click, or ⌘ Backspace: unmounts the drive and powers it
                      off, so it can be pulled out
   mbp-drives link    make ~/External the link to where drives are mounted
                      (also at login, and whenever drives change)

@@ -218,7 +218,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
 | ⌘ Esc | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter) |
 | ⌘ Ctrl Esc | quit a stuck program: a small window with your programs, the busiest first; type to search, Enter quits the chosen one, Enter again (or Delete at once) forces it; Esc or ⌘ Ctrl Esc closes it |
-| ⌘ Delete | eject an external drive (a menu asks which if there are several) |
+| ⌘ Backspace / Delete | eject an external drive (a menu asks which if there are several) |
 | ⌘ T | switch theme: Gruvbox (the default), Everforest, Classic or one made from a picture (terminal colours, accent colour and wallpaper together; j and k move in the menu); its last entry makes a theme from the wallpaper |
 | ⌘ N | night light on / off (on by default, 4000 K) |
 | ⌘ P / ⌘ [ / ⌘ ] | play-pause / previous / next, for any player |

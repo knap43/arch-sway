@@ -108,7 +108,8 @@ ACTIONS = [
            "exec mbp-power-menu", "spawn,mbp-power-menu"),
     Action("processes", "System", "Quit a stuck program", ["Mod+Ctrl+Escape"],
            "exec mbp-processes --toggle", "spawn,mbp-processes --toggle"),
-    Action("eject", "System", "Eject an external drive", ["Mod+Delete"],
+    # Backspace too: the MacBook has no Delete key of its own
+    Action("eject", "System", "Eject an external drive", ["Mod+Delete", "Mod+BackSpace"],
            "exec mbp-drives eject", "spawn,mbp-drives eject"),
     Action("lock", "System", "Lock the screen", [], "exec mbp-lock", "spawn,mbp-lock"),
     Action("theme", "System", "Switch theme", ["Mod+t"], "exec mbp-theme", "spawn,mbp-theme"),
