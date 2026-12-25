@@ -27,4 +27,19 @@
 	<text-files/>
 	<video-files/>
 </action>
+<action>
+	<icon>view-reveal-symbolic</icon>
+	<name>Preview</name>
+	<submenu></submenu>
+	<unique-id>1731900000000003-3</unique-id>
+	<command>mbp-preview %f</command>
+	<description>Show the file in a floating window (Space)</description>
+	<range></range>
+	<patterns>*</patterns>
+	<audio-files/>
+	<image-files/>
+	<other-files/>
+	<text-files/>
+	<video-files/>
+</action>
 </actions>

@@ -1200,10 +1200,14 @@ def vim_keys_css(v):
     move as the arrows. (Not Alt+h: it opens Mousepad's Help menu, whose
     shortcut comes first. No Shift+Alt to select: it switches the layout.)
     In Thunar Ctrl+j and k move without changing the selection (GTK reads the
-    Ctrl from the key press, as for Ctrl+arrows), and Space adds the file under
-    the cursor to the selection or takes it out, as Ctrl+Space does: so ticking
-    several is Ctrl+j / k and Space. Here, as a widget takes one list of binding
-    sets and a second rule would replace these."""
+    Ctrl from the key press, as for Ctrl+arrows), and Ctrl+Space adds the file
+    under the cursor to the selection or takes it out: so ticking several is
+    Ctrl+j / k and Ctrl+Space. Space alone previews the selected file (a Thunar
+    action, Thunar/uca.xml, whose key comes before these); its binding here is
+    for the rest (several selected, or a folder: the action takes one file), where
+    Space ticks too.
+    Here, as a widget takes one list of binding sets and a second rule would
+    replace these."""
     moves = {"j": "display-lines, 1", "k": "display-lines, -1", "l": "logical-positions, 1"}
     text = "".join(f'  bind "<alt>{k}" {{ "move-cursor" ({m}, 0) }};\n' for k, m in moves.items())
     return (f"/* {HEADER} */\n"

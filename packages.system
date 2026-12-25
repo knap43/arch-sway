@@ -109,6 +109,11 @@ gvfs-dnssd
 udisks2
 udiskie
 tumbler
+# Space in Thunar previews the selected file (mbp-preview); the codecs are for
+# the videos and music in it (MP4, MP3, H.264, AAC)
+sushi
+gst-plugins-good
+gst-libav
 ristretto
 zathura
 zathura-pdf-mupdf
