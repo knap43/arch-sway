@@ -1,13 +1,14 @@
-# Arch's thunar (extra/thunar, by T.J. Townsend and Robin Candau), with one
-# patch: a folder that finishes loading with nothing selected starts with its
+# Arch's thunar (extra/thunar, by T.J. Townsend and Robin Candau), with two
+# patches: a folder that finishes loading with nothing selected starts with its
 # top item selected (and the cursor on it), so the keyboard starts from there.
-# Going back keeps selecting the folder you came from.
+# Going back keeps selecting the folder you came from. And j / k in the file
+# preview (mbp-preview) move Thunar's selection, and the preview follows.
 # Built by ../make.sh; the installer and mbp-update put it in place of thunar.
 
 pkgname=thunar-mbp
 _name=thunar
 pkgver=4.20.11
-pkgrel=1
+pkgrel=2
 pkgdesc="Modern, fast and easy-to-use file manager for Xfce (top item selected)"
 arch=('x86_64' 'aarch64')
 url="https://docs.xfce.org/xfce/thunar/start"
@@ -25,13 +26,16 @@ provides=("thunar=${pkgver}")
 conflicts=('thunar')
 options=('!debug')
 source=("git+https://gitlab.xfce.org/xfce/thunar.git#tag=$_name-$pkgver"
-        "select-first.patch")
+        "select-first.patch"
+        "preview-step.patch")
 sha256sums=('ec594e25dd4be269b62e9f0935d3c10344c2c0b85ad252658608dbc817f03fce'
-            'd4db27ed51949fd84210edec272aed248b7547359217e0600a76693d0ca8e8fc')
+            'd4db27ed51949fd84210edec272aed248b7547359217e0600a76693d0ca8e8fc'
+            'ff2a7df8ec2cf51c90ff14f4d8312708c830fdb93c9a278bd2459fc6737e045b')
 
 prepare() {
   cd $_name
   patch -Np1 -i "$srcdir/select-first.patch"
+  patch -Np1 -i "$srcdir/preview-step.patch"
   NOCONFIGURE=1 ./autogen.sh
 }
 

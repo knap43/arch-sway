@@ -1143,6 +1143,43 @@ window.mousepad, window.mousepad.background {{
 """
 
 
+def preview_css(v):
+    """Thunar's file preview (sushi, GTK 4: /usr/lib/mbp-preview loads this) in
+    the desktop's colours, see-through like the terminal; square corners."""
+    t, (acc, acc_text) = theme(v), accent(v)
+    bg, fg, op = t["background"], t["foreground"], v["TERMINAL_OPACITY"]
+    raised, line, dim = t["raised"], t["line"], t["dim"]
+    return f"""/* {HEADER} */
+:root {{
+    --window-bg-color: #{bg}; --window-fg-color: #{fg};
+    --view-bg-color: #{bg}; --view-fg-color: #{fg};
+    --card-bg-color: #{raised}; --card-fg-color: #{fg};
+    --popover-bg-color: #{bg}; --popover-fg-color: #{fg};
+    --accent-bg-color: #{acc}; --accent-fg-color: #{acc_text}; --accent-color: #{acc};
+    --window-radius: 0px;
+}}
+window, window.background, window.csd {{
+    background-color: alpha(#{bg}, {op}); color: #{fg};
+    border-radius: 0; box-shadow: none; outline: none;
+}}
+toolbarview, stack, scrolledwindow, viewport, textview, textview text, pps-view, .view {{
+    background-color: transparent; color: #{fg};
+}}
+textview border, textview gutter {{ background-color: transparent; color: #{dim}; }}
+selection {{ background-color: #{mix(bg, fg, 0.3)}; color: #{fg}; }}
+.osd, .pill-osd {{
+    background-color: alpha(#{raised}, 0.9); color: #{fg};
+    border: 1px solid #{line}; border-radius: 0; box-shadow: none;
+}}
+button, .circular {{ border-radius: 0; color: #{fg}; }}
+button:hover {{ background-color: #{mix(bg, fg, 0.3)}; }}
+scale > trough, progressbar > trough {{ background-color: #{line}; border-radius: 0; }}
+scale > trough > highlight, progressbar > trough > progress {{ background-color: #{acc}; border-radius: 0; }}
+scrollbar, scrollbar trough {{ background: none; border: none; box-shadow: none; }}
+scrollbar slider {{ background-color: #{dim}; border-radius: 0; }}
+"""
+
+
 def mousepad_scheme(v):
     """A GtkSourceView style scheme ("mbp", Mousepad's default by the gschema
     override) from the theme's colours: no text background, so the window's
@@ -1538,7 +1575,7 @@ def generate(v=None):
                        ("gtklock.css", gtklock_css(v)), ("foot-colours.ini", foot_colours(v)),
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)), ("wob.ini", wob_ini(v)),
                        ("launcher.css", launcher_css(v)),
-                       ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)),
+                       ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)), ("preview.css", preview_css(v)),
                        ("menus.css", menus_css(v)), ("vim-keys.css", vim_keys_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))
                          if (sc := shortcuts_module()) else ())):

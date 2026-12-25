@@ -1,0 +1,96 @@
+#!/usr/bin/env -S /usr/bin/gjs -m
+// The preview's window (mbp-preview starts it): GNOME's previewer, sushi, as
+// its own launcher (/usr/lib/org.gnome.NautilusPreviewer) starts it, but
+// without a title bar, in the desktop's colours (mbp-conf's preview.css and
+// text style), and with j and k, as the arrows, going to the next and previous
+// file: Thunar (pkgbuilds/thunar-mbp) hears the signal, moves its selection
+// and shows that file here.
+//
+// This file must keep its name: gjs finds sushi's files by it. Whatever a later
+// sushi has changed is skipped, so the preview still opens, in its own looks.
+import {programInvocationName, programArgs} from 'system';
+
+imports.package.init({
+    name: 'sushi',
+    version: '51',
+    prefix: '/usr',
+    libdir: '/usr/lib',
+});
+
+const JS = 'resource:///org/gnome/NautilusPreviewer/js';
+// main.js first: it settles the libraries' versions
+const {main} = await import(`${JS}/core/main.js`);
+const {Application} = await import(`${JS}/core/application.js`);
+const {default: Adw} = await import('gi://Adw');
+const {default: Gdk} = await import('gi://Gdk');
+const {default: GLib} = await import('gi://GLib');
+const {default: Gtk} = await import('gi://Gtk');
+const {default: GtkSource} = await import('gi://GtkSource');
+
+function attempt(what, change) {
+    try {
+        change();
+    } catch (e) {
+        console.warn(`mbp-preview: ${what}: ${e.message}`);
+    }
+}
+
+let provider = null;
+function loadColours() {
+    const path = GLib.build_filenamev([GLib.get_user_config_dir(), 'mbp', 'generated', 'preview.css']);
+    if (!GLib.file_test(path, GLib.FileTest.EXISTS))
+        return;
+    if (!provider) {
+        provider = new Gtk.CssProvider();
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), provider, Gtk.STYLE_PROVIDER_PRIORITY_USER);
+    }
+    provider.load_from_path(path);
+}
+
+const ensureMainWindow = Application.prototype._ensureMainWindow;
+Application.prototype._ensureMainWindow = function () {
+    const isNew = !this._mainWindow;
+    ensureMainWindow.call(this);
+    if (!isNew)
+        return;
+    attempt('colours', loadColours);
+    attempt('title bar', () => {
+        const window = this._mainWindow;
+        window._toolbar_view.remove(window._titlebar.get_ancestor(Adw.HeaderBar).get_parent());
+    });
+    attempt('keys', () => {
+        this.set_accels_for_action('app.select-down', ['Down', 'j']);
+        this.set_accels_for_action('app.select-up', ['Up', 'k']);
+    });
+};
+
+const emitSelectionEvent = Application.prototype.emitSelectionEvent;
+Application.prototype.emitSelectionEvent = function (direction) {
+    emitSelectionEvent.call(this, direction);
+    const uri = this._mainWindow?.file?.get_uri();
+    if (!uri)
+        return;
+    const back = [Gtk.DirectionType.UP, Gtk.DirectionType.LEFT].includes(direction);
+    this.get_dbus_connection()?.emit_signal(null, '/org/gnome/NautilusPreviewer', 'org.mbp.Preview', 'Step',
+        new GLib.Variant('(si)', [uri, back ? -1 : 1]));
+};
+
+// Text in the style mbp-conf writes for Mousepad
+try {
+    const {Klass: TextRenderer} = await import(`${JS}/viewers/text.js`);
+    const setStyle = TextRenderer.prototype._setStyle;
+    GtkSource.StyleSchemeManager.get_default().append_search_path(
+        GLib.build_filenamev([GLib.get_user_data_dir(), 'gtksourceview-4', 'styles']));
+    TextRenderer.prototype._setStyle = function (styleManager, buffer) {
+        const scheme = GtkSource.StyleSchemeManager.get_default().get_scheme('mbp');
+        if (scheme)
+            buffer.set_style_scheme(scheme);
+        else
+            setStyle.call(this, styleManager, buffer);
+    };
+} catch (e) {
+    console.warn(`mbp-preview: text style: ${e.message}`);
+}
+
+await main([programInvocationName, ...programArgs]);

@@ -1,0 +1,235 @@
+diff --git a/thunar/thunar-application.c b/thunar/thunar-application.c
+index 067ad4512..efc525777 100644
+--- a/thunar/thunar-application.c
++++ b/thunar/thunar-application.c
+@@ -255,6 +255,9 @@ struct _ThunarApplication
+   guint dbus_owner_id_xfce;
+   guint dbus_owner_id_fdo;
+ 
++  /* mbp: j / k in the preview */
++  guint preview_step_id;
++
+   /* reference to the global job operation history */
+   ThunarJobOperationHistory *job_operation_history;
+ };
+@@ -392,6 +395,40 @@ thunar_application_dbus_init (ThunarApplication *application)
+ 
+ 
+ 
++/* mbp: j / k in the preview (mbp-preview, sushi's window) move Thunar's
++ * selection, in the window whose selected file it shows, and the preview
++ * follows. GTK keeps the windows in order of use. */
++static void
++thunar_application_preview_step (GDBusConnection *connection,
++                                 const gchar     *sender,
++                                 const gchar     *object_path,
++                                 const gchar     *interface_name,
++                                 const gchar     *signal_name,
++                                 GVariant        *parameters,
++                                 gpointer         user_data)
++{
++  const gchar *uri;
++  gchar       *next_uri = NULL;
++  gint         step;
++  GList       *lp;
++
++  if (!g_variant_is_of_type (parameters, G_VARIANT_TYPE ("(si)")))
++    return;
++  g_variant_get (parameters, "(&si)", &uri, &step);
++
++  for (lp = gtk_application_get_windows (GTK_APPLICATION (user_data)); lp != NULL; lp = lp->next)
++    if (THUNAR_IS_WINDOW (lp->data) && thunar_window_preview_step (THUNAR_WINDOW (lp->data), uri, step, &next_uri))
++      break;
++
++  if (next_uri != NULL)
++    g_dbus_connection_call (connection, sender, "/org/gnome/NautilusPreviewer", "org.gnome.NautilusPreviewer2",
++                            "ShowFile", g_variant_new ("(ssbs)", next_uri, "", FALSE, ""), NULL,
++                            G_DBUS_CALL_FLAGS_NO_AUTO_START, -1, NULL, NULL, NULL);
++  g_free (next_uri);
++}
++
++
++
+ static void
+ thunar_application_startup (GApplication *gapp)
+ {
+@@ -425,6 +462,12 @@ thunar_application_startup (GApplication *gapp)
+   application->accel_map = NULL;
+ 
+   thunar_application_load_css ();
++
++  if (g_application_get_dbus_connection (gapp) != NULL)
++    application->preview_step_id = g_dbus_connection_signal_subscribe (g_application_get_dbus_connection (gapp),
++                                                                       "org.gnome.NautilusPreviewer", "org.mbp.Preview", "Step",
++                                                                       "/org/gnome/NautilusPreviewer", NULL, G_DBUS_SIGNAL_FLAGS_NONE,
++                                                                       thunar_application_preview_step, application, NULL);
+ }
+ 
+ 
+@@ -434,6 +477,9 @@ thunar_application_shutdown (GApplication *gapp)
+ {
+   ThunarApplication *application = THUNAR_APPLICATION (gapp);
+ 
++  if (application->preview_step_id != 0)
++    g_dbus_connection_signal_unsubscribe (g_application_get_dbus_connection (gapp), application->preview_step_id);
++
+   /* unqueue all files waiting to be processed */
+   thunar_g_list_free_full (application->files_to_launch);
+ 
+diff --git a/thunar/thunar-standard-view.c b/thunar/thunar-standard-view.c
+index 81c1f6933..c80dd3451 100644
+--- a/thunar/thunar-standard-view.c
++++ b/thunar/thunar-standard-view.c
+@@ -4944,3 +4944,93 @@ thunar_standard_view_transfer_selection (ThunarStandardView *standard_view,
+   if (files != NULL)
+     thunar_component_set_selected_files (THUNAR_COMPONENT (standard_view), files);
+ }
++
++
++
++/**
++ * thunar_standard_view_preview_step:
++ * @standard_view : a #ThunarStandardView.
++ * @uri           : the file the preview shows.
++ * @step          : 1 for the next file, -1 for the one before.
++ * @next_uri      : (out): the file selected now, or %NULL at the end of the folder.
++ *
++ * mbp: moves the selection from the previewed file to the next (or previous)
++ * file in the order the view shows, past folders.
++ *
++ * Return value: %TRUE if @uri is this view's one selected file, so that the
++ *               step was for this view, whether or not there was a file to go to.
++ **/
++gboolean
++thunar_standard_view_preview_step (ThunarStandardView *standard_view,
++                                   const gchar        *uri,
++                                   gint                step,
++                                   gchar             **next_uri)
++{
++  GtkTreeModel *model;
++  GtkTreePath  *path;
++  GtkTreeIter   iter;
++  ThunarFile   *file;
++  GList        *selected;
++  gchar        *selected_uri;
++  gboolean      ours = FALSE;
++  gboolean      more;
++
++  _thunar_return_val_if_fail (THUNAR_IS_STANDARD_VIEW (standard_view), FALSE);
++
++  *next_uri = NULL;
++  if (standard_view->model == NULL)
++    return FALSE;
++  model = GTK_TREE_MODEL (standard_view->model);
++
++  selected = (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->get_selected_items) (standard_view);
++  if (selected != NULL && selected->next == NULL && gtk_tree_model_get_iter (model, &iter, selected->data))
++    {
++      file = thunar_standard_view_model_get_file (standard_view->model, &iter);
++      if (file != NULL)
++        {
++          selected_uri = thunar_file_dup_uri (file);
++          ours = (g_strcmp0 (selected_uri, uri) == 0);
++          g_free (selected_uri);
++          g_object_unref (file);
++        }
++    }
++
++  if (ours)
++    {
++      path = gtk_tree_path_copy (selected->data);
++      for (;;)
++        {
++          if (step > 0)
++            {
++              gtk_tree_path_next (path);
++              more = TRUE;
++            }
++          else
++            more = gtk_tree_path_prev (path);
++          if (!more || !gtk_tree_model_get_iter (model, &iter, path))
++            break;
++
++          /* (no file: a row standing in for a folder's contents, in the tree of folders) */
++          file = thunar_standard_view_model_get_file (standard_view->model, &iter);
++          if (file == NULL)
++            continue;
++          if (!thunar_file_is_directory (file))
++            *next_uri = thunar_file_dup_uri (file);
++          g_object_unref (file);
++
++          if (*next_uri != NULL)
++            {
++              /* the cursor first: in the list, placing it selects its row alone */
++              (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->unselect_all) (standard_view);
++              (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->set_cursor) (standard_view, path, FALSE);
++              (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->select_path) (standard_view, path);
++              (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->scroll_to_path) (standard_view, path, FALSE, 0.0f, 0.0f);
++              break;
++            }
++        }
++      gtk_tree_path_free (path);
++    }
++
++  g_list_free_full (selected, (GDestroyNotify) gtk_tree_path_free);
++  return ours;
++}
+diff --git a/thunar/thunar-standard-view.h b/thunar/thunar-standard-view.h
+index fcd6e301f..fdef1940a 100644
+--- a/thunar/thunar-standard-view.h
++++ b/thunar/thunar-standard-view.h
+@@ -235,6 +235,12 @@ thunar_standard_view_transfer_selection (ThunarStandardView *standard_view,
+                                          ThunarStandardView *old_view);
+ 
+ 
++gboolean
++thunar_standard_view_preview_step (ThunarStandardView *standard_view,
++                                   const gchar        *uri,
++                                   gint                step,
++                                   gchar             **next_uri);
++
+ G_END_DECLS;
+ 
+ #endif /* !__THUNAR_STANDARD_VIEW_H__ */
+diff --git a/thunar/thunar-window.c b/thunar/thunar-window.c
+index 7953ee1dc..465a1661a 100644
+--- a/thunar/thunar-window.c
++++ b/thunar/thunar-window.c
+@@ -7352,3 +7352,20 @@ thunar_window_queue_redraw (ThunarWindow *window)
+ 
+   // TODO: Redraw as well all other parts of the window
+ }
++
++
++
++/* mbp: see thunar_standard_view_preview_step (); for the view in use */
++gboolean
++thunar_window_preview_step (ThunarWindow *window,
++                            const gchar  *uri,
++                            gint          step,
++                            gchar       **next_uri)
++{
++  _thunar_return_val_if_fail (THUNAR_IS_WINDOW (window), FALSE);
++
++  *next_uri = NULL;
++  if (window->view == NULL)
++    return FALSE;
++  return thunar_standard_view_preview_step (THUNAR_STANDARD_VIEW (window->view), uri, step, next_uri);
++}
+diff --git a/thunar/thunar-window.h b/thunar/thunar-window.h
+index 9ec085842..8c513560e 100644
+--- a/thunar/thunar-window.h
++++ b/thunar/thunar-window.h
+@@ -202,6 +202,12 @@ void
+ thunar_window_queue_redraw (ThunarWindow *window);
+ 
+ 
++gboolean
++thunar_window_preview_step (ThunarWindow *window,
++                            const gchar  *uri,
++                            gint          step,
++                            gchar       **next_uri);
++
+ G_END_DECLS;
+ 
+ #endif /* !__THUNAR_WINDOW_H__ */
