@@ -2,12 +2,21 @@
 # Night light at the temperature from the desktop settings (default 4000 K).
 # wlsunset needs a day and a night value, so day is 1 K higher than night,
 # which keeps the tint constant.
+# wlsunset works through the display's gamma table, and Apple Silicon has none:
+# there our Mango (night-light.patch) tints the display itself. It leaves
+# displays with gamma alone, so both are simply told.
 #   mbp-nightlight start    start it, unless switched off in the settings
 #   mbp-nightlight toggle   on/off for this session (Mod+N)
 temp=$(mbp-conf get NIGHTLIGHT_TEMP 2>/dev/null); temp=${temp:-4000}
-run() { exec wlsunset -t "$temp" -T $((temp + 1)) -S 06:00 -s 18:00; }
+state=${XDG_RUNTIME_DIR:-/tmp}/mbp-nightlight.on
+matrix() { [[ -z ${MANGO_INSTANCE_SIGNATURE-} ]] || mmsg dispatch "night_light,$1" >/dev/null 2>&1; }
+off() { rm -f "$state"; matrix 0; pkill -x wlsunset; }
+on() {
+    touch "$state"; matrix "$temp"
+    pgrep -x wlsunset >/dev/null || exec wlsunset -t "$temp" -T $((temp + 1)) -S 06:00 -s 18:00
+}
 case ${1:-start} in
-    start)  [[ $(mbp-conf get NIGHTLIGHT 2>/dev/null) == off ]] && exit 0
-            pgrep -x wlsunset >/dev/null || run ;;
-    toggle) pkill -x wlsunset || run ;;
+    start)  if [[ $(mbp-conf get NIGHTLIGHT 2>/dev/null) == off ]]; then off; else on; fi ;;
+    toggle) if [[ -e $state ]]; then off; else on; fi ;;
 esac
+exit 0

@@ -1,4 +1,4 @@
-# Arch's mangowm (extra/mangowm, by Robin Candau), with thirteen patches:
+# Arch's mangowm (extra/mangowm, by Robin Candau), with fourteen patches:
 # - a double border. border_ring_px draws a second ring of border_ring_color
 #   over the border's outer edge (border_ring_inside=1: against the window
 #   instead), the rest of border_px keeping the focus/border colour.
@@ -43,12 +43,15 @@
 #   display going off notes its windows (but not one it got from another),
 #   only those go back, one waiting for its own display sits in the middle of
 #   another, and float-geometry's places are kept relative to the display.
+# - night-light: mmsg dispatch night_light,KELVIN (0: off) tints displays that
+#   have no gamma table through their colour matrix (CTM): Apple Silicon, where
+#   wlsunset can do nothing. Displays with gamma are left to wlsunset.
 # Built by ../make.sh; the installer and mbp-update put it in place of mangowm.
 
 pkgname=mangowm-mbp
 _name=mango
 pkgver=0.19.15
-pkgrel=14
+pkgrel=15
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
 arch=('x86_64' 'aarch64')
@@ -73,7 +76,8 @@ source=("mangowm-${pkgver}.tar.gz::https://github.com/mangowm/mango/archive/refs
         "layer-ring.patch"
         "border-blur.patch"
         "layer-blur-inset.patch"
-        "display-restore.patch")
+        "display-restore.patch"
+        "night-light.patch")
 sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '6f364feaa98f2243bac3081708da614ee22f013dbf9b959e0ce7e6855af42091'
             '53837e1181e81f08d1a9b342e7b5a0044a62614f77808c13e9aed762e62b96b1'
@@ -87,7 +91,8 @@ sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             '6bc264b497a116f798de3fe1db89d0df0febda63984c5ca9b8185252d20251dc'
             '41aeb2dcb69a7c70c1995a93fda951ef2f10a3f36d732a7132d7c794d7524f87'
             'f86fccd9e1253d9fe7c3c1ae3143b016137786cd9908aeea2729ef61cd2ea87d'
-            '4ef6a3445b3195530d7e45aaa97f2cb2f90b4d47c0ca7eb184e75a6b9451cf39')
+            '4ef6a3445b3195530d7e45aaa97f2cb2f90b4d47c0ca7eb184e75a6b9451cf39'
+            '9b485e2ff7a0697fb3362e88d3a1a78333e7b67e2087e0246e7ba52d535c0055')
 
 prepare() {
 	cd "${_name}-${pkgver}"
@@ -104,6 +109,7 @@ prepare() {
 	patch -Np1 -i "${srcdir}/border-blur.patch"
 	patch -Np1 -i "${srcdir}/layer-blur-inset.patch"
 	patch -Np1 -i "${srcdir}/display-restore.patch"
+	patch -Np1 -i "${srcdir}/night-light.patch"
 }
 
 build() {

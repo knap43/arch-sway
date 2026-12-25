@@ -1632,7 +1632,7 @@ def apply():
     if wm:
         gsettings(v)
         quiet("makoctl", "reload")
-        quiet("pkill", "-x", "wlsunset")
+        quiet("pkill", "-x", "wlsunset")               # so it starts at the new temperature
         detach("mbp-nightlight", "start")
         detach("mbp-idle")
     return wm

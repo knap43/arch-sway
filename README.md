@@ -118,7 +118,9 @@ The ISO and `mbp-install` are for x86 only. On an Apple Silicon Mac the desktop 
 `install-arm.sh` leaves the disks, the kernel and the boot loader alone; `mbp-update` works as elsewhere.
 What differs from x86 (`arch/aarch64/packages`): the kernel, firmware and speakers' setup are Asahi's;
 RetroHub, Wine, umu, the emulators and the 32-bit libraries are left out, while tiny-games and toofan
-stay; the battery's charge limit is 80% or none. There is no ARM build of the mini edition.
+stay; the battery's charge limit is 80% or none; Fn and the left Control key trade places
+(`/etc/udev/rules.d/60-mbp-apple-fn.rules`); night light tints the display through Mango, as
+wlsunset can't there. There is no ARM build of the mini edition.
 
 ## Update an installed system
 

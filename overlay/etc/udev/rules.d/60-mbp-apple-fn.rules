@@ -1,0 +1,6 @@
+# Apple Silicon Macs: Fn and the left Control key trade places, so Control is in
+# the corner, as on PC keyboards. Set as the keyboard's driver appears (it can
+# be in the initramfs already, before /etc/modprobe.d would be read).
+# To have them as printed, copy this to 61-apple-fn.rules with a 0 at the end
+# (this file itself is replaced by mbp-update).
+ACTION=="add", SUBSYSTEM=="module", KERNEL=="hid_apple", CONST{arch}=="arm64", ATTR{parameters/swap_fn_leftctrl}="1"
