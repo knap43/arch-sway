@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Sets up LibreWolf (Arch's package) for every user: the extensions and the
 theme in /usr/local/share/mbp/librewolf (put there by build.sh) are installed
-once into each profile, so they work offline and can be removed, and
-userChrome.css / userContent.css are read.
+once into each profile, so they work offline and can be removed;
+userChrome.css / userContent.css are read; and Sidebery takes the tab bar's place.
 
 LibreWolf reads one policy file only: /etc/librewolf/policies/policies.json if
 it exists, else its package's own. So this writes the former from the latter
@@ -17,6 +17,16 @@ PACKAGE = Path("/usr/lib/librewolf/distribution/policies.json")
 SYSTEM = Path("/etc/librewolf/policies/policies.json")
 ADDONS = Path("/usr/local/share/mbp/librewolf")
 MARK = "__COMMENT__ mbp"      # tells our file from one the user wrote
+
+# Defaults, which each user can change in Settings or about:config
+PREFS = {
+    "toolkit.legacyUserProfileCustomizations.stylesheets": True,
+    # Sidebery shows the tabs, on the right: LibreWolf's own tabs become
+    # vertical (no bar at the top) and their sidebar is hidden
+    "sidebar.verticalTabs": True,
+    "sidebar.visibility": "hide-sidebar",
+    "sidebar.position_start": False,
+}
 
 
 def main():
@@ -35,8 +45,9 @@ def main():
     policies = conf.setdefault("policies", {})
     install = policies.setdefault("Extensions", {}).setdefault("Install", [])
     install += [str(x) for x in sorted(ADDONS.glob("*.xpi")) if str(x) not in install]
-    policies.setdefault("Preferences", {})["toolkit.legacyUserProfileCustomizations.stylesheets"] = {
-        "Value": True, "Status": "default"}
+    prefs = policies.setdefault("Preferences", {})
+    for name, value in PREFS.items():
+        prefs[name] = {"Value": value, "Status": "default"}
     conf[MARK] = "Written by mbp-librewolf from the package's policies.json; changes here are lost"
     SYSTEM.parent.mkdir(parents=True, exist_ok=True)
     new = SYSTEM.with_suffix(".new")

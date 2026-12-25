@@ -361,7 +361,7 @@ fetch_addon() {    # slug file
 # LibreWolf's own doing. The square corners (userChrome.css, userContent.css)
 # are in the profile that /etc/skel has ready.
 # LIBREWOLF_ADDONS=... lists addons.mozilla.org slugs; gruvboxtheme is the theme.
-LIBREWOLF_ADDONS=${LIBREWOLF_ADDONS-vimium-ff darkreader sidebery gruvboxtheme}
+LIBREWOLF_ADDONS=${LIBREWOLF_ADDONS-vimium-ff darkreader sidebery justtube-for-youtube sponsorblock gruvboxtheme}
 if grep -qx librewolf "$ROOT/usr/local/share/mbp/packages.system"; then
     echo ":: Fetching LibreWolf's extensions and theme"
     install -d "$ROOT/usr/local/share/mbp/librewolf"
