@@ -15,7 +15,9 @@
 # out-of-tree driver, so no DKMS builds on an Atom
 -broadcom-wl-dkms
 -linux-headers
-# The gaming stack, and Flatpak (Zen): LibreWolf, from build.sh, instead
+# LibreWolf comes from its release tarball instead, tuned for 1 GB (build.sh)
+-librewolf
+# The gaming stack, and Flatpak
 -umu-launcher
 -wine
 -winetricks

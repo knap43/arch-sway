@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Sets up LibreWolf (Arch's package) for every user: the extensions and the
+theme in /usr/local/share/mbp/librewolf (put there by build.sh) are installed
+once into each profile, so they work offline and can be removed, and
+userChrome.css / userContent.css are read.
+
+LibreWolf reads one policy file only: /etc/librewolf/policies/policies.json if
+it exists, else its package's own. So this writes the former from the latter
+plus ours. Run as root: by mbp-install, mbp-update, and pacman whenever the
+package changes (/etc/pacman.d/hooks/mbp-librewolf.hook)."""
+import json
+import os
+import sys
+from pathlib import Path
+
+PACKAGE = Path("/usr/lib/librewolf/distribution/policies.json")
+SYSTEM = Path("/etc/librewolf/policies/policies.json")
+ADDONS = Path("/usr/local/share/mbp/librewolf")
+MARK = "__COMMENT__ mbp"      # tells our file from one the user wrote
+
+
+def main():
+    if SYSTEM.exists():
+        try:
+            ours = MARK in json.loads(SYSTEM.read_text())
+        except ValueError:
+            ours = False
+        if not ours:
+            print(f"mbp-librewolf: {SYSTEM} isn't ours; leaving it alone", file=sys.stderr)
+            return
+    if not PACKAGE.exists():      # LibreWolf was removed
+        SYSTEM.unlink(missing_ok=True)
+        return
+    conf = json.loads(PACKAGE.read_text())
+    policies = conf.setdefault("policies", {})
+    install = policies.setdefault("Extensions", {}).setdefault("Install", [])
+    install += [str(x) for x in sorted(ADDONS.glob("*.xpi")) if str(x) not in install]
+    policies.setdefault("Preferences", {})["toolkit.legacyUserProfileCustomizations.stylesheets"] = {
+        "Value": True, "Status": "default"}
+    conf[MARK] = "Written by mbp-librewolf from the package's policies.json; changes here are lost"
+    SYSTEM.parent.mkdir(parents=True, exist_ok=True)
+    new = SYSTEM.with_suffix(".new")
+    new.write_text(json.dumps(conf, indent=2) + "\n")
+    new.chmod(0o644)
+    os.replace(new, SYSTEM)
+
+
+main()

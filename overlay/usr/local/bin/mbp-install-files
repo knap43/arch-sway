@@ -136,6 +136,13 @@ for e in "${EMUS[@]}"; do
     done
 done
 
+# LibreWolf (Arch's package): its extensions and theme, and the pacman hook
+# that keeps them in its policies (mbp-librewolf)
+if [[ -d $SRC/usr/local/share/mbp/librewolf ]]; then
+    files_in librewolf-addons usr/local/share/mbp/librewolf 644 -name '*.xpi'
+    file core etc/pacman.d/hooks/mbp-librewolf.hook 644
+fi
+
 # LibreWolf, unpacked from its release tarball (the mini edition's browser)
 if [[ -d $SRC/opt/librewolf ]]; then
     tree librewolf opt/librewolf
@@ -149,15 +156,15 @@ if (( ${#GAMES[@]} )); then
     files_in games usr/share/applications 644 -name 'tiny-games-*.desktop'
 fi
 
-# Zen's extensions (uBlock Origin, Vimium, Dark Reader) and the policy installing them.
-# (On a new install they come with the Flatpak image instead.)
-if [[ -d $SRC/var/lib/flatpak/extension && ! -f $SRC/usr/local/share/mbp/flatpak.sfs ]]; then
+# Zen's extensions (uBlock Origin, Vimium, Dark Reader) and the policy installing
+# them, on ARM. Elsewhere, systems from when Zen was the browser keep theirs.
+if [[ -d $SRC/var/lib/flatpak/extension ]]; then
     for d in "$SRC"/var/lib/flatpak/extension/*.systemconfig/*/*; do
         [[ -d $d ]] && tree zen "${d#"$SRC/"}"
     done
 fi
 
-for g in emu-duckstation emu-pcsx2 games toofan zen librewolf; do carry "$g"; done
+for g in emu-duckstation emu-pcsx2 games toofan zen librewolf librewolf-addons; do carry "$g"; done
 
 # Delete what earlier versions installed and this one no longer has.
 removed=0

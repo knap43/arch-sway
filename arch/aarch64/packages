@@ -23,6 +23,9 @@ vulkan-asahi
 # Speakers (with their safety daemon) and choosing the startup disk
 asahi-desktop-meta
 
+# Not in Arch Linux ARM's repositories: Zen (Flatpak) instead (install-arm.sh)
+-librewolf
+
 # The games stack: x86 only, or not in Arch Linux ARM's repositories
 -umu-launcher
 -wine

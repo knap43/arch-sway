@@ -1,0 +1,7 @@
+/* Square corners on LibreWolf's own pages (settings, new tab, add-ons).
+   Ordinary websites are left untouched. */
+@-moz-document url-prefix("about:"), url-prefix("chrome:") {
+  *, *::before, *::after, *::backdrop {
+    border-radius: 0 !important;
+  }
+}

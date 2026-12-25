@@ -205,15 +205,8 @@ info "Copying desktop configuration"
 /usr/local/bin/mbp-install-files / "$MNT"
 arch-chroot "$MNT" glib-compile-schemas /usr/share/glib-2.0/schemas   # Mousepad defaults
 
-# Zen Browser and its runtime: the Flatpak installation packed in the ISO
-if [[ -f /usr/local/share/mbp/flatpak.sfs ]]; then
-    info "Copying Zen Browser (Flatpak)"
-    fpimg=$(mktemp -d)
-    mount -o loop,ro /usr/local/share/mbp/flatpak.sfs "$fpimg"
-    mkdir -p "$MNT/var/lib/flatpak"
-    cp -a "$fpimg/." "$MNT/var/lib/flatpak/"
-    umount "$fpimg"; rmdir "$fpimg"
-fi
+# LibreWolf's extensions and theme
+[[ ! -x $MNT/usr/local/bin/mbp-librewolf ]] || arch-chroot "$MNT" /usr/local/bin/mbp-librewolf
 
 copy_wifi_connections
 

@@ -1,0 +1,4 @@
+/* Square corners throughout the browser interface. */
+*, *::before, *::after, *::backdrop {
+  border-radius: 0 !important;
+}

@@ -9,7 +9,7 @@
 #
 #        ./build.sh --stage DIR [mango|mini]
 #        no ISO: puts our files and the bundled apps (Tether, RetroHub, toofan,
-#        the emulators, tiny-games, Zen's extensions) into DIR, laid out as on
+#        the emulators, tiny-games, the browser's extensions) into DIR, laid out as on
 #        the live system. mbp-update uses it to update an installed machine;
 #        it needs no archiso and no root.
 set -euo pipefail
@@ -342,16 +342,41 @@ EOF
 done
 (( ${#EMU_ADDED[@]} )) && echo ":: Emulators added: ${EMU_ADDED[*]}"
 
-# Zen Browser, from Flathub, with the runtime and GL drivers it needs, so it
-# works offline from the first boot. It's installed into a Flatpak system
-# installation of its own, kept in ./cache/flatpak (updated, not re-downloaded,
-# on later builds), and packed as one squashfs image: mkarchiso drops file
-# modes from airootfs, and Flatpak needs them. The installer copies it out
-# onto the new system's /var/lib/flatpak.
-# Needs flatpak on the build machine; without it, or offline, the ISO is built
-# without Zen. ZEN_APP=... picks another Flathub app id.
+# Add-ons from addons.mozilla.org, by their name in its URLs
+fetch_addon() {    # slug file
+    if curl -fsSL -o "$2" "https://addons.mozilla.org/firefox/downloads/latest/$1/latest.xpi" \
+        && python3 -c 'import sys, zipfile; sys.exit(zipfile.ZipFile(sys.argv[1]).testzip() is not None)' "$2" 2>/dev/null; then
+        chmod 644 "$2"
+    else
+        rm -f "$2"
+        echo "!! Couldn't download the browser add-on $1; leaving it out" >&2
+        return 1
+    fi
+}
+
+# The browser: LibreWolf, Arch's package (packages.system). Its extensions and
+# theme are put on the system as .xpi files, which mbp-librewolf has it install
+# once into each profile, so they work offline from the first start; users can
+# remove them, and they update from addons.mozilla.org. uBlock Origin is
+# LibreWolf's own doing. The square corners (userChrome.css, userContent.css)
+# are in the profile that /etc/skel has ready.
+# LIBREWOLF_ADDONS=... lists addons.mozilla.org slugs; gruvboxtheme is the theme.
+LIBREWOLF_ADDONS=${LIBREWOLF_ADDONS-vimium-ff darkreader sidebery gruvboxtheme}
+if grep -qx librewolf "$ROOT/usr/local/share/mbp/packages.system"; then
+    echo ":: Fetching LibreWolf's extensions and theme"
+    install -d "$ROOT/usr/local/share/mbp/librewolf"
+    for slug in $LIBREWOLF_ADDONS; do
+        fetch_addon "$slug" "$ROOT/usr/local/share/mbp/librewolf/$slug.xpi" && echo "   + $slug" || true
+    done
+else    # the mini's LibreWolf is set up below; ARM has Zen
+    rm -rf "$ROOT/etc/skel/.config/librewolf" "$ROOT/etc/pacman.d/hooks/mbp-librewolf.hook" "$ROOT/usr/local/bin/mbp-librewolf"
+fi
+
+# On ARM the browser is Zen, from Flathub: Arch Linux ARM has no LibreWolf.
+# install-arm.sh installs it and flatpak updates it; only its extension setup
+# comes from here, built against the installed Zen. ZEN_APP=... picks another
+# Flathub app id.
 ZEN_APP=${ZEN_APP:-app.zen_browser.zen}
-FP="$HERE/cache/flatpak"
 ZEN_EXTENSIONS=${ZEN_EXTENSIONS:-ublock-origin vimium-ff darkreader}
 
 # Extensions, through Zen's system-config extension point (mounted in the
@@ -366,14 +391,7 @@ zen_systemconfig() {
     install -d "$WORK/zen-sys/extensions" "$WORK/zen-sys/policies"
     for slug in $ZEN_EXTENSIONS; do
         xpi="$WORK/zen-sys/extensions/$slug.xpi"
-        if curl -fsSL -o "$xpi" "https://addons.mozilla.org/firefox/downloads/latest/$slug/latest.xpi" \
-            && python3 -c 'import sys, zipfile; sys.exit(zipfile.ZipFile(sys.argv[1]).testzip() is not None)' "$xpi" 2>/dev/null; then
-            chmod 644 "$xpi"
-            xpis+=("/app/etc/zen/extensions/$slug.xpi")
-        else
-            rm -f "$xpi"
-            echo "!! Couldn't download the Zen extension $slug; leaving it out" >&2
-        fi
+        fetch_addon "$slug" "$xpi" && xpis+=("/app/etc/zen/extensions/$slug.xpi")
     done
     [[ -f $dist ]] || dist=""
     python3 - "$dist" "${xpis[@]}" > "$WORK/zen-sys/policies/policies.json" <<'PYEOF'
@@ -391,53 +409,17 @@ PYEOF
     chmod 644 "$WORK/zen-sys/policies/policies.json"
 }
 
-zen_ok=""
-if skip zen; then
-    :
-elif [[ -n $STAGE ]]; then
-    # Updating an installed system: Zen itself updates through flatpak; only its
-    # extension setup comes from here, built against the installed Zen.
+if [[ $ARCH == aarch64 ]]; then
+    sed -i 's/librewolf\.desktop/app.zen_browser.zen.desktop/g' "$ROOT/etc/skel/.config/mimeapps.list"
     if command -v flatpak >/dev/null && flatpak --system info "$ZEN_APP" >/dev/null 2>&1; then
         branch_app=$(flatpak --system info "$ZEN_APP" | awk -F': *' '/^ *Branch:/ {print $2; exit}')
         zen_systemconfig "/var/lib/flatpak/app/$ZEN_APP/current/active/files/bin/distribution/policies.json"
         install -d "$ROOT/var/lib/flatpak/extension/$ZEN_APP.systemconfig/$ARCH"
         cp -a "$WORK/zen-sys" "$ROOT/var/lib/flatpak/extension/$ZEN_APP.systemconfig/$ARCH/${branch_app:-stable}"
-        zen_ok=1
-    fi
-elif command -v flatpak >/dev/null; then
-    fp() { sudo env FLATPAK_SYSTEM_DIR="$FP" flatpak --system "$@"; }
-    sudo mkdir -p "$FP"
-    echo ":: Fetching $ZEN_APP from Flathub (cached in ./cache/flatpak)"
-    if fp remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo \
-        && fp install -y --noninteractive --or-update flathub "$ZEN_APP"; then
-        fp update -y --noninteractive || true
-        # Intel video decoding inside the sandbox (both laptops have Intel graphics).
-        branch=$(fp info --show-runtime "$ZEN_APP" 2>/dev/null | awk -F/ '{print $NF}')
-        [[ -n $branch ]] && fp install -y --noninteractive --or-update flathub \
-            "org.freedesktop.Platform.VAAPI.Intel//$branch" || true
-        fp uninstall -y --noninteractive --unused || true
-        branch_app=$(fp info "$ZEN_APP" 2>/dev/null | awk -F': *' '/^ *Branch:/ {print $2; exit}')
-        zen_systemconfig "$FP/app/$ZEN_APP/current/active/files/bin/distribution/policies.json"
-        zen_sys="$FP/extension/$ZEN_APP.systemconfig/$ARCH/${branch_app:-stable}"
-        sudo rm -rf "$zen_sys"
-        sudo install -d "$(dirname "$zen_sys")"
-        sudo cp -a "$WORK/zen-sys" "$zen_sys"
-        sudo chown -R root:root "$zen_sys"
-        # Links that point into the build path would dangle on the ISO.
-        sudo find "$FP" -lname "$FP/*" -print0 | while IFS= read -r -d '' l; do
-            t=$(readlink "$l"); sudo ln -sfn "/var/lib/flatpak/${t#"$FP/"}" "$l"
-        done
-        install -d "$ROOT/usr/local/share/mbp"
-        sudo mksquashfs "$FP" "$ROOT/usr/local/share/mbp/flatpak.sfs" \
-            -comp zstd -noappend -quiet -no-progress
-        sudo chown "$(id -u):$(id -g)" "$ROOT/usr/local/share/mbp/flatpak.sfs"
-        zen_ok=1
-        echo ":: Zen added ($(du -h "$ROOT/usr/local/share/mbp/flatpak.sfs" | cut -f1) with its runtime)"
     fi
 fi
-[[ -n $zen_ok || -n $STAGE ]] || skip zen || echo "!! Couldn't fetch Zen from Flathub (is flatpak installed here?); building without a browser" >&2
 
-# LibreWolf (the mini edition's browser, in place of Zen): its latest release's
+# LibreWolf on the mini edition, in place of Arch's package: its latest release's
 # Linux tarball, checked against the release's .sha256sum and cached per
 # version in ./cache, unpacked into /opt/librewolf. Tuned for 1 GB of memory
 # and old graphics through its autoconfig file (librewolf.cfg), as defaults
@@ -534,8 +516,6 @@ EOF
         fi
     fi
     [[ -n $lw_ok ]] || echo "!! Couldn't fetch or verify LibreWolf; building without a browser" >&2
-    # The browser for links and web pages, in place of Zen
-    sed -i 's/app\.zen_browser\.zen\.desktop/librewolf.desktop/g' "$ROOT/etc/skel/.config/mimeapps.list"
 fi
 
 # Games from tiny-games. The repo is private, so this uses your own git

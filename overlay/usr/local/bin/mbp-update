@@ -9,11 +9,11 @@
 # It fetches the repo (MBP_REPO=..., branch MBP_BRANCH=..., default main) into
 # ~/.cache/mbp/arch-sway, has `build.sh --stage` lay out this flavour's files
 # (and the bundled apps: Tether, RetroHub, toofan, the emulators, tiny-games,
-# Zen's extensions), and then:
+# the browser's extensions), and then:
 #   - installs packages the lists have gained, with a full system upgrade
 #     (packages they have dropped are only listed, with the command to remove them);
 #   - installs the new files with mbp-install-files, removing ones since dropped;
-#   - updates Zen (Flatpak);
+#   - updates Flatpak apps;
 #   - updates your own config files in ~/.config: ones you haven't changed are
 #     replaced, missing ones are added, and where you have changed one, yours
 #     stays and the new version is put next to it as FILE.new (Thunar's shortcuts,
@@ -162,14 +162,15 @@ say "Installing the new files"
 cp -a /etc/skel/. "$OLD_SKEL/" 2>/dev/null || true
 sudo bash "$STAGE/usr/local/bin/mbp-install-files" "$STAGE" / | sed 's/^/   /'
 sudo glib-compile-schemas /usr/share/glib-2.0/schemas
+[[ ! -x /usr/local/bin/mbp-librewolf ]] || sudo /usr/local/bin/mbp-librewolf    # its extensions and theme
 sudo systemctl daemon-reload
 # the system log's size limits (mini), when they're there: journald reads them only at its start
 [[ -f /etc/systemd/journald.conf.d/50-mbp-mini.conf ]] && sudo systemctl restart systemd-journald
 systemctl --user daemon-reload 2>/dev/null || true
 
-# ---- Zen ----------------------------------------------------------------------
+# ---- Flatpak apps -------------------------------------------------------------
 if command -v flatpak >/dev/null && flatpak --system list --app --columns=application 2>/dev/null | grep -q .; then
-    say "Updating Flatpak apps (Zen)"
+    say "Updating Flatpak apps"
     sudo flatpak --system update -y --noninteractive | sed 's/^/   /' || warn "Flatpak update failed; try again later with: sudo flatpak update"
 fi
 
@@ -192,12 +193,18 @@ same() {
     esac
 }
 added=() updated=() kept=() removed=()
+# LibreWolf profiles made before ours came: yours stay the ones in use
+lw=.config/librewolf/librewolf own_lw=""
+[[ -e $HOME/$lw/profiles.ini && ! -d $HOME/$lw/mbp.default ]] && own_lw=1
 while IFS= read -r -d '' f; do
     r=${f#/etc/skel/}
     skip "$r" && continue
     mine=$HOME/$r
     # Thunar rewrites this one itself: mbp-conf generate (below) adds the new keys
     [[ $r == .config/Thunar/accels.scm && -e $mine ]] && continue
+    # So does LibreWolf its list of profiles
+    [[ $r == "$lw/profiles.ini" && -e $mine ]] && continue
+    [[ $r == "$lw"/* && -n $own_lw ]] && continue
     if [[ ! -e $mine ]]; then
         install -D -m "$(stat -c %a "$f")" "$f" "$mine"
         added+=("$r")
@@ -262,6 +269,11 @@ if (( ${#kept[@]} )); then
     for r in "${kept[@]}"; do note "~/$r"; done
     note "Compare with e.g.  diff ~/${kept[0]} ~/${kept[0]}.new"
     note "To take the new one:  mv ~/${kept[0]}.new ~/${kept[0]}"
+fi
+if [[ " ${missing[*]} " == *" librewolf "* ]]; then
+    echo
+    note "The browser is LibreWolf now. Where Zen is still the default, change it in Settings → Default apps."
+    note "Zen and its data were left alone; to remove it:  flatpak uninstall app.zen_browser.zen"
 fi
 if (( ${#dropped[@]} )); then
     echo

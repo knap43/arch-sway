@@ -1,0 +1,12 @@
+# LibreWolf's policies, with our extensions and theme added (mbp-librewolf)
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/librewolf/distribution/policies.json
+
+[Action]
+Description = Adding the extensions and theme to LibreWolf's policies...
+When = PostTransaction
+Exec = /usr/local/bin/mbp-librewolf

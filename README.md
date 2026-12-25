@@ -25,7 +25,7 @@ build's; it differs in:
   (`/etc/sysctl.d/99-mbp-mini.conf`), and earlyoom, which closes the biggest app before memory
   runs out instead of letting the machine stall. The system log keeps to 16 MB in memory and
   50 MB on disk (`/etc/systemd/journald.conf.d/50-mbp-mini.conf`).
-- **Browser.** LibreWolf instead of Zen and Flatpak, from its release tarball in `/opt/librewolf`,
+- **Browser.** LibreWolf from its release tarball in `/opt/librewolf` instead of Arch's package,
   tuned in `librewolf.cfg` for 1 GB (fewer content processes, software WebRender, no hardware
   video decoding; all changeable in `about:config`). `mbp-update --force` fetches its newest release.
 - **Left out.** The gaming stack (Wine, umu, MangoHud, gamemode, the emulators, RetroHub,
@@ -130,10 +130,10 @@ this repo from GitHub, shows the commits since your install or last update, and 
 - installs packages the lists have gained, together with a full `pacman -Syu`. Packages the lists
   have **dropped** are only listed, with the `sudo pacman -Rns …` command to remove them;
 - replaces the scripts, Settings, launcher entries, wallpapers and the bundled apps (Tether,
-  RetroHub, toofan, the emulators, the games, Zen's extensions), and removes files since dropped;
+  RetroHub, toofan, the emulators, the games, the browser's extensions), and removes files since dropped;
 - builds and installs the patched packages (`pkgbuilds/`: kew, Thunar, Yazi, and Mango in the Mango build) when
   the repo has a new version of one;
-- updates Zen (`flatpak update`);
+- updates Flatpak apps (`flatpak update`);
 - updates **your configs** in `~/.config`: files you never changed are replaced, new ones added;
   a file **you have changed is kept**, with the new default saved beside it as `FILE.new` (the
   summary lists them). Your Settings and shortcuts are never touched, and are applied afterwards.
@@ -162,7 +162,7 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 | VPN | `VPN: on` / `VPN: off` in the bar, checked every 3 s: on while Happ's core is running (Happ in `/opt/happ`) or a VPN interface is up (tun, tap, WireGuard, PPP: OpenVPN, NetworkManager's VPNs); the tooltip says which |
 | Power | TLP, zram swap (zstd); lock at 5 min idle, screen off at 10, suspend at 15 on battery; battery warnings at 15% and 5% |
 | Devices | USB drives and SD cards auto-mount (udiskie) into `~/External/<label>` (a link to `/run/media/$USER`, made at login and checked whenever drives change, by `mbp-drives link`; an empty `~/External` folder is replaced, one with anything in it is left alone) and show as an icon in the bar while plugged in: click opens one in Thunar, right-click (or ⌘ Delete) ejects it (unmounts and powers it off; with several drives a menu asks which), Bluetooth in Settings with an icon in the bar (on, off, connected; blueman handles pairing prompts and file transfers, started when Settings' Bluetooth page or the Bluetooth manager opens), touchpad tap-to-click, TrackPoint |
-| Apps | btop, pfetch, nnn (terminal file manager), Yazi (terminal file manager with previews, in the desktop's colours, its default config in `~/.config/yazi` to edit; square corners on its pop-ups: a patched build, `pkgbuilds/yazi-mbp`), Flatpak (Flathub added; apps show up in the launcher), Zen Browser (Flatpak, preinstalled with uBlock Origin, Vimium and Dark Reader; `ZEN_EXTENSIONS=` at build time changes the list), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it; Shift+Z, X, C, V show the playlist, library, track and search, from the search too: a patched build, `pkgbuilds/kew-mbp`), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder; Backspace moves to the trash, as Delete does; Ctrl+J and Ctrl+K move without changing the selection and Ctrl+Space adds the file to it or takes it out, to pick several; Space previews the selected file, pictures, PDFs, text, music and video, in a floating window in the desktop's colours, where j and k go to the next and previous file, and closes it again: sushi, through `mbp-preview`; a folder opens with its top item selected: a patched build, `pkgbuilds/thunar-mbp`), Ristretto, Zathura, vim, the default text editor (text files open in it, in a terminal), Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
+| Apps | btop, pfetch, nnn (terminal file manager), Yazi (terminal file manager with previews, in the desktop's colours, its default config in `~/.config/yazi` to edit; square corners on its pop-ups: a patched build, `pkgbuilds/yazi-mbp`), Flatpak (Flathub added; apps show up in the launcher), LibreWolf (Arch's package, set up with uBlock Origin, Vimium, Dark Reader, Sidebery and the Gruvbox theme, which pacman's hook `mbp-librewolf` keeps in its policies; `LIBREWOLF_ADDONS=` at build time changes the list; square corners from `chrome/userChrome.css` and `userContent.css` in its profile, `~/.config/librewolf/librewolf/mbp.default`; on Apple Silicon Zen Browser, from Flathub, as Arch Linux ARM has no LibreWolf), mpv (hardware decoding on; F7–F9 control it via mpv-mpris), kew (terminal music player; F7–F9 control it; Shift+Z, X, C, V show the playlist, library, track and search, from the search too: a patched build, `pkgbuilds/kew-mbp`), Thunar (vim-style keys in the file list: j and k move, l opens, h goes to the parent folder; Backspace moves to the trash, as Delete does; Ctrl+J and Ctrl+K move without changing the selection and Ctrl+Space adds the file to it or takes it out, to pick several; Space previews the selected file, pictures, PDFs, text, music and video, in a floating window in the desktop's colours, where j and k go to the next and previous file, and closes it again: sushi, through `mbp-preview`; a folder opens with its top item selected: a patched build, `pkgbuilds/thunar-mbp`), Ristretto, Zathura, vim, the default text editor (text files open in it, in a terminal), Mousepad (Alt+J, K and L move as the arrows), Xarchiver |
 | Dev | git, base-devel, vim, Python + PyGObject, GTK 4, libadwaita |
 | Boot | systemd-boot on UEFI (GRUB if booted in legacy/BIOS mode) |
 
@@ -199,7 +199,7 @@ sheet always shows the keys as they are now. The defaults:
 |---|---|
 | ⌘ D | terminal (with Thunar focused: in the folder it shows) |
 | ⌘ Space / ⌘ Q | app launcher (Mango: ⌘ Q; ⌘ Space is the overview) |
-| ⌘ E / ⌘ B | Thunar / Zen Browser |
+| ⌘ E / ⌘ B | Thunar / LibreWolf |
 | ⌘ V | clipboard history |
 | ⌘ W, or ⌘ and a click of the mouse wheel | close window (the wheel: the one under the pointer) |
 | ⌘ Tab | next window on this workspace (the next tab when tabbed) |

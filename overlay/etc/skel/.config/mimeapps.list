@@ -2,7 +2,7 @@
 inode/directory=thunar.desktop
 x-scheme-handler/dav=thunar.desktop
 x-scheme-handler/davs=thunar.desktop
-text/html=app.zen_browser.zen.desktop
+text/html=librewolf.desktop
 # Prose in Write: .txt (a type of its own: /usr/local/share/mime) and Markdown
 text/x-mbp-txt=org.mbp.Write.desktop
 text/markdown=org.mbp.Write.desktop
@@ -65,8 +65,8 @@ text/x-copying=vim.desktop
 text/x-install=vim.desktop
 text/x-changelog=vim.desktop
 text/x-nfo=vim.desktop
-x-scheme-handler/http=app.zen_browser.zen.desktop
-x-scheme-handler/https=app.zen_browser.zen.desktop
+x-scheme-handler/http=librewolf.desktop
+x-scheme-handler/https=librewolf.desktop
 # Documents open in Zathura. Its own launcher entry lists no file types; the
 # MuPDF backend's (hidden) entry does, so that's the one named here.
 application/pdf=org.pwmt.zathura-pdf-mupdf.desktop

@@ -36,7 +36,7 @@ class Action:
 
 
 CLIP = 'cliphist list | fuzzel --dmenu --prompt "Clipboard: " | cliphist decode | wl-copy'
-BROWSER = "mbp-browser"   # the default browser (Zen; LibreWolf in the mini edition)
+BROWSER = "mbp-browser"   # the default browser (LibreWolf; Zen on ARM)
 
 ACTIONS = [
     # in the folder Thunar shows, when it's focused (mbp-terminal)

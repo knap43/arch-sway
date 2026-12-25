@@ -101,7 +101,8 @@ mpv-mpris
 # blurs the wallpaper for the lock screen (mbp-conf); mpv needs it anyway
 ffmpeg
 kew
-# Zen Browser comes from Flathub (see build.sh)
+# the browser; its extensions, theme and CSS: mbp-librewolf, build.sh
+librewolf
 flatpak
 thunar
 gvfs
