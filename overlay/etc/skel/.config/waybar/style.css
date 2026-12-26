@@ -43,7 +43,7 @@ window#waybar {
 #custom-ws.urgent { color: @bar_base; background: @bar_urgent; }
 
 #network, #bluetooth, #battery, #cpu, #memory, #clock, #tray, #keymode, #mode,
-#custom-layout, #custom-drives, #custom-vpn {
+#custom-scratchpad, #custom-layout, #custom-drives, #custom-vpn {
     padding: 0 8px;
 }
 
@@ -57,6 +57,8 @@ window#waybar {
 #keymode, #mode { background: @accent; color: @accent_text; }
 /* The layout, right of the workspaces: TILE, SCROLL, TABS or FLOAT, greyed out like VPN: off */
 #custom-layout { color: @bar_dim; }
+/* Stashed windows, left of the layout; in the accent colour while one is on screen */
+#custom-scratchpad.shown { background: @accent; color: @accent_text; }
 
 /* Tooltips as the right-click menus (mbp-conf's menus.css): the bar's
    background and text, a thin border, square corners. Mango blurs no

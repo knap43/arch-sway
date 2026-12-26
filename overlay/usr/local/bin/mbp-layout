@@ -20,7 +20,8 @@ it, until it's switched back to tabbed or tiled.
   mbp-layout bar        for the bars, one per session (Waybar's custom/tabs-feed,
                         under flock): keeps every display's files up to date (each
                         workspace's windows, Mango's workspace buttons, the layout,
-                        external drives), which the bar's modules read (see below)
+                        stashed windows, external drives), which the bar's modules
+                        read (see below)
   mbp-layout watch      the layout alone, a JSON line per change (older bar configs)
   mbp-layout monitor [move]   focus the next display (left to right, round
                         again; Mod+O), or move the window there and follow it (Mod+Shift+O)
@@ -712,7 +713,7 @@ def watch():
 # each display's bar starts one, the first runs and the others wait), writes
 # for every display the tabs of its workspace to
 # $XDG_RUNTIME_DIR/mbp-tabs/<display>/<n> (the module's JSON) and <n>.id (the
-# window), and mbp-tabs/layout, mbp-tabs/drives and mbp-tabs/vpn, and pushes each
+# window), and mbp-tabs/layout, /scratchpad, /drives and /vpn, and pushes each
 # new version down the pipes of the modules that show it (mbp-bar-read, one
 # reader per module and display, no Python), so they all change in the same
 # frame. Bars from before the pipes read the files again when signalled.
@@ -831,6 +832,37 @@ def write_tabs(folder, tabs):
             if write_file(os.path.join(folder, name), data) and not name.endswith(".id"):
                 changed.add(f"tab{n}")
     return changed
+
+
+SCRATCHPAD_ICON = "󰘓"
+
+
+def scratchpad_windows(wm):
+    """[(window id, title, program, on screen)]: the windows in the scratchpad,
+    stashed or shown from it, in an order that showing them doesn't change."""
+    if wm == "mango":
+        wins = [(c["id"], c.get("title") or "", c.get("appid") or "", bool(c.get("is_visible")))
+                for c in find(mmsg_get("all-clients", []), "appid") if c.get("is_scratchpad")]
+    else:
+        def walk(node):
+            # (sway gives workspaces a scratchpad_state too)
+            if node.get("type") in ("con", "floating_con") and node.get("scratchpad_state", "none") != "none":
+                return leaves(node)
+            return [w for n in node.get("nodes", []) + node.get("floating_nodes", []) for w in walk(n)]
+        wins = [(w["id"], w.get("name") or "", sway_app(w), bool(w.get("visible"))) for w in walk(sway_tree())]
+    return sorted(wins, key=lambda w: w[0])
+
+
+def scratchpad_json(wins):
+    """The bar's scratchpad module: how many windows, their titles in the
+    tooltip, highlighted while one is on screen; nothing without any."""
+    if not wins:
+        return ""
+    lines = [program_name(app, title) + (f": {title}" if app and title else "") + (" (shown)" if shown else "")
+             for _, title, app, shown in wins]
+    return json.dumps({"text": f"{SCRATCHPAD_ICON} {len(wins)}",
+                       "class": "shown" if any(w[3] for w in wins) else "stashed",
+                       "tooltip": markup("Scratchpad:\n" + "\n".join(lines))}) + "\n"
 
 
 WS_SLOTS = 9
@@ -1043,6 +1075,11 @@ def bar():
                      "tooltip": TOOLTIP[mode] + "\nClick: " + cycle_hint()}) + "\n"):
                 changed.add("layout")
             shown["layout"] = mode
+        stashed = scratchpad_windows(wm)
+        if shown.get("scratchpad") != stashed:
+            if write_file(os.path.join(top, "scratchpad"), scratchpad_json(stashed)):
+                changed.add("scratchpad")
+            shown["scratchpad"] = stashed
         if drives_due:
             state = drives.state()
             if shown.get("drives") != state:

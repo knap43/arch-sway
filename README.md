@@ -168,7 +168,9 @@ git clone https://github.com/knap43/arch-sway /tmp/arch-sway; and /tmp/arch-sway
 
 **Layouts.** Each workspace is *tiled*, *tabbed* or *floating*, and the bar shows which right of
 the workspaces: **TILE**, **TABS** or **FLOAT**; click it for the next one. Right of it are the
-workspace's windows (a tabbed one's tabs), the focused one highlighted; click one to focus it. Neither
+workspace's windows (a tabbed one's tabs), the focused one highlighted; click one to focus it. While
+windows are stashed in the scratchpad, an icon left of the layout says how many (hover for which, click
+to show them), highlighted while one is on screen. Neither
 compositor has a floating layout as such, so `mbp-layout` makes one: in floating mode every window
 on the workspace floats, and windows opened on it or moved to it float too. A window that opens there
 goes where it covers the others least, a gap from them, rather than in the middle (Settings → Windows →

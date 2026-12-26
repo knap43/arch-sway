@@ -11,6 +11,7 @@
     "spacing": 0,
     "modules-left": [
         "sway/workspaces",
+        "custom/scratchpad",
         "custom/layout",
         "sway/mode",
         "custom/tabs-feed",
@@ -36,6 +37,14 @@
         "network",
         "bluetooth"
     ],
+    "custom/scratchpad": {
+        // how many windows are stashed, only while any are (hover: which);
+        // click: show them, as Mod+M (the file: mbp-layout bar, see tabs.jsonc)
+        "exec": "mbp-bar-read scratchpad",
+        "return-type": "json",
+        "restart-interval": 1,
+        "on-click": "swaymsg scratchpad show"
+    },
     "custom/layout": {
         // the workspace's layout: TILE, TABS or FLOAT; click: the next one (the
         // file: mbp-layout bar, see tabs.jsonc)

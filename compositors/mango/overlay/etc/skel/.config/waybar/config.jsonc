@@ -12,6 +12,7 @@
     "modules-left": [
         "custom/ws#1", "custom/ws#2", "custom/ws#3", "custom/ws#4", "custom/ws#5",
         "custom/ws#6", "custom/ws#7", "custom/ws#8", "custom/ws#9",
+        "custom/scratchpad",
         "custom/layout",
         "mango/keymode",
         "custom/tabs-feed",
@@ -37,6 +38,14 @@
         "network",
         "bluetooth"
     ],
+    "custom/scratchpad": {
+        // how many windows are stashed, only while any are (hover: which);
+        // click: show them, as Mod+M (the file: mbp-layout bar, see tabs.jsonc)
+        "exec": "mbp-bar-read scratchpad",
+        "return-type": "json",
+        "restart-interval": 1,
+        "on-click": "mmsg dispatch toggle_scratchpad"
+    },
     "custom/layout": {
         // the workspace's layout: TILE, TABS or FLOAT; click: the next one (the
         // file: mbp-layout bar, see tabs.jsonc)

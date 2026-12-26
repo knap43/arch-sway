@@ -7,7 +7,7 @@
 // version the feed pushes down a pipe of its own: all the modules that change
 // do so in the same frame, so the bar doesn't jump while its workspace
 // buttons, layout and tabs catch up one by one (as with a process started for
-// each). The layout (custom/layout) and the drive icon are read the same way,
+// each). The layout, the stashed windows and the drive icon are read the same way,
 // so the bars run no Python of their own. Click a tab to focus its window.
 // Mango's bar also takes its workspace buttons from the feed (custom/ws#1 ...
 // #9, in place of mango/workspaces), so they stay as they were in the overview.
