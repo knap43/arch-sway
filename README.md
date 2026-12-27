@@ -131,7 +131,7 @@ this repo from GitHub, shows the commits since your install or last update, and 
   have **dropped** are only listed, with the `sudo pacman -Rns …` command to remove them;
 - replaces the scripts, Settings, launcher entries, wallpapers and the bundled apps (Tether,
   RetroHub, toofan, the emulators, the games, the browser's extensions), and removes files since dropped;
-- builds and installs the patched packages (`pkgbuilds/`: kew, Thunar, Yazi, and Mango in the Mango build) when
+- builds and installs the patched packages (`pkgbuilds/`: kew, slurp, Thunar, Yazi, and Mango in the Mango build) when
   the repo has a new version of one;
 - updates Flatpak apps (`flatpak update`);
 - updates **your configs** in `~/.config`: files you never changed are replaced, new ones added;
@@ -217,7 +217,7 @@ sheet always shows the keys as they are now. The defaults:
 | ⌘ M / ⌘ ⇧ M | show the scratchpad / stash the window there (a window shown from it: back out, tiled or floating as before); windows keep their size |
 | ⌘ R | resize mode (arrows or HJKL, Esc to leave) |
 | ⌘ / | keyboard shortcuts cheat sheet, in a terminal: type to search (⌘ / or Esc closes it) |
-| ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region / whole screen (saved + copied) |
+| ⌘ Ctrl S / ⌘ Ctrl ⇧ S | screenshot region (Enter takes the whole screen, Esc cancels) / whole screen (saved + copied) |
 | ⌘ Esc | power menu (lock, suspend, log out, reboot, power off; J / K or the arrows, then Enter) |
 | ⌘ Ctrl Esc | quit a stuck program: a small window with your programs, the busiest first; type to search, Enter quits the chosen one, Enter again (or Delete at once) forces it; Esc or ⌘ Ctrl Esc closes it |
 | ⌘ Backspace / Delete | eject an external drive (a menu asks which if there are several) |
@@ -423,6 +423,7 @@ pkgbuilds/               Arch packages with a patch of ours, built with the ISO 
                          animated resizing of tiled windows, animations per layout; new windows next to the focused one;
                          ⌘ ⇧ H J K L move a floating window; ⌘ ⇧ M stashes a window or brings it back;
                          floating windows stay put across suspend and open at their remembered size
+  slurp-mbp/             slurp (picks a screenshot's area): Enter selects the whole screen
   thunar-mbp/            Thunar: a folder opens with its top item selected; j / k in the preview move its selection
   yazi-mbp/              Yazi: square corners on every pop-up and plugin border
 overlay/                 files copied onto both builds' root filesystems

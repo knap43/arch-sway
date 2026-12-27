@@ -1,0 +1,50 @@
+--- a/main.c
++++ b/main.c
+@@ -300,6 +300,22 @@
+ 	}
+ }
+ 
++// The box around every output, as grim captures without -g.
++static void select_everything(struct slurp_state *state) {
++	int32_t x1 = INT32_MAX, y1 = INT32_MAX, x2 = INT32_MIN, y2 = INT32_MIN;
++	struct slurp_output *output;
++	wl_list_for_each(output, &state->outputs, link) {
++		const struct slurp_box *box = &output->logical_geometry;
++		x1 = box->x < x1 ? box->x : x1;
++		y1 = box->y < y1 ? box->y : y1;
++		x2 = box->x + box->width > x2 ? box->x + box->width : x2;
++		y2 = box->y + box->height > y2 ? box->y + box->height : y2;
++	}
++	state->result = (struct slurp_box){
++		.x = x1, .y = y1, .width = x2 - x1, .height = y2 - y1,
++	};
++}
++
+ static void keyboard_handle_key(void *data, struct wl_keyboard *wl_keyboard,
+ 		const uint32_t serial, const uint32_t time, const uint32_t key,
+ 		const uint32_t key_state) {
+@@ -316,6 +332,13 @@
+ 			state->edit_anchor = false;
+ 			state->running = false;
+ 			break;
++
++		case XKB_KEY_Return:
++		case XKB_KEY_KP_Enter:
++			select_everything(state);
++			state->edit_anchor = false;
++			state->running = false;
++			break;
+ 
+ 		case XKB_KEY_space:
+ 			if (!seat->pointer_selection.has_selection &&
+--- a/slurp.1.scd
++++ b/slurp.1.scd
+@@ -20,6 +20,8 @@
+ that doesn't contain newlines. It can be accessed using the "%l" sequence in a
+ format string.
+ 
++If the Enter key is pressed, everything is selected: all the outputs together.
++
+ If the _Esc_ key is pressed, selection is cancelled. If the _Space_ key is
+ held, the selection is moved instead of being resized.
+ 
