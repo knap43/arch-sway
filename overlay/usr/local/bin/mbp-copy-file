@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""mbp-copy-file FILE   puts a file on the clipboard, in every form at once.
+
+Text fields and terminals paste its path, file managers and browsers the file
+itself, and image editors the picture (if it is one). wl-copy can offer only
+one of those at a time, so this speaks Wayland's data-control protocol itself.
+Like wl-copy, it stays in the background until something else is copied.
+"""
+import mimetypes
+import os
+import socket
+import struct
+import sys
+import threading
+from pathlib import Path
+
+MANAGERS = ("ext_data_control_manager_v1", "zwlr_data_control_manager_v1")
+DISPLAY, REGISTRY, SYNC, SEAT, MANAGER, SOURCE, DEVICE, SYNC2 = range(1, 9)
+
+
+def string(s):
+    b = s.encode() + b"\0"
+    return struct.pack("=I", len(b)) + b + b"\0" * (-len(b) % 4)
+
+
+def read_string(body, at):
+    n, = struct.unpack_from("=I", body, at)
+    return body[at + 4:at + 3 + n].decode(), at + 4 + n + (-n % 4)
+
+
+class Wayland:
+    def __init__(self):
+        path = os.path.join(os.environ.get("XDG_RUNTIME_DIR", ""),
+                            os.environ.get("WAYLAND_DISPLAY") or "wayland-0")
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.connect(path)
+        self.buf = b""
+        self.fds = []
+
+    def send(self, obj, opcode, *args):
+        body = b"".join(string(a) if isinstance(a, str) else struct.pack("=I", a) for a in args)
+        self.sock.sendall(struct.pack("=II", obj, (8 + len(body)) << 16 | opcode) + body)
+
+    def event(self):
+        """The next (object, opcode, body)."""
+        while True:
+            if len(self.buf) >= 8:
+                obj, word = struct.unpack_from("=II", self.buf)
+                size = word >> 16
+                if len(self.buf) >= size:
+                    body, self.buf = self.buf[8:size], self.buf[size:]
+                    if obj == DISPLAY and word & 0xffff == 0:
+                        raise OSError("Wayland: " + read_string(body, 8)[0])
+                    return obj, word & 0xffff, body
+            data, fds, _, _ = socket.recv_fds(self.sock, 65536, 28)
+            self.fds += fds
+            if not data:
+                raise EOFError("the compositor closed the connection")
+            self.buf += data
+
+
+def give(fd, data):
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+    except OSError:
+        pass    # the app stopped reading
+
+
+def copy(offers):
+    """Offers {MIME type: bytes}; returns once in place, a child serving it."""
+    wl = Wayland()
+    wl.send(DISPLAY, 1, REGISTRY)
+    wl.send(DISPLAY, 0, SYNC)
+    found = {}
+    while True:
+        obj, op, body = wl.event()
+        if obj == SYNC:
+            break
+        if obj == REGISTRY and op == 0:
+            found.setdefault(read_string(body, 4)[0], struct.unpack_from("=I", body)[0])
+    manager = next((m for m in MANAGERS if m in found), None)
+    if not manager or "wl_seat" not in found:
+        raise OSError("the compositor has no data-control protocol")
+    wl.send(REGISTRY, 0, found["wl_seat"], "wl_seat", 1, SEAT)
+    wl.send(REGISTRY, 0, found[manager], manager, 1, MANAGER)
+    wl.send(MANAGER, 0, SOURCE)
+    for mime in offers:
+        wl.send(SOURCE, 0, mime)
+    wl.send(MANAGER, 1, DEVICE, SEAT)
+    wl.send(DEVICE, 0, SOURCE)
+    wl.send(DISPLAY, 0, SYNC2)
+
+    ready, tell = os.pipe()
+    if os.fork():
+        os.close(tell)
+        if os.read(ready, 1) != b"1":
+            raise OSError("the compositor refused the copy")
+        return
+    os.close(ready)
+    os.setsid()
+    os.chdir("/")
+    null = os.open(os.devnull, os.O_RDWR)
+    for fd in (0, 1, 2):
+        os.dup2(null, fd)
+    try:
+        while True:
+            obj, op, body = wl.event()
+            if obj == SYNC2:
+                os.write(tell, b"1")
+                os.close(tell)
+            elif obj == SOURCE and op == 0:
+                data = offers.get(read_string(body, 0)[0], b"")
+                threading.Thread(target=give, args=(wl.fds.pop(0), data)).start()
+            elif obj == SOURCE and op == 1:     # something else was copied
+                break
+    except (OSError, EOFError):
+        pass
+    sys.exit(0)
+
+
+def main():
+    if len(sys.argv) != 2 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(__doc__.strip())
+    path = Path(sys.argv[1]).absolute()
+    text, uri = str(path).encode(), path.as_uri().encode()
+    offers = {}
+    mime = mimetypes.guess_type(path.name)[0] or ""
+    try:
+        if mime.startswith("image/"):
+            offers[mime] = path.read_bytes()
+        elif not path.exists():
+            raise FileNotFoundError(f"no such file: {path}")
+        offers["text/uri-list"] = uri + b"\r\n"
+        offers["x-special/gnome-copied-files"] = b"copy\n" + uri
+        for t in ("text/plain;charset=utf-8", "text/plain", "UTF8_STRING", "STRING", "TEXT"):
+            offers[t] = text
+        copy(offers)
+    except (OSError, EOFError) as e:
+        sys.exit(f"mbp-copy-file: {e}")
+
+
+if __name__ == "__main__":
+    main()

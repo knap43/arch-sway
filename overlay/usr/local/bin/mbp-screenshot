@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # mbp-screenshot          select a region (click a window's area or drag)
 # mbp-screenshot --full   whole screen
-# Saves to ~/Pictures/Screenshots and copies the image to the clipboard.
+# Saves to ~/Pictures/Screenshots and copies it: pastes as its path, the file
+# or the image, whichever the app takes (mbp-copy-file).
 set -e
 dir="$HOME/Pictures/Screenshots"
 mkdir -p "$dir"
@@ -12,5 +13,5 @@ else
     region=$(slurp) || exit 0          # Esc cancels
     grim -g "$region" "$file"
 fi
-wl-copy < "$file"
-notify-send -i "$file" "Screenshot saved" "$file"
+mbp-copy-file "$file" || wl-copy < "$file"
+notify-send -i "$file" "Screenshot saved and copied" "$file"

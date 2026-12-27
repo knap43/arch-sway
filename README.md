@@ -257,7 +257,8 @@ These are the same in both builds:
 | ⌘ \\ | split side by side |
 
 Focus follows the mouse pointer, displays 1080p or taller are scaled 1.5× and brightness is set to
-100% at every login; all of that can be changed in *Settings* (below). Screenshots go to `~/Pictures/Screenshots`.
+100% at every login; all of that can be changed in *Settings* (below). Screenshots go to `~/Pictures/Screenshots`,
+and to the clipboard: they paste as a path in text, as a file in file managers, as an image in editors.
 Helper scripts live in `/usr/local/bin/mbp-*`. The default wallpaper is
 `/usr/share/backgrounds/mbp/gruvbox-lain.jpg` (the Gruvbox theme's).
 
