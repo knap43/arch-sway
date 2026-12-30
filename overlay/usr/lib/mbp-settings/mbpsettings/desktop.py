@@ -729,10 +729,12 @@ def windows(win, conf):
     if mango:
         a = group(p, "Animations", "How windows open and close on a workspace in each layout, with "
                   "Appearance → Animations on.")
-        kinds = {"fade": "Fade", "zoom": "Zoom", "slide": "Slide", "none": "None"}
+        kinds = {"fade": "Fade", "zoom": "Zoom", "slide": "Slide", "collapse": "Collapse",
+                 "none": "None"}
         for mode in shown:
             row = combo_row(conf, f"ANIM_{mode.upper()}", kinds, labels.get(mode, mode.capitalize()),
-                            "Fade, grow and shrink at the middle, slide at the nearest edge, or none")
+                            "Fade, grow and shrink at the middle, slide at the nearest edge, top and bottom borders "
+                            "parting from the middle and meeting there, or none")
             row.set_sensitive(conf.get("ANIMATIONS") == "on")
             conf.on_change("ANIMATIONS", lambda value, row=row: row.set_sensitive(value == "on"))
             a.add(row)
