@@ -6,5 +6,5 @@ Exec=foot --app-id=org.mbp.Write --title=Write mbp-write %f
 Icon=accessories-text-editor
 Terminal=false
 Categories=Office;WordProcessor;
-MimeType=text/plain;text/x-mbp-txt;text/markdown;
+MimeType=text/plain;text/x-mbp-txt;text/markdown;application/x-zerosize;inode/x-empty;
 Keywords=write;writing;notes;journal;prose;draft;text;

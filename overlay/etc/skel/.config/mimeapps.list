@@ -6,6 +6,10 @@ text/html=librewolf.desktop
 # Prose in Write: .txt (a type of its own: /usr/local/share/mime) and Markdown
 text/x-mbp-txt=org.mbp.Write.desktop
 text/markdown=org.mbp.Write.desktop
+# An empty file has a type of its own, whatever its name: x-zerosize to GLib
+# (Thunar), x-empty to file(1) (xdg-open outside a desktop it knows)
+application/x-zerosize=org.mbp.Write.desktop
+inode/x-empty=org.mbp.Write.desktop
 # Other text in vim (in a terminal: vim.desktop): each text type, so that a
 # program claiming one (an IDE, the browser for JSON) doesn't take it, and so
 # that none falls back to Write through .txt
