@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The app launcher at the bottom of the screen, as macOS's dock: the pointer
-at the bottom edge, near the middle, raises a list of apps' names, large
+resting anywhere on the bottom edge raises a list of apps' names there, large
 enough to hit with the mouse; a click starts one. "Add new entry" at the
 foot of the list adds an installed app, or any command under a name of your
 own; a right click on an entry offers to remove it. It goes away when the
@@ -23,17 +23,19 @@ CSS = os.path.join(CONFIG, "generated", "launcher.css")
 LAYER_SHELL = "/usr/lib/libgtk4-layer-shell.so"
 MIN_WIDTH = 200             # px: the list is as wide as its longest name, at least this,
 MAX_CHARS = 30              # and at most this many characters (longer ones end in …);
-ADD_WIDTH = 380             # px: the Add new entry page. The strip that raises it: as wide as the list
-STRIP = 6                   # px: the strip's height; it's painted 1% black: Mango passes the
+ADD_WIDTH = 380             # px: the Add new entry page
+STRIP = 2                   # px: the height of the strip that raises it, along the whole bottom edge: thin,
+                            # as what lies under it gets no clicks; it's painted 1% black: Mango passes the
                             # pointer to no surface that's wholly transparent
 SHOW_AFTER_MS = 120         # the pointer rests on the strip this long: passing by doesn't raise it
+LEAVE_MS = 20               # from the strip to the list is a leave, then an enter: not gone until this long after
 SLIDE_MS = 180
 BASE_CSS = f"""
 window.launcher {{ background: none; font-family: "Go Mono", monospace; }}   /* launcher.css: Settings' font */
 .launcher-box {{ min-width: {MIN_WIDTH}px; }}
 .launcher-strip {{ min-height: {STRIP}px; background: alpha(black, 0.01); }}
 .launcher-outer {{ min-height: {STRIP}px; }}
-.launcher-box {{ padding: 6px 0; margin-bottom: {STRIP + 6}px; border-radius: 0; }}  /* 6px above the strip */
+.launcher-box {{ padding: 6px 0; margin-bottom: {STRIP + 10}px; border-radius: 0; }}  /* 10px above the strip */
 .launcher-box button {{ border-radius: 0; border: none; box-shadow: none; background: none;
     min-height: 46px; padding: 0 22px; font-size: 16px; color: inherit; outline: none; }}
 .launcher-box button:hover {{ background-color: alpha(currentColor, 0.12); }}
@@ -135,6 +137,7 @@ class Style:
         self.stamp = None
         Gtk.StyleContext.add_provider_for_display(display, self.base, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         Gtk.StyleContext.add_provider_for_display(display, self.colours, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        self.load()                         # now: loaded as the list first rises, they'd miss that time
 
     def load(self):
         try:
@@ -147,19 +150,19 @@ class Style:
 
 
 class Launcher:
-    """One screen's: a strip along the middle of its bottom edge, and the list above it."""
+    """One screen's: a strip along its whole bottom edge, and the list, a surface
+    of its own (the compositor's blur is as wide as the surface), put where the
+    pointer meets the strip."""
     def __init__(self, app, monitor, style):
         self.style = style
-        self.win = Gtk.Window(application=app, decorated=False, resizable=False)
-        self.win.add_css_class("launcher")
-        Layer.init_for_window(self.win)
-        Layer.set_monitor(self.win, monitor)
-        Layer.set_namespace(self.win, "mbp-launcher")   # not fuzzel's default, "launcher"
-        Layer.set_layer(self.win, Layer.Layer.TOP)
-        Layer.set_anchor(self.win, Layer.Edge.BOTTOM, True)
-        Layer.set_exclusive_zone(self.win, -1)          # at the very edge, whatever reserves space there
-        # The keyboard: only on the "Add new entry" page (see set_adding)
-        Layer.set_keyboard_mode(self.win, Layer.KeyboardMode.NONE)
+        # The strip first: the list, mapped after it, lies over it
+        self.strip = self.surface(app, monitor, "mbp-launcher-strip")
+        Layer.set_anchor(self.strip, Layer.Edge.LEFT, True)
+        Layer.set_anchor(self.strip, Layer.Edge.RIGHT, True)
+        self.strip.set_resizable(True)      # else it's as wide as its content, not as the screen
+        self.strip.set_child(self.strip_box())
+        self.win = self.surface(app, monitor, "mbp-launcher")   # not fuzzel's default, "launcher"
+        Layer.set_anchor(self.win, Layer.Edge.LEFT, True)       # its left margin: see place
 
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120,
                                vhomogeneous=False, hhomogeneous=False, interpolate_size=True)
@@ -171,43 +174,106 @@ class Launcher:
         self.revealer.connect("notify::child-revealed", self.on_revealed)
         # The strip lies over the revealer's foot rather than below it: the list
         # slides out from the screen's very edge, not from the strip's top.
-        strip = Gtk.Box(valign=Gtk.Align.END)
-        strip.add_css_class("launcher-strip")
         outer = Gtk.Overlay(child=self.revealer)
         outer.add_css_class("launcher-outer")
-        outer.add_overlay(strip)
+        outer.add_overlay(self.strip_box())
         self.win.set_child(outer)
 
-        motion = Gtk.EventControllerMotion()
-        motion.connect("enter", self.on_enter)
-        motion.connect("leave", self.on_leave)
-        self.win.add_controller(motion)
+        for win, enter, move in ((self.strip, self.on_strip, self.on_strip),
+                                 (self.win, self.on_list_enter, self.on_list_motion)):
+            motion = Gtk.EventControllerMotion()
+            motion.connect("enter", enter)
+            motion.connect("motion", move)
+            motion.connect("leave", self.on_leave)
+            win.add_controller(motion)
         keys = Gtk.EventControllerKey()
         keys.connect("key-pressed", self.on_key)
         self.win.add_controller(keys)
 
         self.show_source = 0
+        self.leave_source = 0
+        self.x = 0                          # the pointer, along the screen's edge
+        self.centre = 0                     # the list's middle, before it's kept on the screen
+        self.left = 0                       # the list's left edge
         self.adding = False                 # the "Add new entry" page: stays up without the pointer
-        self.inside = False                 # the pointer is on it
+        self.inside = False                 # the pointer is on it, or on the strip
         self.entries = []
         self.entries_stamp = None
         self.apps = None                    # installed apps, read when first needed
         self.build_list()
+        self.strip.set_visible(True)
         self.win.set_visible(True)
+        self.win.get_surface().connect("layout", lambda _s, width, _h: self.place(width))
+
+    @staticmethod
+    def surface(app, monitor, namespace):
+        win = Gtk.Window(application=app, decorated=False, resizable=False)
+        win.add_css_class("launcher")
+        Layer.init_for_window(win)
+        Layer.set_monitor(win, monitor)
+        Layer.set_namespace(win, namespace)
+        Layer.set_layer(win, Layer.Layer.TOP)
+        Layer.set_anchor(win, Layer.Edge.BOTTOM, True)
+        Layer.set_exclusive_zone(win, -1)               # at the very edge, whatever reserves space there
+        # The keyboard: only on the "Add new entry" page (see set_adding)
+        Layer.set_keyboard_mode(win, Layer.KeyboardMode.NONE)
+        return win
+
+    @staticmethod
+    def strip_box():
+        box = Gtk.Box(valign=Gtk.Align.END)
+        box.add_css_class("launcher-strip")
+        return box
+
+    def place(self, width):
+        """The list's middle at self.centre, as far as the screen's sides allow;
+        again whenever its width changes (the Add new entry page is wider)."""
+        left = max(0, min(round(self.centre - width / 2), self.strip.get_width() - width))
+        if left != self.left:
+            self.left = left
+            Layer.set_margin(self.win, Layer.Edge.LEFT, left)
 
     # ---- showing and hiding --------------------------------------------------
-    def on_enter(self, *_):
+    def on_strip(self, _ctl, x, _y):
+        self.pointer_at(x)
+        if self.revealer.get_reveal_child() and not self.adding and not self.over_list():
+            self.conceal()                  # along the edge, away from the list: it comes after
+        self.show_soon()
+
+    def on_list_enter(self, _ctl, x, _y):
+        self.pointer_at(self.left + x)
+        self.show_soon()
+
+    def on_list_motion(self, _ctl, x, y):
+        self.pointer_at(self.left + x)
+        if y >= self.win.get_height() - STRIP:      # not on the list as it slides away after a click
+            self.show_soon()
+
+    def pointer_at(self, x):
+        self.cancel("leave_source")
         self.inside = True
+        self.x = x
+
+    def over_list(self):
+        return self.left <= self.x < self.left + self.win.get_width()
+
+    def show_soon(self):
         if not self.revealer.get_reveal_child() and not self.show_source:
             self.show_source = GLib.timeout_add(SHOW_AFTER_MS, self.reveal)
 
     def on_leave(self, *_):
         self.inside = False
+        self.cancel("leave_source")
+        self.leave_source = GLib.timeout_add(LEAVE_MS, self.left_it)
+
+    def left_it(self):
+        self.leave_source = 0
         self.cancel("show_source")
         self.hide_now()
+        return False
 
     def hide_now(self):
-        """The instant the pointer is off it (but not the Add new entry page)."""
+        """As soon as the pointer is off it (but not the Add new entry page)."""
         if self.revealer.get_reveal_child() and not self.adding:
             self.conceal()
 
@@ -226,10 +292,18 @@ class Launcher:
             setattr(self, name, 0)
 
     def reveal(self):
+        sliding = self.revealer.get_child_revealed()    # still on its way out
+        if sliding and self.inside and not self.over_list():
+            return True                     # it goes down where it was first; then again
         self.show_source = 0
+        if not self.inside:
+            return False
         self.style.load()
         if self.entries_changed():
             self.build_list()
+        if not sliding:
+            self.centre = self.x
+            self.place(self.win.get_width())
         self.revealer.set_reveal_child(True)
         return False
 
@@ -408,6 +482,7 @@ def main():
         """A launcher on every screen; again whenever one is plugged in or out."""
         for launcher in app.launchers:
             launcher.win.destroy()
+            launcher.strip.destroy()
         app.launchers = [Launcher(app, monitors.get_item(i), app.style) for i in range(monitors.get_n_items())]
 
     def activate(app):

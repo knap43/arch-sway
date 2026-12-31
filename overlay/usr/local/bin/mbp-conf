@@ -768,6 +768,8 @@ def mango_conf(v):
               # the app launcher (mbp-launcher) as the popup; not fuzzel, whose default
               # namespace is "launcher": it gets the shadow
               "layer_rule=layer_name:^mbp-launcher$,no_shadow:1" + launcher_blur(v),
+              # and the unseen strip along the screen's edge that raises it
+              "layer_rule=layer_name:^mbp-launcher-strip$,no_shadow:1,no_blur:1",
               # fuzzel (namespace "launcher"): the outer of its two rings (Double
               # border), which fuzzel, drawing one border, can't
               *([f"layer_rule=layer_name:^launcher$,ring_px:{fuzzel_rings(v)[1][0]},"
