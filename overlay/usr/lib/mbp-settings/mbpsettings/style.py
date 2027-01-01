@@ -85,6 +85,8 @@ dialog-host > dialog, dialog .dialog-contents, window.dialog, alertdialog sheet,
 /* A dialog paints its own, solid surface: the rule above that clears
    ".background" inside the window would otherwise leave it see-through */
 window dialog sheet, window dialog sheet.background, window dialog .dialog-contents { background-color: @dialog_bg_color; }
+/* Likewise a tooltip, which is a ".background" inside the window too */
+window tooltip.background { background-color: @popover_bg_color; color: @popover_fg_color; border: 1px solid @mbp_border; }
 popover contents, popover > arrow { border-radius: 0; }
 """
 
