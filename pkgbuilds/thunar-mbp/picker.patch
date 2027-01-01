@@ -1,0 +1,1117 @@
+diff --git a/thunar/Makefile.am b/thunar/Makefile.am
+index 70c697d..e98bcd5 100644
+--- a/thunar/Makefile.am
++++ b/thunar/Makefile.am
+@@ -143,6 +143,8 @@ thunar_SOURCES =							\
+ 	thunar-pango-extensions.h					\
+ 	thunar-path-entry.c						\
+ 	thunar-path-entry.h						\
++	thunar-picker.c							\
++	thunar-picker.h							\
+ 	thunar-permissions-chooser.c					\
+ 	thunar-permissions-chooser.h					\
+ 	thunar-preferences-dialog.c					\
+diff --git a/thunar/main.c b/thunar/main.c
+index ba52ae9..cdf56b6 100644
+--- a/thunar/main.c
++++ b/thunar/main.c
+@@ -37,6 +37,7 @@
+ #include "thunar/thunar-gobject-extensions.h"
+ #include "thunar/thunar-notify.h"
+ #include "thunar/thunar-preferences.h"
++#include "thunar/thunar-picker.h"
+ #include "thunar/thunar-private.h"
+ #include "thunar/thunar-session-client.h"
+ 
+@@ -63,6 +64,9 @@ main (int argc, char **argv)
+   g_log_set_always_fatal (G_LOG_LEVEL_CRITICAL | G_LOG_LEVEL_WARNING);
+ #endif
+ 
++  /* mbp: started as a file chooser? */
++  thunar_picker_init ();
++
+   /* initialize xfconf */
+   if (!xfconf_init (&error))
+     {
+diff --git a/thunar/thunar-action-manager.c b/thunar/thunar-action-manager.c
+index 8dc8260..095ff74 100644
+--- a/thunar/thunar-action-manager.c
++++ b/thunar/thunar-action-manager.c
+@@ -42,6 +42,7 @@
+ #include "thunar/thunar-gtk-extensions.h"
+ #include "thunar/thunar-icon-factory.h"
+ #include "thunar/thunar-io-scan-directory.h"
++#include "thunar/thunar-picker.h"
+ #include "thunar/thunar-preferences.h"
+ #include "thunar/thunar-private.h"
+ #include "thunar/thunar-properties-dialog.h"
+@@ -1317,6 +1318,11 @@ thunar_action_manager_poke_files_finish (ThunarBrowser *browser,
+             {
+               executable = FALSE;
+             }
++          else if (thunar_picker_activate (files))
++            {
++              /* mbp: a file chooser, which takes them */
++              executable = can_open = FALSE;
++            }
+           else if (executable && ask_for_exec)
+             {
+               gint ask_execute_response = thunar_dialog_ask_execute (file, THUNAR_ACTION_MANAGER (browser)->widget, TRUE, g_list_length (files) == 1);
+diff --git a/thunar/thunar-application.c b/thunar/thunar-application.c
+index efc5257..96b2203 100644
+--- a/thunar/thunar-application.c
++++ b/thunar/thunar-application.c
+@@ -55,6 +55,7 @@
+ #include "thunar/thunar-gtk-extensions.h"
+ #include "thunar/thunar-io-jobs.h"
+ #include "thunar/thunar-job-operation-history.h"
++#include "thunar/thunar-picker.h"
+ #include "thunar/thunar-preferences.h"
+ #include "thunar/thunar-private.h"
+ #include "thunar/thunar-progress-dialog.h"
+@@ -331,7 +332,9 @@ thunar_application_init (ThunarApplication *application)
+   application->progress_dialog = NULL;
+   application->preferences = NULL;
+ 
+-  g_application_set_flags (G_APPLICATION (application), G_APPLICATION_HANDLES_COMMAND_LINE);
++  g_application_set_flags (G_APPLICATION (application), G_APPLICATION_HANDLES_COMMAND_LINE
++                           /* mbp: a file chooser is a Thunar of its own */
++                           | (thunar_picker_is_active () ? G_APPLICATION_NON_UNIQUE : 0));
+   g_application_add_main_option_entries (G_APPLICATION (application), option_entries);
+ 
+   /* keep a reference of the global job operation history */
+@@ -447,11 +450,14 @@ thunar_application_startup (GApplication *gapp)
+ 
+   /* connect to the client in order to be notified when devices are plugged in
+    * or disconnected from the computer */
+-  g_signal_connect (application->udev_client, "uevent",
+-                    G_CALLBACK (thunar_application_uevent), application);
++  if (!thunar_picker_is_active ())
++    g_signal_connect (application->udev_client, "uevent",
++                      G_CALLBACK (thunar_application_uevent), application);
+ #endif
+ 
+-  thunar_application_dbus_init (application);
++  /* mbp: a file chooser leaves those names to the real one */
++  if (!thunar_picker_is_active ())
++    thunar_application_dbus_init (application);
+ 
+   G_APPLICATION_CLASS (thunar_application_parent_class)->startup (gapp);
+ 
+@@ -595,6 +601,13 @@ thunar_application_command_line (GApplication            *gapp,
+   g_variant_dict_lookup (options_dict, "daemon", "b", &daemon);
+   g_variant_dict_lookup (options_dict, G_OPTION_REMAINING, "^aay", &filenames);
+ 
++  /* mbp: a file chooser opens one window, and no tabs from last time */
++  if (thunar_picker_is_active ())
++    {
++      thunar_picker_open (application);
++      goto out;
++    }
++
+   /* FIXME: --quit should be named --suicide */
+   if (G_UNLIKELY (quit))
+     {
+@@ -1526,7 +1539,7 @@ thunar_application_open_window (ThunarApplication *application,
+ 
+   /* open as tab instead, if preferred */
+   g_object_get (G_OBJECT (application->preferences), "misc-open-new-window-as-tab", &open_new_window_as_tab, NULL);
+-  if (G_UNLIKELY (!force_new_window && open_new_window_as_tab))
++  if (G_UNLIKELY ((!force_new_window && open_new_window_as_tab) || thunar_picker_is_active ()))
+     {
+       if (window_list != NULL)
+         {
+@@ -1595,7 +1608,7 @@ thunar_application_open_window (ThunarApplication *application,
+                 "last-restore-tabs", &restore_tabs, NULL);
+ 
+   /* Dont force split view for the first window if tabs restore is active */
+-  if (misc_always_enable_split_view && (window_list != NULL || !restore_tabs))
++  if (misc_always_enable_split_view && !thunar_picker_is_active () && (window_list != NULL || !restore_tabs))
+     thunar_window_notebook_toggle_split_view (THUNAR_WINDOW (window));
+ 
+   g_list_free (window_list);
+diff --git a/thunar/thunar-list-model.c b/thunar/thunar-list-model.c
+index 5a2e969..4381ed9 100644
+--- a/thunar/thunar-list-model.c
++++ b/thunar/thunar-list-model.c
+@@ -35,6 +35,7 @@
+ #include "thunar/thunar-gobject-extensions.h"
+ #include "thunar/thunar-io-jobs.h"
+ #include "thunar/thunar-list-model.h"
++#include "thunar/thunar-picker.h"
+ #include "thunar/thunar-preferences.h"
+ #include "thunar/thunar-private.h"
+ #include "thunar/thunar-simple-job.h"
+@@ -1711,6 +1712,9 @@ thunar_list_model_insert_files (ThunarListModel *store,
+   g_hash_table_iter_init (&file_iter, files);
+   while (g_hash_table_iter_next (&file_iter, &key, NULL))
+     {
++      if (thunar_picker_hides (THUNAR_FILE (key)))
++        continue;
++
+       /* take a reference on that file */
+       file = THUNAR_FILE (g_object_ref (G_OBJECT (key)));
+       _thunar_return_if_fail (THUNAR_IS_FILE (file));
+@@ -1810,7 +1814,8 @@ thunar_list_model_files_removed (ThunarFolder    *folder,
+       /* check if the file was found */
+       if (!found)
+         {
+-          if (search_mode == FALSE)
++          /* (or never listed: thunar_picker_hides) */
++          if (search_mode == FALSE && g_slist_find (store->hidden, file) != NULL)
+             {
+               /* file is hidden */
+               /* this only makes sense when not storing search results */
+diff --git a/thunar/thunar-picker.c b/thunar/thunar-picker.c
+new file mode 100644
+index 0000000..c6efb38
+--- /dev/null
++++ b/thunar/thunar-picker.c
+@@ -0,0 +1,733 @@
++/* mbp: Thunar as the desktop's file chooser.
++ *
++ * mbp-portal (the file chooser half of xdg-desktop-portal) starts a Thunar of
++ * its own with THUNAR_PICKER naming a request, a key file: what to choose,
++ * where to start, the file types, and where to write the answer. That Thunar
++ * is a window like any other, with a bar at the bottom: the name to save as,
++ * the file types, Cancel and Open. Opening a file chooses it. No answer
++ * written means cancelled. Without THUNAR_PICKER nothing here does anything. */
++
++#ifdef HAVE_CONFIG_H
++#include "config.h"
++#endif
++
++#ifndef _GNU_SOURCE
++#define _GNU_SOURCE
++#endif
++#include <fnmatch.h>
++
++#include "thunar/thunar-picker.h"
++#include "thunar/thunar-private.h"
++#include "thunar/thunar-standard-view.h"
++#include "thunar/thunar-view.h"
++
++#include <gdk/gdkx.h>
++#ifdef GDK_WINDOWING_WAYLAND
++#include <gdk/gdkwayland.h>
++#endif
++#include <libxfce4util/libxfce4util.h>
++
++typedef enum
++{
++  PICKER_OPEN,
++  PICKER_SAVE,
++  PICKER_FOLDER,
++} PickerMode;
++
++typedef struct
++{
++  gchar  *name;
++  gchar **globs;
++  gchar **mimes;
++} PickerFilter;
++
++typedef struct
++{
++  gchar     *id;
++  GtkWidget *widget; /* a check button, or a combo box */
++} PickerChoice;
++
++static struct
++{
++  gboolean   active;
++  GKeyFile  *request;
++  PickerMode mode;
++  gboolean   multiple;
++  gchar     *title;
++  gchar     *result;
++
++  GArray *filters;
++  gint    filter; /* -1: none */
++  GArray *choices;
++
++  ThunarWindow *window;
++  GtkWidget    *entry;
++  GtkWidget    *label;
++  GtkWidget    *accept;
++} picker;
++
++
++
++static gchar *
++picker_get (const gchar *group,
++            const gchar *key)
++{
++  gchar *value = g_key_file_get_string (picker.request, group, key, NULL);
++
++  if (value != NULL && *value == '\0')
++    g_clear_pointer (&value, g_free);
++  return value;
++}
++
++
++
++void
++thunar_picker_init (void)
++{
++  const gchar *path = g_getenv ("THUNAR_PICKER");
++  gchar       *mode;
++  gchar       *group;
++
++  if (path == NULL)
++    return;
++
++  picker.request = g_key_file_new ();
++  if (!g_key_file_load_from_file (picker.request, path, G_KEY_FILE_NONE, NULL)
++      || (picker.result = picker_get ("Picker", "result")) == NULL)
++    {
++      g_printerr ("thunar: no file chooser request in %s\n", path);
++      exit (EXIT_FAILURE);
++    }
++
++  /* not for what this Thunar starts */
++  g_unsetenv ("THUNAR_PICKER");
++  g_unsetenv ("GTK_USE_PORTAL");
++
++  /* its windows' app_id, for the compositor's rules */
++  g_set_prgname ("mbp-picker");
++
++  picker.active = TRUE;
++  mode = picker_get ("Picker", "mode");
++  picker.mode = g_strcmp0 (mode, "save") == 0 ? PICKER_SAVE : g_strcmp0 (mode, "folder") == 0 ? PICKER_FOLDER : PICKER_OPEN;
++  g_free (mode);
++  picker.multiple = g_key_file_get_boolean (picker.request, "Picker", "multiple", NULL);
++  picker.title = picker_get ("Picker", "title");
++
++  picker.filters = g_array_new (FALSE, TRUE, sizeof (PickerFilter));
++  for (guint n = 0;; n++)
++    {
++      PickerFilter filter;
++
++      group = g_strdup_printf ("Filter %u", n);
++      if (!g_key_file_has_group (picker.request, group))
++        {
++          g_free (group);
++          break;
++        }
++      filter.name = g_key_file_get_string (picker.request, group, "name", NULL);
++      filter.globs = g_key_file_get_string_list (picker.request, group, "globs", NULL, NULL);
++      filter.mimes = g_key_file_get_string_list (picker.request, group, "mimes", NULL, NULL);
++      g_array_append_val (picker.filters, filter);
++      g_free (group);
++    }
++  picker.filter = g_key_file_get_integer (picker.request, "Picker", "filter", NULL);
++  if (picker.filter < 0 || picker.filter >= (gint) picker.filters->len)
++    picker.filter = picker.filters->len > 0 ? 0 : -1;
++}
++
++
++
++gboolean
++thunar_picker_is_active (void)
++{
++  return picker.active;
++}
++
++
++
++/* (then a folder starts with nothing selected: that is, itself) */
++gboolean
++thunar_picker_wants_folder (void)
++{
++  return picker.active && picker.mode == PICKER_FOLDER;
++}
++
++
++
++const gchar *
++thunar_picker_get_title (void)
++{
++  if (picker.title != NULL)
++    return picker.title;
++  return picker.mode == PICKER_SAVE ? "Save File" : picker.mode == PICKER_FOLDER ? "Choose a Folder" : "Open File";
++}
++
++
++
++/* Files that can't be chosen aren't shown: all of them when choosing a folder,
++ * else those of other types than the one picked in the bar. */
++gboolean
++thunar_picker_hides (ThunarFile *file)
++{
++  const PickerFilter *filter;
++  const gchar        *type;
++  gchar              *name;
++  gchar              *wanted;
++  gboolean            match = FALSE;
++
++  if (G_LIKELY (!picker.active) || thunar_file_is_directory (file))
++    return FALSE;
++  if (picker.mode == PICKER_FOLDER)
++    return TRUE;
++  if (picker.filter < 0)
++    return FALSE;
++
++  filter = &g_array_index (picker.filters, PickerFilter, picker.filter);
++  name = g_file_get_basename (thunar_file_get_file (file));
++  for (gchar **glob = filter->globs; !match && name != NULL && glob != NULL && *glob != NULL; glob++)
++    match = fnmatch (*glob, name, FNM_CASEFOLD) == 0;
++  g_free (name);
++
++  if (!match && filter->mimes != NULL && *filter->mimes != NULL)
++    {
++      type = thunar_file_get_content_type (file);
++      for (gchar **mime = filter->mimes; !match && type != NULL && *mime != NULL; mime++)
++        {
++          wanted = g_str_has_suffix (*mime, "/*") ? g_strdup (*mime) : g_content_type_from_mime_type (*mime);
++          match = wanted != NULL && g_content_type_is_a (type, wanted);
++          g_free (wanted);
++        }
++    }
++
++  return !match;
++}
++
++
++
++/* A file:// address programs can open: of files elsewhere (a phone, a network
++ * share) the path gvfs gives them, of Recent's the file meant. */
++static gchar *
++picker_uri (GFile *file)
++{
++  GFileInfo *info;
++  gchar     *path = g_file_get_path (file);
++  gchar     *uri = NULL;
++
++  if (path != NULL)
++    {
++      uri = g_filename_to_uri (path, NULL, NULL);
++      g_free (path);
++      return uri;
++    }
++
++  info = g_file_query_info (file, G_FILE_ATTRIBUTE_STANDARD_TARGET_URI, G_FILE_QUERY_INFO_NONE, NULL, NULL);
++  if (info != NULL)
++    {
++      uri = g_strdup (g_file_info_get_attribute_string (info, G_FILE_ATTRIBUTE_STANDARD_TARGET_URI));
++      g_object_unref (info);
++    }
++  return uri != NULL ? uri : g_file_get_uri (file);
++}
++
++
++
++/* Writes the answer and closes the window */
++static void
++picker_finish (GList *files) /* of GFile */
++{
++  GKeyFile  *answer = g_key_file_new ();
++  GPtrArray *uris = g_ptr_array_new_with_free_func (g_free);
++  GError    *error = NULL;
++
++  for (GList *lp = files; lp != NULL; lp = lp->next)
++    g_ptr_array_add (uris, picker_uri (lp->data));
++  g_key_file_set_string_list (answer, "Answer", "uris", (const gchar *const *) uris->pdata, uris->len);
++  g_key_file_set_integer (answer, "Answer", "filter", picker.filter);
++
++  for (guint n = 0; picker.choices != NULL && n < picker.choices->len; n++)
++    {
++      PickerChoice *choice = &g_array_index (picker.choices, PickerChoice, n);
++      const gchar  *value;
++
++      if (GTK_IS_COMBO_BOX (choice->widget))
++        value = gtk_combo_box_get_active_id (GTK_COMBO_BOX (choice->widget));
++      else
++        value = gtk_toggle_button_get_active (GTK_TOGGLE_BUTTON (choice->widget)) ? "true" : "false";
++      g_key_file_set_string (answer, "Choices", choice->id, value != NULL ? value : "");
++    }
++
++  if (!g_key_file_save_to_file (answer, picker.result, &error))
++    {
++      g_printerr ("thunar: %s\n", error->message);
++      g_error_free (error);
++    }
++  g_ptr_array_free (uris, TRUE);
++  g_key_file_free (answer);
++
++  thunar_picker_cancel ();
++}
++
++
++
++void
++thunar_picker_cancel (void)
++{
++  if (picker.window != NULL)
++    gtk_widget_destroy (GTK_WIDGET (picker.window));
++}
++
++
++
++static gint
++picker_ask (GtkMessageType type,
++            const gchar   *text,
++            const gchar   *detail,
++            const gchar   *accept)
++{
++  GtkWidget *dialog;
++  gint       response;
++
++  dialog = gtk_message_dialog_new (GTK_WINDOW (picker.window), GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
++                                   type, GTK_BUTTONS_NONE, "%s", text);
++  gtk_message_dialog_format_secondary_text (GTK_MESSAGE_DIALOG (dialog), "%s", detail);
++  gtk_dialog_add_button (GTK_DIALOG (dialog), accept != NULL ? "_Cancel" : "_Close", GTK_RESPONSE_CANCEL);
++  if (accept != NULL)
++    gtk_dialog_add_button (GTK_DIALOG (dialog), accept, GTK_RESPONSE_ACCEPT);
++  gtk_dialog_set_default_response (GTK_DIALOG (dialog), GTK_RESPONSE_CANCEL);
++  response = gtk_dialog_run (GTK_DIALOG (dialog));
++  gtk_widget_destroy (dialog);
++  return response;
++}
++
++
++
++static void
++picker_go_to (GFile *folder)
++{
++  ThunarFile *file = thunar_file_get (folder, NULL);
++
++  if (file != NULL)
++    {
++      thunar_window_set_current_directory (picker.window, file);
++      g_object_unref (file);
++    }
++}
++
++
++
++static void
++picker_save (void)
++{
++  ThunarFile  *directory = thunar_window_get_current_directory (picker.window);
++  const gchar *text = gtk_entry_get_text (GTK_ENTRY (picker.entry));
++  GFile       *file;
++  GFile       *folder;
++  GList        list = { NULL, NULL, NULL };
++  gchar       *name;
++  gchar       *message;
++  gboolean     save = TRUE;
++
++  if (*text == '\0' || directory == NULL)
++    return;
++
++  /* a path may be typed too: from /, from ~, or from the folder shown */
++  if (text[0] == '~' && (text[1] == '/' || text[1] == '\0'))
++    {
++      name = g_build_filename (g_get_home_dir (), text + 1, NULL);
++      file = g_file_new_for_path (name);
++      g_free (name);
++    }
++  else
++    {
++      name = g_filename_from_utf8 (text, -1, NULL, NULL, NULL);
++      file = g_file_resolve_relative_path (thunar_file_get_file (directory), name != NULL ? name : text);
++      g_free (name);
++    }
++
++  folder = g_file_get_parent (file);
++  if (g_file_query_file_type (file, G_FILE_QUERY_INFO_NONE, NULL) == G_FILE_TYPE_DIRECTORY)
++    {
++      picker_go_to (file);
++      gtk_entry_set_text (GTK_ENTRY (picker.entry), "");
++      save = FALSE;
++    }
++  else if (folder == NULL || g_file_query_file_type (folder, G_FILE_QUERY_INFO_NONE, NULL) != G_FILE_TYPE_DIRECTORY)
++    {
++      picker_ask (GTK_MESSAGE_ERROR, "That folder doesn't exist", "Choose another folder, or make it first.", NULL);
++      save = FALSE;
++    }
++  else if (g_file_query_exists (file, NULL))
++    {
++      name = g_file_get_basename (file);
++      message = g_strdup_printf ("Replace “%s”?", name);
++      save = picker_ask (GTK_MESSAGE_QUESTION, message, "A file of that name is already there. Replacing it overwrites its contents.",
++                         "_Replace")
++             == GTK_RESPONSE_ACCEPT;
++      g_free (message);
++      g_free (name);
++    }
++
++  if (save)
++    {
++      list.data = file;
++      picker_finish (&list);
++    }
++  g_clear_object (&folder);
++  g_object_unref (file);
++}
++
++
++
++/* The selected files, as the mode takes them; folders is how many folders
++ * there are among everything selected. */
++static GList *
++picker_selected (guint *folders)
++{
++  GtkWidget *view = thunar_window_get_view (picker.window);
++  GList     *files = NULL;
++
++  *folders = 0;
++  if (view == NULL)
++    return NULL;
++  for (GList *lp = thunar_view_get_selected_files (THUNAR_VIEW (view)); lp != NULL; lp = lp->next)
++    {
++      gboolean folder = thunar_file_is_directory (lp->data);
++
++      *folders += folder;
++      if (folder == (picker.mode == PICKER_FOLDER))
++        files = g_list_append (files, thunar_file_get_file (lp->data));
++    }
++  return files;
++}
++
++
++
++static void
++picker_accept (void)
++{
++  ThunarFile *directory = thunar_window_get_current_directory (picker.window);
++  GList      *files;
++  guint       folders;
++
++  if (picker.mode == PICKER_SAVE)
++    {
++      picker_save ();
++      return;
++    }
++
++  files = picker_selected (&folders);
++  if (picker.mode == PICKER_FOLDER)
++    {
++      /* none selected: the folder shown */
++      if (files == NULL && directory != NULL)
++        files = g_list_append (NULL, thunar_file_get_file (directory));
++      if (files != NULL)
++        picker_finish (files);
++    }
++  else if (files != NULL)
++    picker_finish (files);
++  else if (folders == 1)
++    {
++      GList *selected = thunar_view_get_selected_files (THUNAR_VIEW (thunar_window_get_view (picker.window)));
++
++      thunar_window_set_current_directory (picker.window, selected->data);
++    }
++  g_list_free (files);
++}
++
++
++
++/**
++ * thunar_picker_activate:
++ * @files : the #ThunarFile<!---->s being opened (double click, Enter), no folders.
++ *
++ * Return value: %TRUE if this Thunar is a file chooser, which takes them.
++ **/
++gboolean
++thunar_picker_activate (GList *files)
++{
++  GList *chosen = NULL;
++
++  if (G_LIKELY (!picker.active))
++    return FALSE;
++
++  if (picker.mode == PICKER_SAVE)
++    {
++      gtk_entry_set_text (GTK_ENTRY (picker.entry), thunar_file_get_display_name (files->data));
++      picker_save ();
++    }
++  else if (picker.mode == PICKER_OPEN && (picker.multiple || files->next == NULL))
++    {
++      for (GList *lp = files; lp != NULL; lp = lp->next)
++        chosen = g_list_append (chosen, thunar_file_get_file (lp->data));
++      picker_finish (chosen);
++      g_list_free (chosen);
++    }
++  return TRUE;
++}
++
++
++
++/* What the bar says, and whether its button can be used */
++void
++thunar_picker_update (void)
++{
++  ThunarFile *directory;
++  GList      *files;
++  guint       folders;
++  guint       n;
++  gchar      *text = NULL;
++  gboolean    ready;
++
++  if (G_LIKELY (!picker.active) || picker.window == NULL || picker.accept == NULL)
++    return;
++
++  directory = thunar_window_get_current_directory (picker.window);
++  if (picker.mode == PICKER_SAVE)
++    ready = directory != NULL && *gtk_entry_get_text (GTK_ENTRY (picker.entry)) != '\0';
++  else
++    {
++      files = picker_selected (&folders);
++      n = g_list_length (files);
++      if (n == 1)
++        text = g_file_get_parse_name (files->data);
++      else if (n > 1)
++        text = g_strdup_printf ("%u selected", n);
++      else if (picker.mode == PICKER_FOLDER && directory != NULL)
++        text = g_file_get_parse_name (thunar_file_get_file (directory));
++
++      ready = text != NULL && (picker.multiple || n <= 1);
++      if (picker.mode == PICKER_OPEN && n == 0)
++        ready = folders == 1;      /* goes into it */
++      gtk_label_set_text (GTK_LABEL (picker.label), text != NULL ? text : "");
++      g_free (text);
++      g_list_free (files);
++    }
++  gtk_widget_set_sensitive (picker.accept, ready);
++}
++
++
++
++static void
++picker_filter_changed (GtkComboBox *combo)
++{
++  ThunarStandardViewModel *model;
++  ThunarFolder            *folder;
++  GtkWidget               *view = thunar_window_get_view (picker.window);
++
++  picker.filter = gtk_combo_box_get_active (combo);
++  if (view == NULL)
++    return;
++
++  /* list the folder anew */
++  model = THUNAR_STANDARD_VIEW (view)->model;
++  folder = thunar_standard_view_model_get_folder (model);
++  if (folder != NULL)
++    {
++      g_object_ref (folder);
++      /* the list let go of meanwhile, as Thunar does when it changes folders */
++      g_object_set (G_OBJECT (gtk_bin_get_child (GTK_BIN (view))), "model", NULL, NULL);
++      thunar_standard_view_model_set_folder (model, NULL, NULL);
++      thunar_standard_view_model_set_folder (model, folder, NULL);
++      g_object_set (G_OBJECT (gtk_bin_get_child (GTK_BIN (view))), "model", model, NULL);
++      g_object_unref (folder);
++      gtk_widget_grab_focus (view);
++    }
++  thunar_picker_update ();
++}
++
++
++
++/* What the program asks besides (an encoding, "read-only", ...) */
++static void
++picker_add_choices (GtkBox *bar)
++{
++  picker.choices = g_array_new (FALSE, TRUE, sizeof (PickerChoice));
++  for (guint n = 0;; n++)
++    {
++      PickerChoice choice;
++      gchar       *group = g_strdup_printf ("Choice %u", n);
++      gchar       *label = g_key_file_get_string (picker.request, group, "label", NULL);
++      gchar       *value = g_key_file_get_string (picker.request, group, "value", NULL);
++      gchar      **ids = g_key_file_get_string_list (picker.request, group, "ids", NULL, NULL);
++      gchar      **labels = g_key_file_get_string_list (picker.request, group, "labels", NULL, NULL);
++
++      choice.id = g_key_file_get_string (picker.request, group, "id", NULL);
++      if (choice.id != NULL && ids != NULL && labels != NULL && *ids != NULL)
++        {
++          GtkWidget *text = gtk_label_new (label);
++
++          gtk_box_pack_start (bar, text, FALSE, FALSE, 0);
++          choice.widget = gtk_combo_box_text_new ();
++          for (guint i = 0; ids[i] != NULL && labels[i] != NULL; i++)
++            gtk_combo_box_text_append (GTK_COMBO_BOX_TEXT (choice.widget), ids[i], labels[i]);
++          if (value == NULL || !gtk_combo_box_set_active_id (GTK_COMBO_BOX (choice.widget), value))
++            gtk_combo_box_set_active (GTK_COMBO_BOX (choice.widget), 0);
++        }
++      else if (choice.id != NULL)
++        {
++          choice.widget = gtk_check_button_new_with_label (label);
++          gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (choice.widget), g_strcmp0 (value, "true") == 0);
++        }
++      if (choice.id != NULL)
++        {
++          gtk_box_pack_start (bar, choice.widget, FALSE, FALSE, 0);
++          g_array_append_val (picker.choices, choice);
++        }
++
++      g_strfreev (labels);
++      g_strfreev (ids);
++      g_free (value);
++      g_free (label);
++      g_free (group);
++      if (choice.id == NULL)
++        return;
++    }
++}
++
++
++
++/* A child of the window that asked, so the compositor keeps it above that one */
++static void
++picker_realize (GtkWidget *window)
++{
++#ifdef GDK_WINDOWING_WAYLAND
++  GdkWindow *gdk_window = gtk_widget_get_window (window);
++  gchar     *parent = picker_get ("Picker", "parent");
++
++  if (parent != NULL && GDK_IS_WAYLAND_WINDOW (gdk_window))
++    gdk_wayland_window_set_transient_for_exported (gdk_window, parent);
++  g_free (parent);
++#endif
++}
++
++
++
++static void
++picker_gone (void)
++{
++  picker.window = NULL;
++  picker.accept = NULL;
++}
++
++
++
++void
++thunar_picker_attach (ThunarWindow *window,
++                      GtkGrid      *grid)
++{
++  GtkWidget *bar;
++  GtkWidget *button;
++  GtkWidget *combo;
++  gchar     *text;
++
++  if (G_LIKELY (!picker.active) || picker.window != NULL)
++    return;
++  picker.window = window;
++
++  bar = gtk_box_new (GTK_ORIENTATION_HORIZONTAL, 6);
++  gtk_container_set_border_width (GTK_CONTAINER (bar), 6);
++  gtk_style_context_add_class (gtk_widget_get_style_context (bar), "picker-bar");
++  gtk_grid_attach (grid, bar, 0, 5, 1, 1);
++
++  if (picker.mode == PICKER_SAVE)
++    {
++      picker.entry = gtk_entry_new ();
++      text = picker_get ("Picker", "name");
++      gtk_entry_set_text (GTK_ENTRY (picker.entry), text != NULL ? text : "");
++      g_free (text);
++      gtk_entry_set_placeholder_text (GTK_ENTRY (picker.entry), "Name");
++      gtk_box_pack_start (GTK_BOX (bar), picker.entry, TRUE, TRUE, 0);
++      g_signal_connect (picker.entry, "changed", G_CALLBACK (thunar_picker_update), NULL);
++      g_signal_connect (picker.entry, "activate", G_CALLBACK (picker_accept), NULL);
++    }
++  else
++    {
++      picker.label = gtk_label_new (NULL);
++      gtk_label_set_xalign (GTK_LABEL (picker.label), 0.0);
++      gtk_label_set_ellipsize (GTK_LABEL (picker.label), PANGO_ELLIPSIZE_START);
++      gtk_box_pack_start (GTK_BOX (bar), picker.label, TRUE, TRUE, 0);
++    }
++
++  picker_add_choices (GTK_BOX (bar));
++
++  if (picker.filters->len > 1)
++    {
++      combo = gtk_combo_box_text_new ();
++      for (guint n = 0; n < picker.filters->len; n++)
++        gtk_combo_box_text_append_text (GTK_COMBO_BOX_TEXT (combo), g_array_index (picker.filters, PickerFilter, n).name);
++      gtk_combo_box_set_active (GTK_COMBO_BOX (combo), picker.filter);
++      gtk_box_pack_start (GTK_BOX (bar), combo, FALSE, FALSE, 0);
++      g_signal_connect (combo, "changed", G_CALLBACK (picker_filter_changed), NULL);
++    }
++
++  button = gtk_button_new_with_mnemonic ("_Cancel");
++  gtk_box_pack_start (GTK_BOX (bar), button, FALSE, FALSE, 0);
++  g_signal_connect (button, "clicked", G_CALLBACK (thunar_picker_cancel), NULL);
++
++  text = picker_get ("Picker", "accept");
++  picker.accept = gtk_button_new_with_mnemonic (text != NULL ? text : picker.mode == PICKER_SAVE ? "_Save"
++                                                                      : picker.mode == PICKER_FOLDER ? "_Select" : "_Open");
++  g_free (text);
++  gtk_style_context_add_class (gtk_widget_get_style_context (picker.accept), "suggested-action");
++  gtk_box_pack_start (GTK_BOX (bar), picker.accept, FALSE, FALSE, 0);
++  g_signal_connect (picker.accept, "clicked", G_CALLBACK (picker_accept), NULL);
++  gtk_widget_show_all (bar);
++
++  gtk_window_set_type_hint (GTK_WINDOW (window), GDK_WINDOW_TYPE_HINT_DIALOG);
++  gtk_window_unmaximize (GTK_WINDOW (window));
++  gtk_window_set_default_size (GTK_WINDOW (window), 960, 620);
++  g_signal_connect (window, "realize", G_CALLBACK (picker_realize), NULL);
++  g_signal_connect (window, "destroy", G_CALLBACK (picker_gone), NULL);
++  g_signal_connect (window, "notify::current-directory", G_CALLBACK (thunar_picker_update), NULL);
++  thunar_picker_update ();
++}
++
++
++
++/* Saving starts in the name, its extension left out of the selection */
++static gboolean
++picker_focus_name (gpointer data)
++{
++  const gchar *text;
++  const gchar *dot;
++
++  if (picker.window != NULL && picker.entry != NULL)
++    {
++      text = gtk_entry_get_text (GTK_ENTRY (picker.entry));
++      dot = strrchr (text, '.');
++      gtk_widget_grab_focus (picker.entry);
++      gtk_editable_select_region (GTK_EDITABLE (picker.entry), 0,
++                                  dot != NULL && dot != text ? g_utf8_pointer_to_offset (text, dot) : -1);
++    }
++  return G_SOURCE_REMOVE;
++}
++
++
++
++void
++thunar_picker_open (ThunarApplication *application)
++{
++  ThunarFile *directory = NULL;
++  GFile      *folder;
++  gchar      *path = picker_get ("Picker", "folder");
++
++  if (path != NULL)
++    {
++      folder = g_file_new_for_path (path);
++      if (g_file_query_file_type (folder, G_FILE_QUERY_INFO_NONE, NULL) == G_FILE_TYPE_DIRECTORY)
++        directory = thunar_file_get (folder, NULL);
++      g_object_unref (folder);
++      g_free (path);
++    }
++  if (directory == NULL)
++    {
++      folder = g_file_new_for_path (g_get_home_dir ());
++      directory = thunar_file_get (folder, NULL);
++      g_object_unref (folder);
++    }
++
++  thunar_application_open_window (application, directory, NULL, NULL, TRUE);
++  g_clear_object (&directory);
++  g_idle_add_full (G_PRIORITY_LOW, picker_focus_name, NULL, NULL);
++}
+diff --git a/thunar/thunar-picker.h b/thunar/thunar-picker.h
+new file mode 100644
+index 0000000..bba3527
+--- /dev/null
++++ b/thunar/thunar-picker.h
+@@ -0,0 +1,34 @@
++/* mbp: Thunar as the desktop's file chooser (see thunar-picker.c) */
++#ifndef __THUNAR_PICKER_H__
++#define __THUNAR_PICKER_H__
++
++#include "thunar/thunar-application.h"
++#include "thunar/thunar-window.h"
++
++G_BEGIN_DECLS;
++
++void
++thunar_picker_init (void);
++gboolean
++thunar_picker_is_active (void);
++gboolean
++thunar_picker_wants_folder (void);
++const gchar *
++thunar_picker_get_title (void);
++void
++thunar_picker_open (ThunarApplication *application);
++void
++thunar_picker_attach (ThunarWindow *window,
++                      GtkGrid      *grid);
++void
++thunar_picker_update (void);
++gboolean
++thunar_picker_hides (ThunarFile *file);
++gboolean
++thunar_picker_activate (GList *files);
++void
++thunar_picker_cancel (void);
++
++G_END_DECLS;
++
++#endif /* !__THUNAR_PICKER_H__ */
+diff --git a/thunar/thunar-progress-dialog.c b/thunar/thunar-progress-dialog.c
+index e821c2e..45b74b7 100644
+--- a/thunar/thunar-progress-dialog.c
++++ b/thunar/thunar-progress-dialog.c
+@@ -103,6 +103,9 @@ thunar_progress_dialog_init (ThunarProgressDialog *dialog)
+   gtk_window_set_type_hint (GTK_WINDOW (dialog), GDK_WINDOW_TYPE_HINT_DIALOG);
+   gtk_window_set_focus_on_map (GTK_WINDOW (dialog), FALSE);
+ 
++  /* mbp: for the desktop's colours (dialogs.css), as GtkDialogs have it */
++  gtk_style_context_add_class (gtk_widget_get_style_context (GTK_WIDGET (dialog)), "dialog");
++
+   g_signal_connect (dialog, "delete-event",
+                     G_CALLBACK (thunar_progress_dialog_closed), dialog);
+ 
+diff --git a/thunar/thunar-standard-view.c b/thunar/thunar-standard-view.c
+index c80dd34..92cff13 100644
+--- a/thunar/thunar-standard-view.c
++++ b/thunar/thunar-standard-view.c
+@@ -45,6 +45,7 @@
+ #include "thunar/thunar-marshal.h"
+ #include "thunar/thunar-menu.h"
+ #include "thunar/thunar-pango-extensions.h"
++#include "thunar/thunar-picker.h"
+ #include "thunar/thunar-private.h"
+ #include "thunar/thunar-properties-dialog.h"
+ #include "thunar/thunar-renamer-dialog.h"
+@@ -1894,7 +1895,7 @@ thunar_standard_view_set_loading (ThunarStandardView *standard_view,
+   /* mbp: a folder done loading with nothing selected (going back selects the
+    * folder you came from: that stays) starts with its top item selected, so
+    * the keys (j / k, Space) start from there */
+-  if (!loading && !standard_view->priv->active_search && standard_view->model != NULL
++  if (!loading && !thunar_picker_wants_folder () && !standard_view->priv->active_search && standard_view->model != NULL
+       && gtk_tree_model_iter_n_children (GTK_TREE_MODEL (standard_view->model), NULL) > 0)
+     {
+       GList *selected = (*THUNAR_STANDARD_VIEW_GET_CLASS (standard_view)->get_selected_items) (standard_view);
+diff --git a/thunar/thunar-tree-view-model.c b/thunar/thunar-tree-view-model.c
+index 76b9f29..2131881 100644
+--- a/thunar/thunar-tree-view-model.c
++++ b/thunar/thunar-tree-view-model.c
+@@ -57,6 +57,7 @@
+ #include "thunar/thunar-gio-extensions.h"
+ #include "thunar/thunar-gobject-extensions.h"
+ #include "thunar/thunar-io-jobs.h"
++#include "thunar/thunar-picker.h"
+ #include "thunar/thunar-preferences.h"
+ #include "thunar/thunar-private.h"
+ #include "thunar/thunar-simple-job.h"
+@@ -2575,6 +2576,9 @@ _thunar_tree_view_model_dir_files_added (Node       *node,
+     {
+       file = THUNAR_FILE (key);
+ 
++      if (thunar_picker_hides (file))
++        continue;
++
+       if (thunar_file_is_hidden (file) && !g_hash_table_contains (node->hidden_files, file))
+         {
+           g_hash_table_add (node->hidden_files, g_object_ref (file));
+@@ -2615,6 +2619,10 @@ _thunar_tree_view_model_dir_files_removed (Node       *node,
+             continue;
+         }
+ 
++      /* (never listed: thunar_picker_hides) */
++      if (thunar_picker_is_active () && !g_hash_table_contains (node->set, file))
++        continue;
++
+       thunar_tree_view_model_dir_remove_file (node, file);
+     }
+ 
+diff --git a/thunar/thunar-window.c b/thunar/thunar-window.c
+index 465a166..f7a1d37 100644
+--- a/thunar/thunar-window.c
++++ b/thunar/thunar-window.c
+@@ -49,6 +49,7 @@
+ #include "thunar/thunar-marshal.h"
+ #include "thunar/thunar-menu.h"
+ #include "thunar/thunar-pango-extensions.h"
++#include "thunar/thunar-picker.h"
+ #include "thunar/thunar-preferences-dialog.h"
+ #include "thunar/thunar-preferences.h"
+ #include "thunar/thunar-private.h"
+@@ -1293,9 +1294,24 @@ thunar_window_init (ThunarWindow *window)
+ 
+   window->search_query = NULL;
+   window->reset_view_type_idle_id = 0;
++
++  /* mbp: as a file chooser, the bar with its buttons */
++  thunar_picker_attach (window, GTK_GRID (window->grid));
+ }
+ 
+ 
++
++/* mbp: for thunar-picker.c */
++GtkWidget *
++thunar_window_get_view (ThunarWindow *window)
++{
++  _thunar_return_val_if_fail (THUNAR_IS_WINDOW (window), NULL);
++  return window->view;
++}
++
++
++
++
+ static void
+ thunar_window_screen_changed (GtkWidget *widget,
+                               GdkScreen *old_screen,
+@@ -1883,6 +1899,10 @@ thunar_window_delete (GtkWidget *widget,
+ 
+   _thunar_return_val_if_fail (THUNAR_IS_WINDOW (widget), FALSE);
+ 
++  /* mbp: a file chooser closes at once, its tabs not remembered */
++  if (thunar_picker_is_active ())
++    return FALSE;
++
+   if (window->is_searching == TRUE)
+     thunar_window_action_cancel_search (window);
+ 
+@@ -2343,7 +2363,8 @@ thunar_window_configure_event (GtkWidget         *widget,
+   gtk_widget_get_allocation (widget, &widget_allocation);
+ 
+   /* check if we have a new dimension here */
+-  if (widget_allocation.width != event->width || widget_allocation.height != event->height)
++  if (!thunar_picker_is_active ()
++      && (widget_allocation.width != event->width || widget_allocation.height != event->height))
+     {
+       /* drop any previous timer source */
+       if (window->save_geometry_timer_id != 0)
+@@ -3683,6 +3704,12 @@ thunar_window_action_cancel_search (ThunarWindow *window)
+   _thunar_return_val_if_fail (THUNAR_IS_LOCATION_BAR (window->location_bar), FALSE);
+   _thunar_return_val_if_fail (THUNAR_IS_WINDOW (window), FALSE);
+ 
++  if (window->is_searching == FALSE && thunar_picker_is_active ())
++    {
++      thunar_picker_cancel ();
++      return TRUE;
++    }
++
+   if (window->is_searching == FALSE)
+     return FALSE;
+ 
+@@ -5187,6 +5214,12 @@ thunar_window_update_title (ThunarWindow *window)
+ 
+   _thunar_return_if_fail (THUNAR_IS_WINDOW (window));
+ 
++  if (thunar_picker_is_active ())
++    {
++      gtk_window_set_title (GTK_WINDOW (window), thunar_picker_get_title ());
++      return;
++    }
++
+   /* get name of directory or full path */
+   g_object_get (G_OBJECT (window->preferences), "misc-window-title-style", &window_title_style, NULL);
+   if (G_UNLIKELY (window_title_style == THUNAR_WINDOW_TITLE_STYLE_FULL_PATH_WITH_THUNAR_SUFFIX || window_title_style == THUNAR_WINDOW_TITLE_STYLE_FULL_PATH_WITHOUT_THUNAR_SUFFIX))
+@@ -6142,6 +6175,8 @@ thunar_window_selection_changed (ThunarWindow *window)
+   GList   *selected_files = thunar_view_get_selected_files (THUNAR_VIEW (window->view));
+   gboolean last_image_preview_visible;
+ 
++  thunar_picker_update ();
++
+   /* butttons specific to the Trash location */
+   if (g_list_length (selected_files) > 0)
+     gtk_widget_set_sensitive (window->trash_infobar_restore_button, TRUE);
+diff --git a/thunar/thunar-window.h b/thunar/thunar-window.h
+index 8c51356..bd0f56a 100644
+--- a/thunar/thunar-window.h
++++ b/thunar/thunar-window.h
+@@ -160,6 +160,8 @@ void
+ thunar_window_append_menu_item (ThunarWindow      *window,
+                                 GtkMenuShell      *menu,
+                                 ThunarWindowAction action);
++GtkWidget *
++thunar_window_get_view (ThunarWindow *window);
+ ThunarActionManager *
+ thunar_window_get_action_manager (ThunarWindow *window);
+ void

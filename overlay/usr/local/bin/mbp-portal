@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""Programs' "Open file" and "Save as" windows are Thunar.
+
+The file chooser of xdg-desktop-portal (mbp.portal, chosen in
+/etc/xdg/xdg-desktop-portal/*-portals.conf): D-Bus starts this when a program
+asks for a file. It starts a Thunar of its own for each request, with
+THUNAR_PICKER naming a file that says what to choose (pkgbuilds/thunar-mbp,
+picker.patch), and passes on the answer. With a Thunar that can't (Arch's own),
+GTK's file chooser answers instead. Ends by itself a minute after the last one."""
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+
+import gi
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib
+
+NAME = "org.freedesktop.impl.portal.desktop.mbp"
+GTK = "org.freedesktop.impl.portal.desktop.gtk"
+PATH = "/org/freedesktop/portal/desktop"
+IFACE = "org.freedesktop.impl.portal.FileChooser"
+THUNAR = os.environ.get("MBP_PORTAL_THUNAR", "/usr/bin/thunar")
+LAST = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "mbp", "last-folder")
+IDLE = 60
+DONE, CANCELLED, FAILED = 0, 1, 2
+
+_METHOD = """<method name="{}"><arg type="o" direction="in"/><arg type="s" direction="in"/>
+<arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="a{{sv}}" direction="in"/>
+<arg type="u" direction="out"/><arg type="a{{sv}}" direction="out"/></method>"""
+CHOOSER = Gio.DBusNodeInfo.new_for_xml(
+    f'<node><interface name="{IFACE}">{"".join(map(_METHOD.format, ("OpenFile", "SaveFile", "SaveFiles")))}'
+    "</interface></node>").interfaces[0]
+REQUEST = Gio.DBusNodeInfo.new_for_xml(
+    '<node><interface name="org.freedesktop.impl.portal.Request"><method name="Close"/></interface></node>').interfaces[0]
+
+loop = GLib.MainLoop()
+running = 0
+idle = 0
+
+
+def busy(change):
+    """Counts the open windows; the last one's closing starts the clock."""
+    global running, idle
+    running += change
+    if idle:
+        GLib.source_remove(idle)
+        idle = 0
+    if not running:
+        idle = GLib.timeout_add_seconds(IDLE, loop.quit)
+
+
+def thunar_picks():
+    """Whether the installed Thunar has our picker."""
+    try:
+        with open(THUNAR, "rb") as f:
+            return b"THUNAR_PICKER" in f.read()
+    except OSError:
+        return False
+
+
+def text(raw):
+    """A path in a portal's options: bytes, ending in a zero."""
+    return os.fsdecode(bytes(raw).rstrip(b"\0"))
+
+
+def last_folder():
+    try:
+        with open(LAST) as f:
+            return f.read().rstrip("\n")
+    except OSError:
+        return ""
+
+
+def remember(folder):
+    try:
+        os.makedirs(os.path.dirname(LAST), exist_ok=True)
+        with open(LAST, "w") as f:
+            f.write(folder + "\n")
+    except (OSError, UnicodeError):
+        pass
+
+
+def request_file(method, parent, title, options, result):
+    """What the picker reads (thunar-picker.c). Returns it, and the file types as they came."""
+    key = GLib.KeyFile()
+    folder_only = method == "SaveFiles" or bool(options.get("directory"))
+    mode = "folder" if folder_only else "save" if method == "SaveFile" else "open"
+    folder = text(options["current_folder"]) if options.get("current_folder") else ""
+    name = options.get("current_name") or ""
+    if options.get("current_file"):
+        folder, name = os.path.split(text(options["current_file"]))
+    for k, value in (("mode", mode), ("title", title), ("accept", options.get("accept_label") or ""),
+                     ("folder", folder or last_folder()), ("name", name), ("result", result),
+                     ("parent", parent[len("wayland:"):] if parent.startswith("wayland:") else "")):
+        key.set_string("Picker", k, value.encode("utf-8", "replace").decode())
+    key.set_boolean("Picker", "multiple", method == "OpenFile" and bool(options.get("multiple")))
+
+    filters = list(options.get("filters") or [])
+    current = options.get("current_filter")
+    if current and current not in filters:
+        filters.insert(0, current)
+    key.set_integer("Picker", "filter", filters.index(current) if current else 0)
+    for n, (label, rules) in enumerate(filters):
+        key.set_string(f"Filter {n}", "name", label)
+        key.set_string_list(f"Filter {n}", "globs", [r for kind, r in rules if kind == 0])
+        key.set_string_list(f"Filter {n}", "mimes", [r for kind, r in rules if kind == 1])
+    for n, (ident, label, values, value) in enumerate(options.get("choices") or []):
+        key.set_string(f"Choice {n}", "id", ident)
+        key.set_string(f"Choice {n}", "label", label)
+        key.set_string(f"Choice {n}", "value", value)
+        if values:
+            key.set_string_list(f"Choice {n}", "ids", [v[0] for v in values])
+            key.set_string_list(f"Choice {n}", "labels", [v[1] for v in values])
+    return key, filters
+
+
+def free_name(folder, name):
+    """name, or "name (1)"..., whichever isn't there yet."""
+    stem, ext = os.path.splitext(name)
+    n, path = 0, os.path.join(folder, name)
+    while os.path.lexists(path):
+        n += 1
+        path = os.path.join(folder, f"{stem} ({n}){ext}")
+    return path
+
+
+def answer(method, options, filters, result):
+    """(response, results) from what the picker wrote; nothing written: cancelled."""
+    key = GLib.KeyFile()
+    try:
+        key.load_from_file(result, GLib.KeyFileFlags.NONE)
+        uris = list(key.get_string_list("Answer", "uris"))
+    except GLib.Error:
+        return CANCELLED, {}
+    if not uris:
+        return CANCELLED, {}
+    try:
+        first = GLib.filename_from_uri(uris[0])[0]
+        remember(first if method == "SaveFiles" or options.get("directory") else os.path.dirname(first))
+    except GLib.Error:
+        first = ""
+    if method == "SaveFiles":
+        if not first:
+            return FAILED, {}
+        uris = [GLib.filename_to_uri(free_name(first, os.path.basename(text(f)))) for f in options.get("files") or []]
+    results = {"uris": GLib.Variant("as", uris)}
+    if method == "OpenFile":
+        results["writable"] = GLib.Variant("b", True)
+    if filters and method != "SaveFiles":
+        chosen = filters[key.get_integer("Answer", "filter")]
+        results["current_filter"] = GLib.Variant("(sa(us))", chosen)
+    if options.get("choices"):
+        results["choices"] = GLib.Variant("a(ss)", [(c[0], key.get_string("Choices", c[0])) for c in options["choices"]])
+    return DONE, results
+
+
+def ask_gtk(bus, method, parameters, invocation):
+    """GTK's file chooser, for want of ours."""
+    handle = parameters.unpack()[0]
+
+    def close(_bus, _sender, _path, _iface, _method, _parameters, call):
+        bus.call(GTK, handle, "org.freedesktop.impl.portal.Request", "Close", None, None,
+                 Gio.DBusCallFlags.NONE, -1, None, None)
+        call.return_value(None)
+    closer = bus.register_object(handle, REQUEST, close, None, None)
+
+    def done(bus, res):
+        bus.unregister_object(closer)
+        try:
+            invocation.return_value(bus.call_finish(res))
+        except GLib.Error as e:
+            invocation.return_gerror(e)
+        busy(-1)
+    busy(1)
+    bus.call(GTK, PATH, IFACE, method, parameters, GLib.VariantType("(ua{sv})"),
+             Gio.DBusCallFlags.NONE, GLib.MAXINT32, None, done)
+
+
+def called(bus, _sender, _path, _iface, method, parameters, invocation):
+    if not thunar_picks():
+        ask_gtk(bus, method, parameters, invocation)
+        return
+    handle, _app, parent, title, options = parameters.unpack()
+    folder = tempfile.mkdtemp(prefix="mbp-portal-", dir=os.environ.get("XDG_RUNTIME_DIR"))
+    request, result = os.path.join(folder, "request"), os.path.join(folder, "answer")
+    try:
+        key, filters = request_file(method, parent, title, options, result)
+        key.save_to_file(request)
+        picker = subprocess.Popen([THUNAR], env={**os.environ, "THUNAR_PICKER": request}, stdin=subprocess.DEVNULL)
+    except (OSError, GLib.Error) as e:
+        print(f"mbp-portal: {e}", file=sys.stderr)
+        shutil.rmtree(folder, ignore_errors=True)
+        ask_gtk(bus, method, parameters, invocation)
+        return
+    busy(1)
+
+    # the program may take its question back
+    closer = 0
+
+    def close(_bus, _sender, _path, _iface, _method, _parameters, call):
+        picker.send_signal(signal.SIGTERM)
+        call.return_value(None)
+    try:
+        closer = bus.register_object(handle, REQUEST, close, None, None)
+    except (GLib.Error, TypeError) as e:
+        print(f"mbp-portal: {e}", file=sys.stderr)
+
+    replied = False
+
+    def reply():
+        nonlocal replied
+        if replied:
+            return
+        replied = True
+        try:
+            response, results = answer(method, options, filters, result)
+        except Exception as e:                       # the program must get an answer
+            print(f"mbp-portal: {e!r}", file=sys.stderr)
+            response, results = FAILED, {}
+        invocation.return_value(GLib.Variant("(ua{sv})", (response, results)))
+        if closer:
+            bus.unregister_object(closer)
+
+    # Answered when it's written: that Thunar may still be copying something
+    def watch():
+        if not replied and os.path.exists(result):
+            reply()
+        return GLib.SOURCE_REMOVE if replied else GLib.SOURCE_CONTINUE
+
+    def ended(_pid, _status):
+        reply()
+        shutil.rmtree(folder, ignore_errors=True)
+        busy(-1)
+    GLib.timeout_add(100, watch)
+    GLib.child_watch_add(GLib.PRIORITY_DEFAULT, picker.pid, ended)
+
+
+def main():
+    def acquired(bus, _name):
+        bus.register_object(PATH, CHOOSER, called, None, None)
+
+    def lost(_bus, _name):
+        loop.quit()
+    Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.NONE, acquired, None, lost)
+    busy(0)
+    loop.run()
+
+
+main()

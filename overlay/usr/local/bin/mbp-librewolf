@@ -26,6 +26,8 @@ PREFS = {
     "sidebar.verticalTabs": True,
     "sidebar.visibility": "hide-sidebar",
     "sidebar.position_start": False,
+    # Its "Open file" and "Save as" windows are the desktop's: Thunar (mbp-portal)
+    "widget.use-xdg-desktop-portal.file-picker": 1,
 }
 
 

@@ -682,7 +682,9 @@ def sway_conf(v):
     lines += [f"seat * xcursor_theme {pointer_theme(v)} {POINTER_SIZE}",
               f"seat * hide_cursor {int(v['HIDE_CURSOR_SEC']) * 1000}",
               f"seat * hide_cursor when-typing {'enable' if on(v, 'HIDE_CURSOR_TYPING') else 'disable'}",
-              'for_window [app_id="^mbp-processes$"] floating enable, resize set 680 420, move position center']
+              'for_window [app_id="^mbp-processes$"] floating enable, resize set 680 420, move position center',
+              # programs' file choosers: Thunar (mbp-portal)
+              'for_window [app_id="^mbp-picker$"] floating enable, resize set 960 620, move position center']
     if on(v, "SWIPE_WORKSPACES"):
         lines += ["bindgesture swipe:3:left exec sway-workspace-next",
                   "bindgesture swipe:3:right workspace prev_on_output"]
@@ -826,7 +828,11 @@ def mango_conf(v):
               f"cursor_hide_on_keypress={1 if on(v, 'HIDE_CURSOR_TYPING') else 0}",
               # "Quit a stuck program": above everything, a stuck fullscreen window
               # too. (Here, not in config.conf, so that an edited one gets it.)
-              "window_rule=is_floating:1,is_overlay:1,width:680,height:420,app_id:^mbp-processes$"]
+              "window_rule=is_floating:1,is_overlay:1,width:680,height:420,app_id:^mbp-processes$",
+              # Programs' file choosers: Thunar (mbp-portal)
+              "window_rule=is_floating:1,width:960,height:620,app_id:^mbp-picker$",
+              # and Qt programs ask the portal for one too, not Qt's own
+              "env=QT_QPA_PLATFORMTHEME,xdgdesktopportal"]
     if on(v, "SWIPE_WORKSPACES"):
         lines += ["gesturebind=none,left,3,viewtoright_have_client",
                   "gesturebind=none,right,3,viewtoleft_have_client"]
@@ -1314,14 +1320,82 @@ menu > arrow {{ background-color: alpha(#{bg}, {op}); color: #{fg}; border-color
 """
 
 
-GTK3_IMPORTS = (("thunar.css", "Thunar in the desktop's colours"),
+def dialogs_css(v):
+    """GTK 3's dialogs, whichever program's, in the desktop's colours: the
+    password prompt (polkit-gnome), file choosers, questions and errors, Thunar's
+    copying window (our Thunar gives it the dialog class) and the bar at the
+    bottom of Thunar as a file chooser. Solid, as not every dialog can be seen
+    through; square corners."""
+    t, (acc, acc_text) = theme(v), accent(v)
+    bg, fg = t["background"], t["foreground"]
+    raised, line, dim, red = t["raised"], t["line"], t["dim"], t["colours"][1]
+    select = mix(bg, fg, 0.3)
+    dialogs = ("dialog", "messagedialog", "window.dialog")
+
+    def each(*parts, scopes=(*dialogs, ".picker-bar")):
+        """The parts, in every kind of dialog"""
+        return ",\n".join(", ".join(f"{d} {p}" for p in parts) for d in scopes)
+    return f"""/* {HEADER} */
+{", ".join(dialogs)}, {", ".join(d + ".background" for d in dialogs)} {{ background-color: #{bg}; color: #{fg}; }}
+{each(".dialog-vbox", ".dialog-action-box", "scrolledwindow", "viewport", "stack", "notebook", "notebook > stack",
+      "filechooser", "placessidebar", "placessidebar list", "actionbar", "actionbar > revealer > box",
+      "toolbar", ".sidebar", "frame", "list", "expander")} {{
+    background-color: transparent; background-image: none; color: #{fg};
+}}
+{each("label", "checkbutton", "radiobutton")} {{ color: #{fg}; }}
+{each("label:disabled", ".dim-label", "placessidebar row image")} {{ color: #{dim}; }}
+{each("headerbar", ".titlebar")} {{
+    background: #{bg}; color: #{fg}; border-color: #{line}; border-radius: 0; box-shadow: none;
+}}
+{each("button")} {{
+    background: #{raised}; color: #{fg}; border: 1px solid #{line}; border-radius: 0;
+    box-shadow: none; text-shadow: none; -gtk-icon-shadow: none;
+}}
+{each("button:hover", "button:checked")} {{ background: #{mix(bg, fg, 0.22)}; }}
+{each("button:focus", "button.default")} {{ border-color: #{acc}; }}
+{each("button:disabled", "button:disabled label")} {{ background: none; color: #{dim}; }}
+{each("button.suggested-action:not(:disabled)")} {{ background: #{acc}; color: #{acc_text}; border-color: #{acc}; }}
+{each("button.suggested-action:not(:disabled) label")} {{ color: #{acc_text}; }}
+{each("button.destructive-action:not(:disabled)")} {{ background: #{red}; color: #{text_on(red)}; border-color: #{red}; }}
+{each("button.destructive-action:not(:disabled) label")} {{ color: #{text_on(red)}; }}
+{each("button.flat", "placessidebar button", "headerbar button.titlebutton")} {{ background: none; border-color: transparent; }}
+{each("entry", "spinbutton", "textview", "textview text")} {{
+    background-color: #{raised}; background-image: none; color: #{fg}; caret-color: #{fg};
+    border-color: #{line}; border-radius: 0; box-shadow: none;
+}}
+{each("entry:focus")} {{ border-color: #{acc}; }}
+{each("entry image")} {{ color: #{dim}; }}
+{each("selection")} {{ background-color: #{select}; color: #{fg}; }}
+{each("check", "radio")} {{ background: #{raised}; color: #{fg}; border-color: #{dim}; box-shadow: none; }}
+{each("check:checked", "radio:checked", "check:indeterminate")} {{ background: #{acc}; color: #{acc_text}; border-color: #{acc}; }}
+{each(".view", "treeview.view", "iconview")} {{ background-color: #{bg}; color: #{fg}; }}
+{each(".view:hover", "row:hover")} {{ background-color: #{raised}; }}
+{each(".view:selected", "treeview.view:selected", "row:selected")} {{ background-color: #{select}; color: #{fg}; }}
+{each("treeview.view header button")} {{ background: none; color: #{dim}; border-color: #{line}; }}
+{each("notebook > header")} {{ background: none; border-color: #{line}; }}
+{each("notebook > header tab")} {{ color: #{dim}; }}
+{each("notebook > header tab:checked")} {{ color: #{fg}; box-shadow: inset 0 -2px #{acc}; }}
+{each("progressbar > trough", "scale > trough")} {{ background: #{line}; border: none; border-radius: 0; }}
+{each("progressbar > trough > progress", "scale > trough > highlight")} {{ background: #{acc}; border: none; border-radius: 0; }}
+{each("separator", "paned > separator")} {{ background: #{line}; }}
+{each("frame > border")} {{ border-color: #{line}; }}
+{each("popover", "popover.background")} {{
+    background: #{bg}; color: #{fg}; border: 1px solid #{line}; border-radius: 0; box-shadow: none;
+}}
+{each("scrollbar", "scrollbar trough")} {{ background: none; border: none; }}
+{each("scrollbar slider")} {{ background-color: #{dim}; }}
+"""
+
+
+GTK3_IMPORTS = (("dialogs.css", "Dialogs in the desktop's colours"),
+                ("thunar.css", "Thunar in the desktop's colours"),
                 ("mousepad.css", "Mousepad in the desktop's colours"),
                 ("menus.css", "Right-click menus in the desktop's colours"),
                 ("vim-keys.css", "Vim-style keys in Thunar and Mousepad"))
 
 
 def gtk_css_import():
-    """~/.config/gtk-3.0/gtk.css imports Thunar's, Mousepad's and the menus' styles and the keys (kept:
+    """~/.config/gtk-3.0/gtk.css imports the dialogs', Thunar's, Mousepad's and the menus' styles and the keys (kept:
     whatever else is there)."""
     path = os.path.join(os.environ.get("XDG_CONFIG_HOME", os.path.join(HOME, ".config")), "gtk-3.0", "gtk.css")
     try:
@@ -1621,7 +1695,7 @@ def generate(v=None):
                        ("fuzzel-colours.ini", fuzzel_colours(v)), ("osd.css", osd_css(v)), ("wob.ini", wob_ini(v)),
                        ("launcher.css", launcher_css(v)),
                        ("thunar.css", thunar_css(v)), ("mousepad.css", mousepad_css(v)), ("preview.css", preview_css(v)),
-                       ("menus.css", menus_css(v)), ("vim-keys.css", vim_keys_css(v)),
+                       ("menus.css", menus_css(v)), ("dialogs.css", dialogs_css(v)), ("vim-keys.css", vim_keys_css(v)),
                        *((("sway-binds.conf", sc.sway_binds()), ("mango-binds.conf", sc.mango_binds()))
                          if (sc := shortcuts_module()) else ())):
         path = os.path.join(GENERATED, name)

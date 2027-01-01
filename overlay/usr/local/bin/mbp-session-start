@@ -7,7 +7,8 @@ bg() { "$@" >/dev/null 2>&1 & }
 # User services (Tether, portals) need the Wayland session's environment.
 systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE \
     SWAYSOCK 2>/dev/null
-dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP 2>/dev/null
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP \
+    ${QT_QPA_PLATFORMTHEME:+QT_QPA_PLATFORMTHEME} 2>/dev/null
 systemctl --user restart tether.service 2>/dev/null
 
 # Brightness at login, from the desktop settings ("keep" leaves it alone)
