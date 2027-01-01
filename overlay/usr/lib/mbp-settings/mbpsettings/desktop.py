@@ -79,7 +79,8 @@ def appearance(win, conf):
                    "Applications, the bar, menus, notifications, the lock screen and the app launcher"))
     g.add(font_row(conf, "TERMINAL_FONT", "Terminal font", "New terminals; monospaced fonts only",
                    monospace=True))
-    g.add(theme_row(win, conf))
+    for row in theme_rows(win, conf):
+        g.add(row)
     g.add(accent_row(win, conf))
     g.add(colour_row(conf, "BG_COLOUR", "background", "Background colour",
                      "The terminal, the bar and menus"))
@@ -127,6 +128,10 @@ def wallpaper(win, conf):
     g = group(p, "Wallpaper")
     g.add(wallpaper_folders_row(win, conf))
     g.add(wallpaper_chooser(win, conf))
+    p.add_css_class("wallpaper-page")
+    drop = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)      # anywhere on the page
+    drop.connect("drop", lambda t, files, x, y: add_wallpapers(win, conf, [f.get_path() for f in files.get_files()]))
+    p.add_controller(drop)
     g.add(switch_row(conf, "LOCK_BLUR", "Blur it on the lock screen",
                      "A blurred copy behind the clock; off: the wallpaper, dimmed"))
     return p
@@ -149,19 +154,20 @@ def theme_list(conf):
                       for n in conf.spec("COLOUR_THEME").get("choices") or ["gruvbox"]]
 
 
-def theme_row(win, conf):
-    """Terminal colours, accent and wallpaper at once, as Mod+T does (mbp-conf theme);
-    a theme made from a picture (mbp-conf theme-from), or one deleted."""
+def theme_rows(win, conf):
+    """Terminal colours, accent and wallpaper at once, as Mod+T does (mbp-conf theme),
+    or a theme made from a picture (mbp-conf theme-from); below it, the themes made
+    so, each with a button that deletes it (mbp-conf theme-remove)."""
     row = Adw.ComboRow(title="Theme")
     row.set_subtitle("Terminal colours, accent colour and wallpaper together (also ⌘T); "
                      "or make one from a picture")
-    names, busy = [], []
+    mine = Adw.ExpanderRow(title="Your themes")
+    names, busy, mine_rows = [], [], []
 
     def show(name):
         busy.append(1)
         if name in names and row.get_selected() != names.index(name):
             row.set_selected(names.index(name))
-        remove.set_visible(os.path.exists(os.path.join(PICTURE_THEMES, name + ".json")))
         busy.pop()
 
     def fill():
@@ -171,10 +177,26 @@ def theme_row(win, conf):
         row.set_model(Gtk.StringList.new([label for _, label in themes]))
         show(conf.get("COLOUR_THEME", "gruvbox"))
         busy.pop()
+        for r in mine_rows:
+            mine.remove(r)
+        mine_rows.clear()
+        for name, label in themes:
+            if os.path.exists(os.path.join(PICTURE_THEMES, name + ".json")):
+                r = action_row(label)
+                r.add_suffix(button(icon="user-trash-symbolic", tooltip="Delete this theme",
+                                    on_click=lambda n=name, l=label: delete(n, l)))
+                mine.add_row(r)
+                mine_rows.append(r)
+        mine.set_subtitle(f"{len(mine_rows)} made from pictures; open to delete them")
+        mine.set_visible(bool(mine_rows))
+
+    def working(on):
+        row.set_sensitive(not on)
+        mine.set_sensitive(not on)
 
     def finished(message, failed):
         def done(result):
-            row.set_sensitive(True)
+            working(False)
             if result.returncode != 0:
                 win.toast(result.stderr.strip().removeprefix("mbp-conf: ") or failed)
             else:
@@ -212,25 +234,22 @@ def theme_row(win, conf):
             except GLib.Error:
                 return
             if path:
-                row.set_sensitive(False)
+                working(True)
                 run_async(["mbp-conf", "theme-from", path],
                           finished("Theme made from the picture; new terminals use its colours",
                                    "Couldn't make a theme from that picture"))
         dialog.open(win, None, chosen)
 
-    def delete():
-        name = conf.get("COLOUR_THEME")
-        row.set_sensitive(False)
+    def delete(name, label):
+        working(True)
         run_async(["mbp-conf", "theme-remove", name],
-                  finished("Theme deleted", "Couldn't delete the theme"))
+                  finished(f"{label} deleted", "Couldn't delete the theme"))
 
-    remove = button(icon="user-trash-symbolic", tooltip="Delete this theme made from a picture", on_click=delete)
-    row.add_suffix(remove)
     row.add_suffix(button(icon="insert-image-symbolic", tooltip="Make a theme from a picture…", on_click=make))
     fill()
     row.connect("notify::selected", changed)
     conf.on_change("COLOUR_THEME", show)
-    return row
+    return row, mine
 
 
 def colours_in_use():
@@ -374,12 +393,41 @@ IMAGE_EXT = (".jpg", ".jpeg", ".png", ".webp")
 MAX_WALLPAPERS = 120
 
 
-def wallpaper_dirs(conf):
+def path_list(conf, key):
     try:
-        dirs = json.loads(conf.get("WALLPAPER_DIRS", "[]"))
+        paths = json.loads(conf.get(key, "[]"))
     except ValueError:
-        dirs = []
-    return [d for d in dirs if isinstance(d, str)]
+        paths = []
+    return [p for p in paths if isinstance(p, str)]
+
+
+def wallpaper_dirs(conf):
+    return path_list(conf, "WALLPAPER_DIRS")
+
+
+def add_wallpapers(win, conf, paths):
+    """Pictures chosen or dropped: remembered (WALLPAPER_PICTURES) unless a folder
+    shows them already; a single one becomes the wallpaper. Dropped folders join
+    the folders."""
+    paths = [p for p in paths if p]                # None: not a local file
+    folders = [p for p in paths if os.path.isdir(p)]
+    pictures = [p for p in paths if p not in folders and p.lower().endswith(IMAGE_EXT)]
+    if not folders and not pictures:
+        win.toast("Only pictures on this computer (JPEG, PNG, WebP) and folders can be added")
+        return False
+    dirs = wallpaper_dirs(conf)
+    new_dirs = [d for d in folders if d not in dirs]
+    if new_dirs and not conf.set("WALLPAPER_DIRS", json.dumps(dirs + new_dirs), apply=False):
+        return False
+    known = path_list(conf, "WALLPAPER_PICTURES")
+    shown = wallpapers(dirs + new_dirs)
+    new = [p for p in dict.fromkeys(pictures) if p not in known and p not in shown]
+    if new and not conf.set("WALLPAPER_PICTURES", json.dumps(new + known), apply=False):
+        return False
+    if len(paths) == 1 and pictures:
+        return conf.set("WALLPAPER", pictures[0])
+    win.toast("Added; click a picture to use it" if new or new_dirs else "Those are here already")
+    return True
 
 
 def wallpapers(dirs):
@@ -451,12 +499,20 @@ def wallpaper_folders_row(win, conf):
     return row
 
 
-def thumbnail(path):
+def thumbnail(path, forget=None):
+    """A picture to click; with forget, a button in its corner that calls it."""
     pic = Gtk.Picture.new_for_filename(path)
     pic.set_content_fit(Gtk.ContentFit.COVER)
     pic.set_size_request(150, 94)
     pic.set_tooltip_text(tilde(path))
-    child = Gtk.FlowBoxChild(child=pic)
+    overlay = Gtk.Overlay(child=pic)
+    if forget:
+        remove = button(icon="window-close-symbolic", tooltip="Remove from this list (the file stays)",
+                        css=("osd", "forget"), on_click=forget)
+        remove.set_halign(Gtk.Align.END)
+        remove.set_valign(Gtk.Align.START)
+        overlay.add_overlay(remove)
+    child = Gtk.FlowBoxChild(child=overlay)
     child.path = path
     return child
 
@@ -466,28 +522,36 @@ def wallpaper_chooser(win, conf):
     flow = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.SINGLE, max_children_per_line=4,
                        min_children_per_line=2, column_spacing=8, row_spacing=8, homogeneous=True)
     flow.add_css_class("wallpapers")
-    empty = Gtk.Label(label="No pictures in these folders. Add a folder above, or choose an image.",
+    empty = Gtk.Label(label="No pictures in these folders. Add a folder above, choose an image, or drop some here.",
                       wrap=True, xalign=0)
     empty.add_css_class("dim-label")
     more = Gtk.Label(xalign=0, wrap=True)
     more.add_css_class("dim-label")
     more.add_css_class("caption")
 
+    def forget(path):
+        conf.set("WALLPAPER_PICTURES", json.dumps([p for p in path_list(conf, "WALLPAPER_PICTURES") if p != path]),
+                 apply=False)
+
     def fill(*_):
         flow.remove_all()
         current = conf.get("WALLPAPER")
         dirs = wallpaper_dirs(conf)
-        paths = wallpapers(dirs)
+        found = wallpapers(dirs)
+        # The ones added by hand first; one that is missing (a drive not plugged
+        # in) is hidden, not forgotten
+        added = [p for p in path_list(conf, "WALLPAPER_PICTURES") if os.path.exists(p)]
+        paths = list(dict.fromkeys(added + found))
         if current and current not in paths and os.path.exists(current):
             paths.insert(0, current)
         for path in paths:
-            child = thumbnail(path)
+            child = thumbnail(path, (lambda p=path: forget(p)) if path in added else None)
             flow.append(child)
             if path == current:
                 flow.select_child(child)
         empty.set_visible(not paths)
-        more.set_visible(len(paths) >= MAX_WALLPAPERS)
-        more.set_label(f"Showing the first {MAX_WALLPAPERS}; choose a smaller folder to see the rest.")
+        more.set_visible(len(found) >= MAX_WALLPAPERS)
+        more.set_label(f"Showing the first {MAX_WALLPAPERS} from the folders; choose a smaller folder to see the rest.")
 
     def select_current(path):
         child = flow.get_first_child()
@@ -500,6 +564,7 @@ def wallpaper_chooser(win, conf):
 
     flow.connect("child-activated", lambda f, c: conf.set("WALLPAPER", c.path))
     conf.on_change("WALLPAPER_DIRS", fill)
+    conf.on_change("WALLPAPER_PICTURES", fill)
     conf.on_change("WALLPAPER", select_current)
     box.append(flow)
     box.append(empty)
@@ -521,9 +586,13 @@ def wallpaper_chooser(win, conf):
             except GLib.Error:
                 return
             if f and f.get_path():
-                conf.set("WALLPAPER", f.get_path())
+                add_wallpapers(win, conf, [f.get_path()])
         dialog.open(win, None, done)
+    hint = Gtk.Label(label="Or drop pictures and folders anywhere on this page.", xalign=0, wrap=True)
+    hint.add_css_class("dim-label")
+    hint.add_css_class("caption")
     box.append(button("Choose an image…", css=(), on_click=choose))
+    box.append(hint)
     box.set_margin_top(6)
     box.set_margin_bottom(6)
     fill()

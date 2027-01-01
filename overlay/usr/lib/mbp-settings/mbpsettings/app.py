@@ -40,6 +40,8 @@ button.accent-swatch { min-width: 22px; min-height: 22px; padding: 0; border: 2p
 button.accent-swatch:checked { border-color: @window_fg_color; }
 .wallpapers flowboxchild { padding: 2px; border: 2px solid transparent; }
 .wallpapers flowboxchild:selected { border-color: @accent_bg_color; background: none; }
+.wallpapers button.forget { min-width: 22px; min-height: 22px; padding: 0; margin: 4px; }
+.wallpaper-page:drop(active) { box-shadow: inset 0 0 0 2px @accent_bg_color; }
 """
 
 

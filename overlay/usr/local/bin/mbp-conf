@@ -140,6 +140,8 @@ SCHEMA = [
      "An image file."),
     ("WALLPAPER_DIRS", "Look & behaviour", "Wallpaper folders", "json", '["/usr/share/backgrounds/mbp"]', None,
      "Folders whose pictures Settings offers as wallpapers (a JSON list of paths)."),
+    ("WALLPAPER_PICTURES", "Look & behaviour", "Added wallpapers", "json", "[]", None,
+     "Pictures added by hand in Settings, offered beside the folders' (a JSON list of paths)."),
     ("DEFAULT_LAYOUT", "Look & behaviour", "New workspaces open", "choice", "tabbed", ["tabbed", "tiled", "scrolling", "floating"],   # Mango: scrolling (load())
      "Mod+C and Mod+Shift+C still switch each workspace. Scrolling is Mango's; elsewhere it's tiled."),
     ("LAYOUT_MENU", "Look & behaviour", "Layouts in the menu", "text", "scrolling,floating",
@@ -250,7 +252,17 @@ def load():
     # get Go Mono
     if "FONT" in seen and "TERMINAL_FONT" not in seen:
         values["TERMINAL_FONT"] = "JetBrains Mono"
+    # Settings saved before Added wallpapers: a picture chosen by hand then (from
+    # none of the folders, nor a theme's) is remembered too
+    if "WALLPAPER" in seen and "WALLPAPER_PICTURES" not in seen:
+        wall = values["WALLPAPER"]
+        known = [WALLPAPERS, USER_THEMES] + [os.path.expanduser(d) for d in json.loads(values["WALLPAPER_DIRS"])]
+        if os.path.dirname(wall) not in [d.rstrip("/") for d in known]:
+            values["WALLPAPER_PICTURES"] = json.dumps([wall])
     return values
+
+
+PATH_LISTS = ("WALLPAPER_DIRS", "WALLPAPER_PICTURES")
 
 
 def validate(key, value):
@@ -272,13 +284,13 @@ def validate(key, value):
     if kind == "json":
         try:
             parsed = json.loads(value)
-            if key == "WALLPAPER_DIRS":
+            if key in PATH_LISTS:
                 if not (isinstance(parsed, list) and all(isinstance(d, str) and d for d in parsed)):
                     raise ValueError
             elif not isinstance(parsed, dict):
                 raise ValueError
         except ValueError:
-            return f"{label}: a JSON list of folders" if key == "WALLPAPER_DIRS" else f"{label}: a JSON object"
+            return f"{label}: a JSON list of paths" if key in PATH_LISTS else f"{label}: a JSON object"
     return None
 
 
@@ -1892,12 +1904,15 @@ def theme_from(path, label=None):
 
 def theme_remove(name):
     """Delete a theme made from a picture, and its copy of the picture; if it is
-    in use, the default theme takes its place."""
+    in use, the default theme takes its place. If only the picture is in use, as
+    the wallpaper beside another theme, it stays."""
     if name in BUILT_IN or name not in THEMES:
         sys.exit(f"mbp-conf: no theme made from a picture called {name!r}")
-    current = load()["COLOUR_THEME"] == name
+    v = load()
+    current = v["COLOUR_THEME"] == name
     for path in glob.glob(os.path.join(USER_THEMES, glob.escape(name) + ".*")):
-        os.remove(path)
+        if current or path != v["WALLPAPER"]:
+            os.remove(path)
     del THEMES[name]
     if current:
         switch_theme(BY_KEY["COLOUR_THEME"][4])
