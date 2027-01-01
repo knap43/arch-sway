@@ -24,17 +24,25 @@ index d8da7d5..a14f2b1 100644
  	bool is_surface_hidden;
  	/* last subsurface-tree clip installed for a native Wayland client */
 diff --git a/src/animation/client.c b/src/animation/client.c
-index 8937191..5100a56 100644
+index 8937191..84c16dc 100644
 --- a/src/animation/client.c
 +++ b/src/animation/client.c
-@@ -39,6 +39,17 @@ static int32_t client_close_animation_type(const Client *c) {
+@@ -39,6 +39,25 @@ static int32_t client_close_animation_type(const Client *c) {
  			   : config.animation_type_close;
  }
  
 +/* mbp: the collapse animation: a window opens from a line across its middle, its
 + * top and bottom borders moving apart, and closes with them meeting there. What
-+ * is in the window stays where it is, and is uncovered or covered by them.
++ * is in the window stays where it is, and is uncovered or covered by them. The
++ * line they close to then draws in from its sides. All of it in 4/5 of the time
++ * the other kinds take, the sides having the last 2/5 of a closing.
 + * While one opens: how far its top border still is from its place. */
++#define COLLAPSE_SIDES_FROM 0.6
++
++static uint32_t collapse_duration(uint32_t duration) {
++	return duration * 4 / 5;
++}
++
 +static int32_t client_collapse_offset(const Client *c) {
 +	if (!c->animation.running || c->animation.action != OPEN || c->swallowing ||
 +		client_open_animation_type(c) != ANIM_TYPE_COLLAPSE)
@@ -45,7 +53,7 @@ index 8937191..5100a56 100644
  static bool client_no_radius_active(const Client *c) {
  	if (!c || !c->mon)
  		return false;
-@@ -192,6 +203,14 @@ void set_client_open_animation(Client *c, struct wlr_box geo) {
+@@ -192,6 +211,14 @@ void set_client_open_animation(Client *c, struct wlr_box geo) {
  		c->animainit_geom.x = geo.x;
  		c->animainit_geom.y = geo.y;
  		return;
@@ -60,7 +68,7 @@ index 8937191..5100a56 100644
  	} else if (type == ANIM_TYPE_ZOOM) {
  		c->animainit_geom.width = geo.width * config.zoom_initial_ratio;
  		c->animainit_geom.height = geo.height * config.zoom_initial_ratio;
-@@ -842,7 +861,8 @@ void client_draw_border(Client *c, struct ivec2 offsets) {
+@@ -842,7 +869,8 @@ void client_draw_border(Client *c, struct ivec2 offsets) {
  		.corners = current_corner_location,
  	};
  
@@ -70,7 +78,7 @@ index 8937191..5100a56 100644
  	wlr_scene_rect_set_size(c->border, rect_width, rect_height);
  	wlr_scene_node_set_position(&c->border->node, rect_x, rect_y);
  	wlr_scene_rect_set_corner_radii(c->border, current_corner_location);
-@@ -1276,6 +1296,8 @@ void client_set_clip(Client *c, float factor) {
+@@ -1276,6 +1304,8 @@ void client_set_clip(Client *c, float factor) {
  		clip_box.x = 0;
  		clip_box.y = 0;
  	}
@@ -79,7 +87,7 @@ index 8937191..5100a56 100644
  
  	surface_clip_offset = clip_to_hide(c, &clip_box, offsets);
  
-@@ -1334,7 +1356,8 @@ void client_set_clip(Client *c, float factor) {
+@@ -1334,7 +1364,8 @@ void client_set_clip(Client *c, float factor) {
  	buffer_data.height = clip_box.height;
  	buffer_data.corner_location = current_corner_location;
  
@@ -89,7 +97,7 @@ index 8937191..5100a56 100644
  		buffer_data.width_scale = 1.0;
  		buffer_data.height_scale = 1.0;
  		buffer_data.should_scale = false;
-@@ -1358,6 +1381,78 @@ void client_set_clip(Client *c, float factor) {
+@@ -1358,6 +1389,102 @@ void client_set_clip(Client *c, float factor) {
  	buffer_set_effect(c, buffer_data);
  }
  
@@ -118,10 +126,27 @@ index 8937191..5100a56 100644
 +	}
 +}
 +
-+/* Closes a window's snapshot to `height` around its middle: the borders move
-+ * in, what's between them stays where it is. */
-+static void fadeout_client_collapse(Client *c, int32_t height) {
++/* A closing window's snapshot, `passed` (0 to 1) of the way: its borders move in
++ * to a line across its middle, what's between them staying where it is, and the
++ * line then draws in from its sides. */
++static void fadeout_client_collapse(Client *c, double passed) {
 +	int32_t bw = (int32_t)c->bw;
++	int32_t line = MANGO_MIN(MANGO_MAX(2 * bw, 2), c->geom.height);
++	int32_t height = line, width = c->geom.width;
++
++	if (passed < COLLAPSE_SIDES_FROM) {
++		double factor =
++			find_animation_curve_at(passed / COLLAPSE_SIDES_FROM, CLOSE);
++		height = MANGO_MAX(
++			line, c->geom.height - (int32_t)((c->geom.height - line) * factor));
++	} else {
++		double t = MANGO_MIN(
++			(passed - COLLAPSE_SIDES_FROM) / (1.0 - COLLAPSE_SIDES_FROM), 1.0);
++		width -= (int32_t)(width * t * t * (3.0 - 2.0 * t));
++	}
++
++	int32_t left = c->geom.x + (c->geom.width - width) / 2;
++	int32_t right = left + width;
 +	int32_t top = c->geom.y + (c->geom.height - height) / 2;
 +	int32_t bottom = top + height;
 +
@@ -139,20 +164,27 @@ index 8937191..5100a56 100644
 +		int32_t hole_y1 = MANGO_MAX(top + insets[i], y1);
 +		int32_t hole_y2 = MANGO_MIN(bottom - insets[i], y2);
 +
++		int32_t x1 = MANGO_MAX(left, c->mon->m.x);
++		int32_t x2 = MANGO_MIN(right, c->mon->m.x + c->mon->m.width);
++		int32_t hole_x1 = MANGO_MAX(left + insets[i], x1);
++		int32_t hole_x2 = MANGO_MIN(right - insets[i], x2);
++
 +		struct clipped_region hole = rect->clipped_region;
++		hole.area.x = hole_x1 - x1;
++		hole.area.width = GEZERO(hole_x2 - hole_x1);
 +		hole.area.y = hole_y1 - y1;
 +		hole.area.height = GEZERO(hole_y2 - hole_y1);
 +		wlr_scene_rect_set_clipped_region(rect, hole);
-+		wlr_scene_rect_set_size(rect, rect->width, GEZERO(y2 - y1));
-+		wlr_scene_node_set_position(&rect->node, rect->node.x, y1);
++		wlr_scene_rect_set_size(rect, GEZERO(x2 - x1), GEZERO(y2 - y1));
++		wlr_scene_node_set_position(&rect->node, x1, y1);
 +	}
 +
 +	/* never empty, which would leave the snapshot unclipped: the borders
 +	 * cover the line that remains */
 +	struct wlr_box inside = {
-+		.x = c->geom.x,
++		.x = left,
 +		.y = top + bw,
-+		.width = c->geom.width,
++		.width = MANGO_MAX(width, 1),
 +		.height = height - 2 * bw,
 +	};
 +	if (inside.height < 1) {
@@ -168,7 +200,7 @@ index 8937191..5100a56 100644
  void fadeout_client_animation_next_tick(Client *c) {
  	if (!c)
  		return;
-@@ -1398,10 +1493,13 @@ void fadeout_client_animation_next_tick(Client *c) {
+@@ -1398,10 +1525,13 @@ void fadeout_client_animation_next_tick(Client *c) {
  					 (opacity_eased_progress * config.fadeout_begin_opacity);
  	double opacity = MANGO_MAX(percent, 0);
  
@@ -179,12 +211,12 @@ index 8937191..5100a56 100644
  
 -	if (c->mon) {
 +	if (c->mon && collapsing) {
-+		fadeout_client_collapse(c, GEZERO(height));
++		fadeout_client_collapse(c, animation_passed);
 +	} else if (c->mon) {
  		bool scaling = client_close_animation_type(c) == ANIM_TYPE_ZOOM;
  		scene_snapshot_clip_to_box(c->scene, &c->mon->m, scaling, width,
  								   height);
-@@ -1447,7 +1545,9 @@ static void client_set_animated_geometry(Client *c, struct wlr_box box,
+@@ -1447,7 +1577,9 @@ static void client_set_animated_geometry(Client *c, struct wlr_box box,
  		 * neighboring output is hidden before the node moves. The final clip is
  		 * applied afterward, relaxing it to the correct visible region.
  		 */
@@ -195,7 +227,7 @@ index 8937191..5100a56 100644
  			wlr_box_intersection(&safe_mon, &old_mon, &new_mon) &&
  			wlr_box_intersection(&bridge, &c->surface_clip, &safe_mon)) {
  			client_set_surface_clip(c, &bridge);
-@@ -1543,6 +1643,13 @@ void init_fadeout_client(Client *c) {
+@@ -1543,6 +1675,13 @@ void init_fadeout_client(Client *c) {
  	fadeout_client->animation_type_open = ANIM_TYPE_UNSET;
  	fadeout_client->animation_type_close = ANIM_TYPE_UNSET;
  
@@ -209,7 +241,7 @@ index 8937191..5100a56 100644
  	c->snapshot_temp_visible = true;
  	client_update_visibility(c);
  	client_set_border_color(c, config.bordercolor);
-@@ -1594,6 +1701,14 @@ void init_fadeout_client(Client *c) {
+@@ -1594,6 +1733,16 @@ void init_fadeout_client(Client *c) {
  		fadeout_client->current.y = 0;
  		fadeout_client->current.width = 0;
  		fadeout_client->current.height = 0;
@@ -217,6 +249,8 @@ index 8937191..5100a56 100644
 +		/* this kind to its end, even if the setting changes meanwhile (a
 +		 * workspace in another layout) */
 +		fadeout_client->animation_type_close = ANIM_TYPE_COLLAPSE;
++		fadeout_client->animation.duration =
++			collapse_duration(fadeout_client->animation.duration);
 +		fadeout_client->current.x = 0;
 +		fadeout_client->current.y = 0;
 +		fadeout_client->current.height = 0;
@@ -224,7 +258,16 @@ index 8937191..5100a56 100644
  	} else if (client_close_animation_type(c) == ANIM_TYPE_SLIDE) {
  		fadeout_client->current.y =
  			c->geom.y + c->geom.height / 2 >= c->mon->m.y + c->mon->m.height / 2
-@@ -2050,7 +2165,9 @@ bool client_set_focus_opacity(Client *c) {
+@@ -1832,6 +1981,8 @@ void resize(Client *c, struct wlr_box geo, ResizeOpts opts) {
+ 	} else if (c->is_pending_open_animation) {
+ 		c->animation.duration =
+ 			animation_duration_for_type(OPEN, config.animation_duration_open);
++		if (client_open_animation_type(c) == ANIM_TYPE_COLLAPSE)
++			c->animation.duration = collapse_duration(c->animation.duration);
+ 		c->animation.action = OPEN;
+ 	} else {
+ 		c->animation.duration =
+@@ -2050,7 +2201,9 @@ bool client_set_focus_opacity(Client *c) {
  
  		double opacity_eased_progress =
  			find_animation_curve_at(linear_progress, OPAFADEIN);

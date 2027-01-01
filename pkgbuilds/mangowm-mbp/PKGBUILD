@@ -48,13 +48,14 @@
 #   wlsunset can do nothing. Displays with gamma are left to wlsunset.
 # - collapse: animation_type_open and _close take collapse too: a window opens
 #   from a line across its middle, its top and bottom borders moving apart, and
-#   closes with them meeting there; what's in it stays where it is, unfaded.
+#   closes with them meeting there, and that line drawing in from its sides;
+#   what's in it stays where it is, unfaded. It takes 4/5 of the set durations.
 # Built by ../make.sh; the installer and mbp-update put it in place of mangowm.
 
 pkgname=mangowm-mbp
 _name=mango
 pkgver=0.19.15
-pkgrel=16
+pkgrel=17
 pkgdesc="Lightweight, feature rich modern wayland compositor (double borders)"
 url="https://mangowm.github.io"
 arch=('x86_64' 'aarch64')
@@ -97,7 +98,7 @@ sha256sums=('ac09d0c3ac4a23c0dfd0d6501aeb9799c8fd68cb5163285ceea09269830b4d8d'
             'f86fccd9e1253d9fe7c3c1ae3143b016137786cd9908aeea2729ef61cd2ea87d'
             '4ef6a3445b3195530d7e45aaa97f2cb2f90b4d47c0ca7eb184e75a6b9451cf39'
             '9b485e2ff7a0697fb3362e88d3a1a78333e7b67e2087e0246e7ba52d535c0055'
-            'a6dbc27aae62f0b07f8aa563eecc63e09b29cf9d9492d13f72d8732043846bd3')
+            'bc70d5270e95ef74cc203698d23a2d2e08ee37ab3e82d32317081101356f81a6')
 
 prepare() {
 	cd "${_name}-${pkgver}"

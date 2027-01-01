@@ -155,7 +155,7 @@ SCHEMA = [
     *((f"ANIM_{mode.upper()}", "Look & behaviour", f"Animation, {mode}", "choice", default, ["fade", "zoom", "slide", "collapse", "none"],
        "With Animations on (Mango), how windows open and close on a workspace in this layout: fade, grow from and"
        " shrink to the middle, slide in and out at the nearest edge, collapse (the top and bottom borders part from a"
-       " line across the middle, and meet there), or at once.")
+       " line across the middle, and meet there; the line then draws in from its sides), or at once.")
       for mode, default in ((m, "fade" if m == "floating" else "slide") for m in LAYOUT_NAMES)),
     ("FOCUS_FOLLOWS_MOUSE", "Look & behaviour", "Focus follows the mouse", "bool", "on", None, ""),
     ("POINTER_SPEED", "Mouse & touchpad", "Pointer speed", "int", "0", (-100, 100), "-100 slowest, 100 fastest."),
