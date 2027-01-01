@@ -1,7 +1,7 @@
 [Desktop Entry]
-# Xarchiver, kept out of the launcher: archives open in it from Thunar (it's the
-# default for them, and Thunar's Extract/Create archive entries use it). A full
-# copy of the package's entry with NoDisplay, so it stays usable as the default,
+# Xarchiver, kept out of the launcher: in Thunar's Open With, to look inside an
+# archive (opening one unpacks it: mbp-unarchive, which hands over those with a
+# password). A full copy of the package's entry with NoDisplay, so it stays usable,
 # and without the document, disc-image and AppImage types it also claims (EPUB,
 # ODT, DOCX, ISO...), so those don't open as archives.
 Type=Application

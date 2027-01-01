@@ -196,7 +196,12 @@ DEFAULTS = [
     ("Video", ["video/mp4", "video/x-matroska", "video/webm"]),
     ("Music", ["audio/mpeg", "audio/flac", "audio/ogg", "audio/x-wav"]),
     ("PDF documents", ["application/pdf"]),
-    ("Archives", ["application/zip", "application/x-tar", "application/x-7z-compressed"]),
+    ("Archives", ["application/zip", "application/x-tar", "application/x-7z-compressed",
+                  "application/vnd.rar", "application/x-rar", "application/gzip",
+                  "application/x-compressed-tar", "application/x-xz", "application/x-xz-compressed-tar",
+                  "application/zstd", "application/x-zstd-compressed-tar", "application/x-bzip2",
+                  "application/x-bzip2-compressed-tar", "application/x-bzip", "application/x-bzip-compressed-tar",
+                  "application/x-lzma", "application/x-lzma-compressed-tar"]),
 ]
 
 

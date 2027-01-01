@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""mbp-unarchive FILE...   unpacks archives next to themselves, as macOS does.
+
+What opening an archive in Thunar runs. One item at the archive's top comes out
+as it is, several in a folder named after the archive; a name that's taken gets
+a number ("photos 2"), so nothing is overwritten. The archive stays. Quiet when
+quick; a notification when it takes a while or fails. An archive with a
+password opens in Xarchiver, which asks for it.
+"""
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ENV = {**os.environ, "LC_ALL": "C.UTF-8"}     # names in UTF-8, messages in English
+SUFFIX = re.compile(r"(\.tar)?\.[^.\s]+$", re.I)
+TAR = re.compile(r"\.(tar(\.[^.]+)?|t[bgxlz][z2]?|tbz2|tzst|tlz4?|taz)$", re.I)
+
+
+class Failed(Exception):
+    pass
+
+
+class Locked(Exception):
+    pass
+
+
+class Notice:
+    """One notification, its text replaced as the work goes on."""
+    id = None
+
+    def show(self, title, body, icon="package-x-generic"):
+        cmd = ["notify-send", "-p", "-a", "Unarchive", "-i", icon]
+        if self.id:
+            cmd += ["-r", self.id]
+        try:
+            self.id = subprocess.run(cmd + ["--", title, body], capture_output=True,
+                                     text=True, timeout=5).stdout.strip() or self.id
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
+def run(cmd, slow):
+    """(worked, what it said); slow() is called once if it takes over a second."""
+    # a session of its own: no terminal to ask for a password on
+    p = subprocess.Popen(cmd, env=ENV, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, start_new_session=True)
+    try:
+        out = p.communicate(timeout=1)[0]
+    except subprocess.TimeoutExpired:
+        slow()
+        out = p.communicate()[0]
+    return p.returncode == 0, out.decode(errors="replace")
+
+
+def remove(folder):
+    """Removes it, with any folders the archive made read-only."""
+    for d, _, _ in os.walk(folder):
+        os.chmod(d, 0o700)
+    shutil.rmtree(folder, ignore_errors=True)
+
+
+def extract(archive, stage, slow):
+    """Unpacks into a new folder in stage; returns that folder."""
+    out = stage / "bsdtar"
+    out.mkdir()
+    worked, said = run(["bsdtar", "-xf", archive, "-C", out], slow)
+    if worked and any(out.iterdir()):
+        return out
+    # 7z for what libarchive can't read: a lone .gz or .xz, some 7z and RAR. Not
+    # for tars, which it would only unpack halfway, to the .tar.
+    if not TAR.search(archive.name):
+        again = stage / "7z"
+        again.mkdir()
+        worked7, said7 = run(["7z", "x", "-y", "-p", f"-o{again}", "--", archive], slow)
+        if worked7 and any(again.iterdir()):
+            return again
+        if re.search(r"passphrase|password|encrypted", said + said7, re.I):
+            raise Locked
+    if worked:
+        raise Failed("It's empty.")
+    lines = [line for line in said.splitlines() if line.strip()]
+    raise Failed(lines[0].removeprefix("bsdtar: ") if lines else "It can't be read.")
+
+
+def free(path, folder):
+    """path, or the first of "name 2", "name 3"... that isn't taken."""
+    stem, ext = (path.name, "") if folder else (path.stem, path.suffix)
+    n = 1
+    while os.path.lexists(path):
+        n += 1
+        path = path.with_name(f"{stem} {n}{ext}")
+    return path
+
+
+def unarchive(archive, notice):
+    if not archive.is_file():
+        raise Failed("There is no such file.")
+    # Hidden, and in the same folder: what's in it only needs renaming, so the
+    # result appears all at once
+    stage = Path(tempfile.mkdtemp(prefix=".unarchive-", dir=archive.parent))
+    try:
+        out = extract(archive, stage, lambda: notice.show("Unpacking…", archive.name))
+        mac = out / "__MACOSX"      # macOS's own metadata, of no use here
+        if mac.is_dir() and not mac.is_symlink() and len(os.listdir(out)) > 1:
+            remove(mac)
+        items = list(out.iterdir())
+        item = items[0] if len(items) == 1 else out
+        folder = item.is_dir() and not item.is_symlink()
+        name = item.name if item != out else SUFFIX.sub("", archive.name) or archive.name
+        target = free(archive.parent / name, folder)
+        mode = stat.S_IMODE(item.lstat().st_mode)
+        if folder:
+            item.chmod(mode | 0o700)        # a read-only folder can't be moved
+        item.rename(target)
+        if folder:
+            target.chmod(mode)
+        return target
+    finally:
+        remove(stage)
+
+
+def main():
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+        sys.exit(__doc__.strip())
+    bad = False
+    for arg in sys.argv[1:]:
+        archive, notice = Path(arg).absolute(), Notice()
+        try:
+            target = unarchive(archive, notice)
+            if notice.id:
+                notice.show("Unpacked", target.name)
+        except Locked:
+            try:
+                subprocess.Popen(["xarchiver", str(archive)], start_new_session=True)
+            except OSError:
+                bad = True
+                notice.show(f"Couldn't unpack {archive.name}", "It needs a password.", "dialog-error")
+        except (Failed, OSError) as e:
+            bad = True
+            why = e.strerror if isinstance(e, OSError) and e.strerror else str(e)
+            notice.show(f"Couldn't unpack {archive.name}", why, "dialog-error")
+            print(f"mbp-unarchive: {archive}: {why}", file=sys.stderr)
+    sys.exit(bad)
+
+
+if __name__ == "__main__":
+    main()

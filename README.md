@@ -438,6 +438,7 @@ overlay/                 files copied onto both builds' root filesystems
   etc/xkb/                          the mbp:swap_alt_win keyboard option (Alt ⇄ Win on PC keyboards)
   usr/local/bin/live-user-setup     creates the live user at boot
   usr/local/bin/live-welcome        the live ISO's walkthrough on the console, ending in the installer
+  usr/local/bin/mbp-unarchive       opening an archive unpacks it next to itself, as on macOS (Xarchiver: in Open With)
   usr/local/bin/mbp-preview         Thunar's file preview (Space), in sushi
   usr/lib/mbp-preview/              the preview's window: sushi without a title bar, in the desktop's colours, with j / k
   usr/local/bin/tether*             Tether launcher and the Thunar send action

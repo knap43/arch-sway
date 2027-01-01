@@ -1,0 +1,12 @@
+[Desktop Entry]
+# Opening an archive unpacks it next to itself (mbp-unarchive). Xarchiver stays
+# under Open With, to look inside one first. Not in the launcher: it needs a file.
+Type=Application
+Name=Unarchive
+Comment=Unpack archives next to themselves
+Exec=mbp-unarchive %F
+Icon=package-x-generic
+Terminal=false
+Categories=Utility;Archiving;Compression;
+MimeType=application/zip;application/x-tar;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/gzip;application/x-compressed-tar;application/x-xz;application/x-xz-compressed-tar;application/zstd;application/x-zstd-compressed-tar;application/x-bzip2;application/x-bzip2-compressed-tar;application/x-bzip;application/x-bzip-compressed-tar;application/x-lzma;application/x-lzma-compressed-tar;
+NoDisplay=true
